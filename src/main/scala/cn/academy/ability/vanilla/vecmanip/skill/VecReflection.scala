@@ -26,6 +26,7 @@ import net.minecraftforge.event.entity.living.{LivingAttackEvent, LivingHurtEven
 
 object VecReflection extends Skill("vec_reflection", 4) {
 
+  setContextFactoryScala(p => new VecReflectionContext(p))
   MinecraftForge.EVENT_BUS.register(this)
 
   @SideOnly(Side.CLIENT)

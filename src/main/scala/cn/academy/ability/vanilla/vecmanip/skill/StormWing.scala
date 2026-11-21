@@ -25,6 +25,7 @@ import net.minecraft.world.World
 
 object StormWing extends Skill("storm_wing", 3) {
 
+  setContextFactoryScala(p => new StormWingContext(p))
   @SideOnly(Side.CLIENT)
   override def activate(rt: ClientRuntime, keyid: Int) = {
     rt.addKey(keyid, new KeyDelegate {

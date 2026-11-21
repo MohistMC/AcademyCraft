@@ -24,6 +24,7 @@ import net.minecraftforge.client.event.RenderGameOverlayEvent.ElementType
 
 object VecDeviation extends Skill("vec_deviation", 2) {
 
+  setContextFactoryScala(p => new VecDeviationContext(p))
   MinecraftForge.EVENT_BUS.register(this)
 
   @SideOnly(Side.CLIENT)

@@ -13,6 +13,7 @@ import net.minecraft.util.math.{RayTraceResult, Vec3d}
 
 object VecAccel extends Skill("vec_accel", 2) {
 
+  setContextFactoryScala(p => new VecAccelContext(p))
   @SideOnly(Side.CLIENT)
   override def activate(rt: ClientRuntime, keyid: Int) = activateSingleKey(rt, keyid, p => new VecAccelContext(p))
 
