@@ -46,6 +46,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Stream;
 
 /**
@@ -157,6 +158,33 @@ public enum ContextManager {
 
     private boolean checkStatus(Context ctx) { return ctx.getStatus() != Status.TERMINATED; }
 
+    /**
+     * Creates the context instance of a skill. Skills of this mod register a factory; third-party skills
+     *  built against the legacy API don't have one, so their context is constructed by reflection from the
+     *  context class name sent by the client. The result is always checked against the requested skill so
+     *  that a client can't activate a context belonging to another skill.
+     */
+    private static Context createContext(Skill skill, String contextType, EntityPlayer player) {
+        Function<EntityPlayer, Context> factory = skill.getContextFactory();
+        if (factory != null) {
+            return factory.apply(player);
+        }
+        if (contextType == null) {
+            return null;
+        }
+        try {
+            Class<?> clazz = Class.forName(contextType);
+            if (!Context.class.isAssignableFrom(clazz)) {
+                return null;
+            }
+            Context ctx = (Context) clazz.getConstructor(EntityPlayer.class).newInstance(player);
+            return ctx.skill == skill ? ctx : null;
+        } catch (Exception ex) {
+            AcademyCraft.log.warn("Failed to create context {} for skill {}", contextType, skill.getFullName(), ex);
+            return null;
+        }
+    }
+
     private static IllegalStateException wrongSide() {
         return new IllegalStateException("Wrong context side!");
     }
@@ -190,7 +218,7 @@ public enum ContextManager {
 
             suspended.put(nextClientID, data);
             NetworkMessage.sendToServer(ServerManager.instance, M_BEGIN_LINK,
-                    ctx.skill, player(), nextClientID);
+                    ctx.skill, ctx.getClass().getName(), player(), nextClientID);
 
             nextClientID += 1;
 
@@ -405,14 +433,17 @@ public enum ContextManager {
         }
 
         @Listener(channel=M_BEGIN_LINK, side=Side.SERVER)
-        private void hBeginLink(Skill skill, EntityPlayerMP player, int clientID) {
+        private void hBeginLink(Skill skill, String contextType, EntityPlayerMP player, int clientID) {
 
-            if (skill == null || skill.getContextFactory() == null
+            if (skill == null
                     || !AbilityData.get(player).isSkillLearned(skill)
                     || !CPData.get(player).canUseAbility()) {
                 return;
             }
-            Context ctx = skill.getContextFactory().apply(player);
+            Context ctx = createContext(skill, contextType, player);
+            if (ctx == null) {
+                return;
+            }
 
             if (CooldownData.of(player).isInCooldown(ctx.skill)) {
                 return;
@@ -440,7 +471,7 @@ public enum ContextManager {
 
             NetworkMessage.sendTo(player, LocalManager.instance, M_ESTABLISH_LINK, clientID, nextServerID);
             NetworkMessage.sendToPlayers(data.targets, ClientManager.instance, M_MAKEALIVE,
-                    ctx.skill, player, nextServerID);
+                    ctx.skill, ctx.getClass().getName(), player, nextServerID);
             nextServerID += 1;
 
             log("[SVR] BeginLink");
@@ -555,12 +586,15 @@ public enum ContextManager {
         List<ContextData> alive = new LinkedList<>();
 
         @Listener(channel=M_MAKEALIVE, side=Side.CLIENT)
-        private void hMakeAlive(Skill skill, EntityPlayer player, int serverID) {
+        private void hMakeAlive(Skill skill, String contextType, EntityPlayer player, int serverID) {
             try {
-                if (skill == null || skill.getContextFactory() == null) {
+                if (skill == null) {
                     return;
                 }
-                Context ctx = skill.getContextFactory().apply(player);
+                Context ctx = createContext(skill, contextType, player);
+                if (ctx == null) {
+                    return;
+                }
                 ContextData data = new ContextData();
 
                 data.ctx = ctx;
