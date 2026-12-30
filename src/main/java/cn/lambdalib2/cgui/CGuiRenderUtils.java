@@ -1,22 +1,21 @@
-package com.mohistmc.academy.client.gui;
+package cn.lambdalib2.cgui;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.resources.ResourceLocation;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
 
-/**
- * GUI 半透明纹理绘制 —— 基于已验证正常的 g.blit + 内部自包含 enableBlend。
- */
-public final class GuiRenderHelper {
+/** Alpha-blended texture drawing helper for CGUI screens. */
+@OnlyIn(Dist.CLIENT)
+public final class CGuiRenderUtils {
 
-    private GuiRenderHelper() {}
+    private CGuiRenderUtils() {}
 
-    /** 绘制带 alpha 混合的纹理(全图采样,平铺到 x,y,w,h) */
     public static void blitTranslucent(GuiGraphics g, ResourceLocation tex, int x, int y, int w, int h) {
         blitTranslucent(g, tex, x, y, w, h, 0, 0, 1, 1);
     }
 
-    /** 绘制带 alpha 混合的纹理(指定 UV 区域采样) */
     public static void blitTranslucent(GuiGraphics g, ResourceLocation tex, int x, int y, int w, int h,
                                        float u0, float v0, float u1, float v1) {
         RenderSystem.enableBlend();
@@ -26,6 +25,5 @@ public final class GuiRenderHelper {
         int uOff = (int) (u0 * texW);
         int vOff = (int) (v0 * texH);
         g.blit(tex, x, y, uOff, vOff, w, h, texW, texH);
-        RenderSystem.disableBlend();
     }
 }

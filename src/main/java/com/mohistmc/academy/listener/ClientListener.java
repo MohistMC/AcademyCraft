@@ -17,7 +17,9 @@ import com.mohistmc.academy.client.renderer.ShieldEffectRenderer;
 import com.mohistmc.academy.world.AcademyBlockEntities;
 import com.mohistmc.academy.world.AcademyEntities;
 import com.mohistmc.academy.world.block.IDevMachine;
+import com.mohistmc.academy.world.entity.MagHookEntity;
 import com.mohistmc.academy.world.entity.OreHighlightEntity;
+import com.mohistmc.academy.world.entity.TPMarkEntity;
 import com.mojang.logging.LogUtils;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
@@ -62,6 +64,8 @@ public class ClientListener {
         event.registerEntityRenderer(AcademyEntities.SPRITE_EFFECT.get(), SpriteEffectEntity.Renderer::new);
         event.registerEntityRenderer(AcademyEntities.MELTDOWN_BEAM.get(), MeltdownBeamRenderer::new);
         event.registerEntityRenderer(AcademyEntities.SHIELD_EFFECT.get(), ShieldEffectRenderer::new);
+        event.registerEntityRenderer(AcademyEntities.TP_MARK.get(), TPMarkEntity.Renderer::new);
+        event.registerEntityRenderer(AcademyEntities.MAG_HOOK.get(), MagHookEntity.Renderer::new);
     }
 
     @SubscribeEvent

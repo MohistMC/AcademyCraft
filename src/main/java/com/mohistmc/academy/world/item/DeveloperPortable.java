@@ -16,9 +16,12 @@ import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.network.PacketDistributor;
 
+/** Portable Developer: 1.12.2 DeveloperType.PORTABLE (10000 IF, 50 IF/t bandwidth, 30% sync). */
 public class DeveloperPortable extends AcademyItem implements IEnergyItem {
 
     public static final int MAX_ENERGY = 10000;
+    /** Old IFConstants.LATENCY_MK1: per-tick energy bandwidth. */
+    public static final int BANDWIDTH = 50;
 
     public DeveloperPortable() {
         super(new Properties().durability(MAX_ENERGY));
@@ -36,14 +39,15 @@ public class DeveloperPortable extends AcademyItem implements IEnergyItem {
 
     @Override
     public void setEnergy(ItemStack stack, int energy) {
-        int newDamage = Math.max(0, getMaxEnergyStored(stack) - energy);
+        int newDamage = Math.max(0, Math.min(stack.getMaxDamage(),
+                getMaxEnergyStored(stack) - energy));
         stack.setDamageValue(newDamage);
     }
 
     @Override
     public int extractEnergy(ItemStack stack, int maxExtract, boolean simulate) {
         int energy = getEnergyStored(stack);
-        int extracted = Math.min(energy, maxExtract);
+        int extracted = Math.min(Math.min(energy, maxExtract), BANDWIDTH);
         if (!simulate && extracted > 0) {
             setEnergy(stack, energy - extracted);
         }
@@ -54,7 +58,7 @@ public class DeveloperPortable extends AcademyItem implements IEnergyItem {
     public int receiveEnergy(ItemStack stack, int maxReceive, boolean simulate) {
         int energy = getEnergyStored(stack);
         int maxEnergy = getMaxEnergyStored(stack);
-        int received = Math.min(maxEnergy - energy, maxReceive);
+        int received = Math.min(Math.min(maxEnergy - energy, maxReceive), BANDWIDTH);
         if (!simulate && received > 0) {
             setEnergy(stack, energy + received);
         }
@@ -64,18 +68,24 @@ public class DeveloperPortable extends AcademyItem implements IEnergyItem {
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
+        if (hand != InteractionHand.MAIN_HAND) {
+            player.sendSystemMessage(Component.translatable("chat.academy.dev.portable_mainhand"));
+            return InteractionResultHolder.pass(stack);
+        }
         if (player instanceof ServerPlayer serverPlayer) {
             LearnSkillPacket.syncToClient(serverPlayer);
             int energy = getEnergyStored(stack);
-            PacketDistributor.sendToPlayer(serverPlayer, new OpenDevGuiPacket(0, energy, MAX_ENERGY, Optional.empty()));
+            PacketDistributor.sendToPlayer(serverPlayer,
+                    new OpenDevGuiPacket(0, energy, MAX_ENERGY, Optional.empty()));
         }
         return InteractionResultHolder.consume(stack);
     }
 
     @Override
-    public void appendHoverText(ItemStack p_41421_, Item.TooltipContext p_333372_, List<Component> p_41423_, TooltipFlag p_41424_) {
-        super.appendHoverText(p_41421_, p_333372_, p_41423_, p_41424_);
-        int energy = getEnergyStored(p_41421_);
-        p_41423_.add(Component.literal(energy + "/" + MAX_ENERGY + " IF"));
+    public void appendHoverText(ItemStack stack, Item.TooltipContext context,
+                                List<Component> tooltip, TooltipFlag flag) {
+        super.appendHoverText(stack, context, tooltip, flag);
+        tooltip.add(Component.translatable("item.academy.developer_portable.tooltip",
+                getEnergyStored(stack), MAX_ENERGY, BANDWIDTH));
     }
 }

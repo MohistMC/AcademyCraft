@@ -1,4 +1,6 @@
 package com.mohistmc.academy.client.gui;
+import cn.lambdalib2.auxgui.AuxGui;
+import cn.lambdalib2.auxgui.AuxGuiHandler;
 
 import com.mohistmc.academy.AcademyCraft;
 import com.mohistmc.academy.client.KeyInputHandler;
@@ -7,6 +9,7 @@ import com.mohistmc.academy.skill.PlayerAbilityData;
 import com.mohistmc.academy.skill.Skill;
 import com.mohistmc.academy.skill.SkillPreset;
 import com.mohistmc.academy.skill.SkillRegistry;
+import com.mojang.blaze3d.systems.RenderSystem;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.KeyMapping;
@@ -15,17 +18,15 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
-import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 
 /**
  * 技能 HUD — 参照旧版 KeyHintUI，仅显示按键+图标+冷却遮罩。
  */
 @OnlyIn(Dist.CLIENT)
-@EventBusSubscriber(modid = AcademyCraft.MODID, value = Dist.CLIENT)
-public class AbilityHudOverlay {
+public class AbilityHudOverlay extends AuxGui {
+    public static final AbilityHudOverlay INSTANCE = new AbilityHudOverlay();
+    static { AuxGuiHandler.register(INSTANCE); }
+
 
     private static final ResourceLocation TEX_ICON_BACK =
             ResourceLocation.fromNamespaceAndPath(AcademyCraft.MODID, "textures/guis/key_hint/icon_back.png");
@@ -34,17 +35,18 @@ public class AbilityHudOverlay {
     private static final int SLOT_SPACING = 6;
     private static final int MARGIN = 12;
 
-    @SubscribeEvent
-    public static void onRenderOverlay(RenderGuiLayerEvent.Post event) {
-        if (!event.getName().equals(VanillaGuiLayers.HOTBAR)) return;
+    public void draw(GuiGraphics graphics, int w, int h, float partialTick) {
 
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.screen != null || mc.options.hideGui) return;
 
+        HudLayoutConfig.Element layout = HudLayoutConfig.get("ability");
+        if (!layout.enabled) return;
+
         PlayerAbilityData data = mc.player.getData(AcademyAttachments.PLAYER_ABILITY);
         if (!data.hasAbility() || !data.isAbilityActive()) return;
 
-        GuiGraphics g = event.getGuiGraphics();
+        GuiGraphics g = graphics;
         int screenW = mc.getWindow().getGuiScaledWidth();
         int screenH = mc.getWindow().getGuiScaledHeight();
 
@@ -58,9 +60,11 @@ public class AbilityHudOverlay {
         }
         if (activeSlots.isEmpty()) return;
 
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
         int totalH = activeSlots.size() * (ICON_SIZE + 6) - 6;
-        int x = screenW - ICON_SIZE - MARGIN;
-        int y = screenH / 2 - totalH / 2;
+        int x = screenW - ICON_SIZE - MARGIN + layout.offsetX;
+        int y = screenH / 2 - totalH / 2 + layout.offsetY;
 
         for (int idx = 0; idx < activeSlots.size(); idx++) {
             int slot = activeSlots.get(idx);

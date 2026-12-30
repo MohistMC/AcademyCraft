@@ -118,4 +118,18 @@ public class MatrixBlockEntity extends BlockEntity implements IWirelessMatrix {
         if (ownerUUID != null) tag.putString("ownerUUID", ownerUUID.toString());
         tag.putBoolean("initialized", initialized);
     }
+
+    /** Syncs network SSID/password/init state to the client GUI. */
+    @Override
+    public CompoundTag getUpdateTag(HolderLookup.Provider provider) {
+        CompoundTag tag = super.getUpdateTag(provider);
+        tag.putString("ssid", ssid);
+        tag.putString("password", password);
+        tag.putInt("capacity", capacity);
+        tag.putDouble("bandwidth", bandwidth);
+        tag.putDouble("matrix_range", range);
+        if (ownerUUID != null) tag.putString("ownerUUID", ownerUUID.toString());
+        tag.putBoolean("initialized", initialized);
+        return tag;
+    }
 }

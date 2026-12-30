@@ -1,4 +1,6 @@
 package com.mohistmc.academy.client.gui;
+import cn.lambdalib2.auxgui.AuxGui;
+import cn.lambdalib2.auxgui.AuxGuiHandler;
 
 import com.mohistmc.academy.AcademyCraft;
 import com.mohistmc.academy.skill.AcademyAttachments;
@@ -8,18 +10,16 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
-import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import com.mojang.blaze3d.systems.RenderSystem;
 
 /**
  * 屏幕遮罩特效 —— 能力激活时屏幕染上淡蓝色，超载时染红色，平滑渐变过渡。
  */
 @OnlyIn(Dist.CLIENT)
-@EventBusSubscriber(modid = AcademyCraft.MODID, value = Dist.CLIENT)
-public class ScreenMaskOverlay {
+public class ScreenMaskOverlay extends AuxGui {
+    public static final ScreenMaskOverlay INSTANCE = new ScreenMaskOverlay();
+    static { AuxGuiHandler.register(INSTANCE); }
+
 
     private static final ResourceLocation TEX_MASK =
             ResourceLocation.fromNamespaceAndPath(AcademyCraft.MODID, "textures/effects/screen_mask.png");
@@ -35,9 +35,10 @@ public class ScreenMaskOverlay {
     private static double r, g, b, a;
     private static long lastFrame;
 
-    @SubscribeEvent
-    public static void onRender(RenderGuiLayerEvent.Post event) {
-        if (!event.getName().equals(VanillaGuiLayers.HOTBAR)) return;
+    public void draw(GuiGraphics graphics, int w, int h, float partialTick) {
+
+        HudLayoutConfig.Element layout = HudLayoutConfig.get("mask");
+        if (!layout.enabled) return;
 
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.screen != null || mc.options.hideGui) return;
@@ -83,16 +84,14 @@ public class ScreenMaskOverlay {
             return;
         }
 
-        GuiGraphics gg = event.getGuiGraphics();
-        int w = mc.getWindow().getGuiScaledWidth();
-        int h = mc.getWindow().getGuiScaledHeight();
+        GuiGraphics gg = graphics;
         // 与 Return BackgroundMask 一致：setShaderColor 调制 + 开启混合保留纹理 alpha
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
-        RenderSystem.setShaderColor((float) r, (float) g, (float) b, (float) a);
-        gg.blit(TEX_MASK, 0, 0, 0, 0, w, h, 512, 288);
-        RenderSystem.setShaderColor(1, 1, 1, 1);
-        RenderSystem.disableBlend();
+        // 1.21.1 GuiGraphics uses vertex color, not RenderSystem.setShaderColor.
+        gg.setColor((float) r, (float) g, (float) b, (float) a);
+        gg.blit(TEX_MASK, 0, 0, w, h, 0, 0, 512, 288, 512, 288);
+        gg.setColor(1, 1, 1, 1);
     }
 
     private static double balanceTo(double from, double to, long dt) {

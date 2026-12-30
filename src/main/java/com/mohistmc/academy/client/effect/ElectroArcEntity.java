@@ -42,9 +42,13 @@ public class ElectroArcEntity extends Entity {
     private boolean visible = true;
     private int entityTargetId = -1;
 
-    // Arc templates (pre-generated jagged lines)
+    // Arc templates (pre-generated jagged lines + recursive branches)
     private List<List<Vec3>> arcTemplates = new ArrayList<>();
+    private List<List<Vec3>> branchTemplates = new ArrayList<>();
     private int[] templateIndices;
+    private float branchFactor = 0.4f;
+    private int branchPasses = 5;
+    private double lengthShrink = 0.7;
     private final Random rand = new Random();
 
     // Surround mode parameters
@@ -86,6 +90,14 @@ public class ElectroArcEntity extends Entity {
         this.texWiggle = texWiggle;
         this.showWiggle = showWiggle;
         this.hideWiggle = hideWiggle;
+        return this;
+    }
+
+    /** Configure L-system style branching (old ArcFactory parameters). */
+    public ElectroArcEntity setBranching(float branchFactor, int passes, double lengthShrink) {
+        this.branchFactor = Mth.clamp(branchFactor, 0f, 0.9f);
+        this.branchPasses = Math.clamp(passes, 0, 8);
+        this.lengthShrink = Mth.clamp((float) lengthShrink, 0.2f, 0.95f);
         return this;
     }
 
@@ -157,13 +169,14 @@ public class ElectroArcEntity extends Entity {
     // ==================== Arc Generation ====================
 
     private void generateTemplates() {
+        arcTemplates.clear();
+        branchTemplates.clear();
         int templateCount = 20;
         for (int t = 0; t < templateCount; t++) {
             List<Vec3> points = new ArrayList<>();
             points.add(Vec3.ZERO);
 
             int segments = 2 + rand.nextInt(4); // 2-5 segments
-            double width = 0.25;
             double maxOffset = 0.7;
 
             for (int i = 0; i < segments; i++) {
@@ -182,11 +195,57 @@ public class ElectroArcEntity extends Entity {
                 ));
             }
             arcTemplates.add(points);
+            branchTemplates.add(generateBranches(points));
         }
+    }
+
+    /** Generates recursive side branches from the main polyline (old SubArc / ArcFactory). */
+    private List<Vec3> generateBranches(List<Vec3> mainPoints) {
+        List<Vec3> segments = new ArrayList<>();
+        for (int depth = 0; depth < branchPasses; depth++) {
+            List<Vec3> current = depth == 0 ? mainPoints : segments;
+            int step = depth == 0 ? 1 : 2;
+            double chance = branchFactor * Math.pow(0.65, depth);
+            int count = depth == 0 ? mainPoints.size() - 1 : segments.size() / 2;
+            for (int i = 1; i < count; i += step) {
+                if (rand.nextDouble() >= chance) continue;
+                Vec3 origin;
+                Vec3 dir;
+                if (depth == 0) {
+                    origin = mainPoints.get(i);
+                    dir = mainPoints.get(i + 1).subtract(mainPoints.get(i));
+                } else {
+                    origin = segments.get(i * 2);
+                    dir = segments.get(i * 2 + 1).subtract(origin);
+                }
+                if (dir.lengthSqr() < 1e-6) continue;
+                Vec3 rotated = rotateRandom(dir, 50.0);
+                Vec3 end = origin.add(rotated.scale(lengthShrink));
+                segments.add(origin);
+                segments.add(end);
+            }
+        }
+        return segments;
+    }
+
+    private Vec3 rotateRandom(Vec3 v, double maxDegrees) {
+        double yaw = Math.toRadians((rand.nextDouble() * 2 - 1) * maxDegrees);
+        double pitch = Math.toRadians((rand.nextDouble() * 2 - 1) * maxDegrees * 0.6);
+        double cosY = Math.cos(yaw), sinY = Math.sin(yaw);
+        double cosP = Math.cos(pitch), sinP = Math.sin(pitch);
+        double x = v.x * cosY - v.z * sinY;
+        double z = v.x * sinY + v.z * cosY;
+        double y = v.y * cosP - z * sinP;
+        z = v.y * sinP + z * cosP;
+        return new Vec3(x, y, z);
     }
 
     public List<List<Vec3>> getArcTemplates() {
         return arcTemplates;
+    }
+
+    public List<List<Vec3>> getBranchTemplates() {
+        return branchTemplates;
     }
 
     public int[] getTemplateIndices() {
@@ -289,6 +348,19 @@ public class ElectroArcEntity extends Entity {
                             .setColor(r, g, b, segAlpha).setUv2(0xF0, 0xF0);
                 }
             }
+            var branches = entity.getBranchTemplates();
+            for (int i = 0; i < idx.length; i++) {
+                List<Vec3> segs = branches.get(idx[i]);
+                for (int j = 0; j + 1 < segs.size(); j += 2) {
+                    Vec3 p1 = segs.get(j).scale(scale);
+                    Vec3 p2 = segs.get(j + 1).scale(scale);
+                    float segAlpha = alpha * 0.42f;
+                    vc.addVertex(matrix, (float) p1.x, (float) p1.y, (float) p1.z)
+                            .setColor(0.72f, 0.88f, 1.0f, segAlpha).setUv2(0xF0, 0xF0);
+                    vc.addVertex(matrix, (float) p2.x, (float) p2.y, (float) p2.z)
+                            .setColor(0.72f, 0.88f, 1.0f, segAlpha).setUv2(0xF0, 0xF0);
+                }
+            }
         }
 
         private void renderSurroundArcs(Matrix4f matrix, VertexConsumer vc, ElectroArcEntity entity,
@@ -320,6 +392,16 @@ public class ElectroArcEntity extends Entity {
                             .setColor(r, g, b, segAlpha).setUv2(0xF0, 0xF0);
                     vc.addVertex(matrix, (float) p2.x, (float) p2.y, (float) p2.z)
                             .setColor(r, g, b, segAlpha).setUv2(0xF0, 0xF0);
+                }
+                List<Vec3> segs = entity.getBranchTemplates().get(idx[i]);
+                for (int j = 0; j + 1 < segs.size(); j += 2) {
+                    Vec3 p1 = segs.get(j).add(x, y, z);
+                    Vec3 p2 = segs.get(j + 1).add(x, y, z);
+                    float segAlpha = alpha * 0.42f;
+                    vc.addVertex(matrix, (float) p1.x, (float) p1.y, (float) p1.z)
+                            .setColor(0.72f, 0.88f, 1.0f, segAlpha).setUv2(0xF0, 0xF0);
+                    vc.addVertex(matrix, (float) p2.x, (float) p2.y, (float) p2.z)
+                            .setColor(0.72f, 0.88f, 1.0f, segAlpha).setUv2(0xF0, 0xF0);
                 }
             }
         }

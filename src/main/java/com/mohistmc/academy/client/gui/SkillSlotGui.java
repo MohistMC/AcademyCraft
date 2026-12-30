@@ -1,382 +1,120 @@
 package com.mohistmc.academy.client.gui;
 
-import com.mohistmc.academy.client.KeyInputHandler;
+import cn.lambdalib2.cgui.Widget;
+import cn.lambdalib2.cgui.component.DrawTexture;
+import cn.lambdalib2.cgui.component.TextBox;
 import com.mohistmc.academy.network.SetSkillSlotPacket;
 import com.mohistmc.academy.skill.AcademyAttachments;
 import com.mohistmc.academy.skill.PlayerAbilityData;
 import com.mohistmc.academy.skill.Skill;
-import com.mohistmc.academy.skill.SkillPreset;
 import com.mohistmc.academy.skill.SkillRegistry;
-import com.mohistmc.academy.skill.SkillType;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
-import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 import net.neoforged.neoforge.network.PacketDistributor;
-import java.util.Optional;
 
+/** Skill slot / preset editor driven by guis/preset_edit.xml (1.12.2 CGUI). */
 @OnlyIn(Dist.CLIENT)
-public class SkillSlotGui extends AcademyScreen {
+public class SkillSlotGui extends AcademyCGuiScreen {
 
-    private static final int GUI_WIDTH = 280;
-    private static final int GUI_HEIGHT = 180;
-    private static final int SLOT_SIZE = 48;
-    private static final int SLOT_GAP = 12;
-    private static final int TAB_WIDTH = 50;
-    private static final int TAB_HEIGHT = 18;
-    private static final int TAB_GAP = 4;
-    private static final int DROPDOWN_ITEM_HEIGHT = 18;
-    private static final int DROPDOWN_WIDTH = 24;
-    private static final int DROPDOWN_PADDING = 2;
-
-    private static final int COLOR_SLOT_ACTIVE = 0xFF3498db;
-    private static final int COLOR_DROPDOWN_BG = 0xEE1a1a2e;
-    private static final int COLOR_DROPDOWN_CLEAR = 0xFFe74c3c;
-
-    private int viewPreset;
-    private int hoveredSlot = -1;
-    private int hoveredTab = -1;
-    private int dropdownSlot = -1;
-    private int dropdownX;
-    private int dropdownY;
-    private List<DropdownEntry> dropdownEntries = new ArrayList<>();
-    private int hoveredDropdownItem = -1;
+    private int activePreset = 0;
 
     public SkillSlotGui() {
-        super(Component.translatable("gui.academy.skill.slot_label"));
+        super(Component.translatable("ac.gui.preset_edit.name"));
     }
 
     @Override
-    protected void init() {
-        super.init();
-        centerGui(GUI_WIDTH, GUI_HEIGHT);
-        this.dropdownSlot = -1;
-
+    protected void initGui() {
+        loadGui("guis/preset_edit.xml");
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player != null) {
-            PlayerAbilityData data = mc.player.getData(AcademyAttachments.PLAYER_ABILITY);
-            this.viewPreset = data.getCurrentPresetIndex();
+        if (mc.player == null) return;
+        PlayerAbilityData data = mc.player.getData(AcademyAttachments.PLAYER_ABILITY);
+        activePreset = data.getCurrentPresetIndex();
+
+        Widget template = widget("template");
+        if (template == null) return;
+        for (int p = 0; p < PlayerAbilityData.PRESET_COUNT; p++) {
+            int preset = p;
+            Widget tab = new Widget("preset_tab_" + p);
+            tab.transform().x = p * 29;
+            tab.transform().y = -30;
+            tab.transform().width = 27;
+            tab.transform().height = 12;
+            TextBox tb = new TextBox();
+            tb.fontSize = 8;
+            tb.color = 0xFF00BCD4;
+            tb.setContent(Component.translatable("ac.gui.preset_edit.tag", p + 1).getString());
+            tab.addComponent(tb);
+            tab.listenClick(() -> {
+                activePreset = preset;
+                refresh();
+            });
+            template.addWidget(tab);
         }
+
+        for (int slot = 0; slot < 4; slot++) {
+            int s = slot;
+            String card = "template/" + slot;
+            Widget w = widget(card);
+            if (w == null) continue;
+            w.listenClick(() -> cycleSlotSkill(s, 0));
+            w.listenRightClick(button -> cycleSlotSkill(s, 1));
+        }
+        refresh();
+    }
+
+    private void cycleSlotSkill(int slot, int mode) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null) return;
+        PlayerAbilityData data = mc.player.getData(AcademyAttachments.PLAYER_ABILITY);
+        List<String> learned = new ArrayList<>();
+        if (data.getCurrentAbility() != null) {
+            for (Skill skill : SkillRegistry.getSkillsByCategory(data.getCurrentAbility())) {
+                if (data.hasLearnedSkill(skill.getId())) learned.add(skill.getId());
+            }
+        }
+        String cur = data.getSlotSkillId(activePreset, slot);
+        String next;
+        if (mode == 1) {
+            next = "";
+        } else {
+            int idx = learned.indexOf(cur);
+            next = idx + 1 < learned.size() ? learned.get(idx + 1) : "";
+        }
+        PacketDistributor.sendToServer(new SetSkillSlotPacket(activePreset, slot, next));
     }
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.render(graphics, mouseX, mouseY, partialTick);
-
-        pushZ(graphics);
-
-        drawBackground(graphics, AcademyColors.BG);
-
-        hoveredSlot = -1;
-        hoveredTab = -1;
-        hoveredDropdownItem = -1;
-
-        drawTabs(graphics, mouseX, mouseY);
-        drawSlots(graphics, mouseX, mouseY);
-        drawHint(graphics);
-
-        if (dropdownSlot >= 0) {
-            drawDropdown(graphics, mouseX, mouseY);
-        }
-
-        if (hoveredSlot >= 0 && dropdownSlot < 0) {
-            drawSlotTooltip(graphics, mouseX, mouseY);
-        }
-
-        if (hoveredDropdownItem >= 0 && dropdownSlot >= 0) {
-            drawDropdownTooltip(graphics, mouseX, mouseY);
-        }
-
-        popZ(graphics);
+        refresh();
     }
 
-    private void drawTabs(GuiGraphics graphics, int mouseX, int mouseY) {
-        int tabTotalWidth = PlayerAbilityData.PRESET_COUNT * TAB_WIDTH + (PlayerAbilityData.PRESET_COUNT - 1) * TAB_GAP;
-        int tabStartX = guiLeft + (GUI_WIDTH - tabTotalWidth) / 2;
-        int tabY = guiTop + 8;
-
-        for (int i = 0; i < PlayerAbilityData.PRESET_COUNT; i++) {
-            int tabX = tabStartX + i * (TAB_WIDTH + TAB_GAP);
-            boolean isHovered = isHovered(tabX, tabY, TAB_WIDTH, TAB_HEIGHT, mouseX, mouseY);
-            if (isHovered && dropdownSlot < 0) hoveredTab = i;
-
-            boolean isActive = (i == viewPreset);
-            int bgColor = isActive ? AcademyColors.SUCCESS : AcademyColors.BORDER;
-            if (isHovered && !isActive && dropdownSlot < 0) bgColor = 0xFF4a6a7e;
-
-            graphics.fill(tabX, tabY, tabX + TAB_WIDTH, tabY + TAB_HEIGHT, bgColor);
-            String text = Component.translatable("gui.academy.slot.preset", i + 1).getString();
-            int tw = this.font.width(text);
-            graphics.drawString(this.font, text, tabX + (TAB_WIDTH - tw) / 2, tabY + 5, AcademyColors.TEXT);
-        }
-    }
-
-    private void drawSlots(GuiGraphics graphics, int mouseX, int mouseY) {
+    private void refresh() {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) return;
         PlayerAbilityData data = mc.player.getData(AcademyAttachments.PLAYER_ABILITY);
-        SkillPreset preset = data.getPreset(viewPreset);
-
-        int totalWidth = SkillPreset.SLOT_COUNT * SLOT_SIZE + (SkillPreset.SLOT_COUNT - 1) * SLOT_GAP;
-        int startX = guiLeft + (GUI_WIDTH - totalWidth) / 2;
-        int slotY = guiTop + 50;
-
-        KeyMapping[] keys = KeyInputHandler.getSkillKeys();
-
-        for (int i = 0; i < SkillPreset.SLOT_COUNT; i++) {
-            int slotX = startX + i * (SLOT_SIZE + SLOT_GAP);
-            boolean isHovered = isHovered(slotX, slotY, SLOT_SIZE, SLOT_SIZE, mouseX, mouseY);
-            if (isHovered && dropdownSlot < 0) hoveredSlot = i;
-
-            boolean isOpen = (dropdownSlot == i);
-            graphics.fill(slotX, slotY, slotX + SLOT_SIZE, slotY + SLOT_SIZE, AcademyColors.BG_PANEL);
-
-            int borderColor = isOpen ? AcademyColors.BORDER_ACTIVE : (isHovered ? COLOR_SLOT_ACTIVE : AcademyColors.BORDER);
-            drawBorder(graphics, slotX, slotY, SLOT_SIZE, SLOT_SIZE, borderColor);
-
-            if (isHovered && !isOpen) {
-                graphics.fill(slotX + 1, slotY + 1, slotX + SLOT_SIZE - 1, slotY + SLOT_SIZE - 1, AcademyColors.HOVER);
+        setText("background", Component.translatable("ac.gui.preset_edit.name").getString());
+        setText("template/title", Component.translatable("ac.gui.preset_edit.tag", activePreset + 1).getString());
+        for (int slot = 0; slot < 4; slot++) {
+            String id = data.getSlotSkillId(activePreset, slot);
+            Skill skill = id == null ? null : SkillRegistry.getSkill(id);
+            String card = "template/" + slot;
+            Widget cardWidget = widget(card);
+            DrawTexture selected = cardWidget == null ? null : cardWidget.getComponent(DrawTexture.class);
+            if (selected != null) selected.enabled = skill != null;
+            Widget icon = widget(card + "/icon");
+            if (icon != null) {
+                DrawTexture dt = icon.getComponent(DrawTexture.class);
+                if (dt != null) dt.setTexture(skill == null ? null : skill.getIconLocation());
             }
-
-            String skillId = preset.getSlot(i);
-            if (skillId != null) {
-                Skill skill = SkillRegistry.getSkill(skillId);
-                if (skill != null) {
-                    ResourceLocation icon = skill.getIconLocation();
-                    int iconSize = 32;
-                    int iconX = slotX + (SLOT_SIZE - iconSize) / 2;
-                    int iconY = slotY + (SLOT_SIZE - iconSize) / 2;
-                    graphics.blit(icon, iconX, iconY, 0, 0, iconSize, iconSize, iconSize, iconSize);
-
-                    float prof = data.getProficiency(skillId);
-                    int profBarW = (int) ((SLOT_SIZE - 8) * prof);
-                    graphics.fill(slotX + 4, slotY + SLOT_SIZE - 2, slotX + 4 + profBarW, slotY + SLOT_SIZE - 1, AcademyColors.SUCCESS);
-                }
-            }
-
-            String keyLabel = i < keys.length ? keys[i].getTranslatedKeyMessage().getString() : "?";
-            String display = "§7[" + keyLabel + "]";
-            int kw = this.font.width(display);
-            graphics.drawString(this.font, display, slotX + (SLOT_SIZE - kw) / 2, slotY + SLOT_SIZE + 4, AcademyColors.TEXT_SECONDARY);
+            setText(card + "/text", skill == null
+                    ? Component.translatable("gui.academy.skill.empty_slot").getString()
+                    : Component.translatable(skill.getTranslationKey()).getString());
         }
-    }
-
-    private void drawDropdown(GuiGraphics graphics, int mouseX, int mouseY) {
-        graphics.pose().pushPose();
-        graphics.pose().translate(0, 0, 200);
-
-        int totalHeight = dropdownEntries.size() * DROPDOWN_ITEM_HEIGHT + DROPDOWN_PADDING * 2;
-
-        graphics.fill(dropdownX - 1, dropdownY - 1, dropdownX + DROPDOWN_WIDTH + 1, dropdownY + totalHeight + 1, AcademyColors.BORDER_ACTIVE);
-        graphics.fill(dropdownX, dropdownY, dropdownX + DROPDOWN_WIDTH, dropdownY + totalHeight, COLOR_DROPDOWN_BG);
-
-        int itemY = dropdownY + DROPDOWN_PADDING;
-        for (int i = 0; i < dropdownEntries.size(); i++) {
-            DropdownEntry entry = dropdownEntries.get(i);
-            int ix = dropdownX + DROPDOWN_PADDING;
-            int iy = itemY + i * DROPDOWN_ITEM_HEIGHT;
-            boolean isHovered = isHovered(ix, iy, DROPDOWN_WIDTH - DROPDOWN_PADDING * 2, DROPDOWN_ITEM_HEIGHT, mouseX, mouseY);
-            if (isHovered) hoveredDropdownItem = i;
-
-            if (isHovered) {
-                graphics.fill(ix, iy, ix + DROPDOWN_WIDTH - DROPDOWN_PADDING * 2, iy + DROPDOWN_ITEM_HEIGHT, AcademyColors.HOVER_BG);
-            }
-
-            if (entry.icon() != null) {
-                graphics.blit(entry.icon(), ix + 2, iy + 1, 0, 0, 16, 16, 16, 16);
-            } else {
-                String label = Component.translatable("gui.academy.slot.clear_btn").getString();
-                int textWidth = this.font.width(label);
-                int textX = ix + (DROPDOWN_WIDTH - DROPDOWN_PADDING * 2 - textWidth) / 2;
-                int textY = iy + (DROPDOWN_ITEM_HEIGHT - 8) / 2;
-                graphics.drawString(this.font, label, textX, textY, COLOR_DROPDOWN_CLEAR);
-            }
-        }
-
-        graphics.pose().popPose();
-    }
-
-
-    private void drawHint(GuiGraphics graphics) {
-        String hint = Component.translatable("gui.academy.slot.hint").getString();
-        int tw = this.font.width(hint);
-        graphics.drawString(this.font, hint, guiLeft + (GUI_WIDTH - tw) / 2, guiTop + GUI_HEIGHT - 16, AcademyColors.TEXT_SECONDARY);
-    }
-
-    private void drawSlotTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null) return;
-        PlayerAbilityData data = mc.player.getData(AcademyAttachments.PLAYER_ABILITY);
-        SkillPreset preset = data.getPreset(viewPreset);
-
-        String skillId = preset.getSlot(hoveredSlot);
-        List<Component> tooltip = new ArrayList<>();
-
-        if (skillId != null) {
-            Skill skill = SkillRegistry.getSkill(skillId);
-            if (skill != null) {
-                tooltip.add(Component.translatable(skill.getTranslationKey()));
-                tooltip.add(Component.translatable("gui.academy.skill.level_type", skill.getLevel(), skill.getType() == SkillType.PASSIVE ? Component.translatable("gui.academy.skill.passive") : Component.translatable("gui.academy.skill.active")));
-                if (skill.getBaseCpCost() > 0) {
-                    tooltip.add(Component.translatable("gui.academy.skill.cp_overload", (int) skill.getBaseCpCost(), (int) skill.getBaseOverload()));
-                }
-                float prof = data.getProficiency(skillId);
-                tooltip.add(Component.translatable("gui.academy.skill.proficiency", String.format("%.1f%%", prof * 100)));
-                tooltip.add(Component.empty());
-                tooltip.add(Component.translatable("gui.academy.skill.left_select_right_clear"));
-            }
-        } else {
-            tooltip.add(Component.translatable("gui.academy.skill.empty_slot"));
-            tooltip.add(Component.translatable("gui.academy.skill.left_select"));
-        }
-
-        graphics.pose().pushPose();
-        graphics.pose().translate(0, 0, 400);
-        graphics.renderTooltip(this.font, tooltip, Optional.empty(), mouseX, mouseY);
-        graphics.pose().popPose();
-    }
-
-    private void drawDropdownTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null) return;
-
-        DropdownEntry entry = dropdownEntries.get(hoveredDropdownItem);
-        if (entry.skillId() == null) return;
-
-        Skill skill = SkillRegistry.getSkill(entry.skillId());
-        if (skill == null) return;
-
-        PlayerAbilityData data = mc.player.getData(AcademyAttachments.PLAYER_ABILITY);
-        List<Component> tooltip = new ArrayList<>();
-        tooltip.add(Component.translatable(skill.getTranslationKey()));
-        tooltip.add(Component.translatable("gui.academy.skill.level_type", skill.getLevel(), skill.getType() == SkillType.PASSIVE ? Component.translatable("gui.academy.skill.passive") : Component.translatable("gui.academy.skill.active")));
-        if (skill.getBaseCpCost() > 0) {
-            tooltip.add(Component.translatable("gui.academy.skill.cp_overload", (int) skill.getBaseCpCost(), (int) skill.getBaseOverload()));
-        }
-        float prof = data.getProficiency(entry.skillId());
-        tooltip.add(Component.translatable("gui.academy.skill.proficiency", String.format("%.1f%%", prof * 100)));
-
-        graphics.pose().pushPose();
-        graphics.pose().translate(0, 0, 400);
-        graphics.renderTooltip(this.font, tooltip, Optional.empty(), mouseX, mouseY);
-        graphics.pose().popPose();
-    }
-
-    @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null) return super.mouseClicked(mouseX, mouseY, button);
-
-        if (dropdownSlot >= 0) {
-            if (hoveredDropdownItem >= 0 && hoveredDropdownItem < dropdownEntries.size()) {
-                DropdownEntry entry = dropdownEntries.get(hoveredDropdownItem);
-                if (entry.skillId() == null) {
-                    PacketDistributor.sendToServer(new SetSkillSlotPacket(viewPreset, dropdownSlot, ""));
-                } else {
-                    PacketDistributor.sendToServer(new SetSkillSlotPacket(viewPreset, dropdownSlot, entry.skillId()));
-                }
-            }
-            dropdownSlot = -1;
-            return true;
-        }
-
-        if (hoveredTab >= 0) {
-            viewPreset = hoveredTab;
-            return true;
-        }
-
-        if (hoveredSlot >= 0) {
-            if (button == 1) {
-                PacketDistributor.sendToServer(new SetSkillSlotPacket(viewPreset, hoveredSlot, ""));
-                return true;
-            }
-
-            if (button == 0) {
-                openDropdown(hoveredSlot, mc);
-                return true;
-            }
-        }
-
-        return super.mouseClicked(mouseX, mouseY, button);
-    }
-
-    private void openDropdown(int slotIndex, Minecraft mc) {
-        PlayerAbilityData data = mc.player.getData(AcademyAttachments.PLAYER_ABILITY);
-        SkillPreset preset = data.getPreset(viewPreset);
-        String currentSkillId = preset.getSlot(slotIndex);
-
-        Set<String> usedSkills = new HashSet<>();
-        for (int i = 0; i < SkillPreset.SLOT_COUNT; i++) {
-            if (i == slotIndex) continue;
-            String sid = preset.getSlot(i);
-            if (sid != null) usedSkills.add(sid);
-        }
-
-        dropdownEntries.clear();
-        dropdownEntries.add(new DropdownEntry(null, Component.translatable("gui.academy.common.clear").getString(), null));
-
-        List<String> learned = getLearnedActiveSkills(data);
-        for (String skillId : learned) {
-            if (usedSkills.contains(skillId)) continue;
-            Skill skill = SkillRegistry.getSkill(skillId);
-            if (skill == null) continue;
-            String name = Component.translatable(skill.getTranslationKey()).getString();
-            dropdownEntries.add(new DropdownEntry(skillId, name, skill.getIconLocation()));
-        }
-
-        if (currentSkillId != null && usedSkills.contains(currentSkillId)) {
-            Skill skill = SkillRegistry.getSkill(currentSkillId);
-            if (skill != null) {
-                String name = Component.translatable(skill.getTranslationKey()).getString();
-                dropdownEntries.add(new DropdownEntry(currentSkillId, Component.translatable("gui.academy.slot.current", name).getString(), skill.getIconLocation()));
-            }
-        }
-
-        int totalWidth = SkillPreset.SLOT_COUNT * SLOT_SIZE + (SkillPreset.SLOT_COUNT - 1) * SLOT_GAP;
-        int startX = guiLeft + (GUI_WIDTH - totalWidth) / 2;
-        int slotY = guiTop + 50;
-        dropdownX = startX + slotIndex * (SLOT_SIZE + SLOT_GAP) + SLOT_SIZE / 2 - DROPDOWN_WIDTH / 2;
-        dropdownY = slotY + SLOT_SIZE + 14;
-
-        dropdownX = Math.clamp(dropdownX, guiLeft + 2, guiLeft + GUI_WIDTH - DROPDOWN_WIDTH - 2);
-
-        int totalDropdownHeight = dropdownEntries.size() * DROPDOWN_ITEM_HEIGHT + DROPDOWN_PADDING * 2;
-        int centerY = slotY + SLOT_SIZE / 2;
-        dropdownY = centerY - totalDropdownHeight / 2;
-
-        if (dropdownY < 0) {
-            dropdownY = 0;
-        }
-        if (dropdownY + totalDropdownHeight > this.height) {
-            dropdownY = this.height - totalDropdownHeight;
-            if (dropdownY < 0) {
-                dropdownY = 0;
-            }
-        }
-
-        dropdownSlot = slotIndex;
-    }
-
-    private List<String> getLearnedActiveSkills(PlayerAbilityData data) {
-        List<String> result = new ArrayList<>();
-        if (!data.hasAbility()) return result;
-        for (Skill skill : SkillRegistry.getSkillsByCategory(data.getCurrentAbility())) {
-            if (skill.getType() != SkillType.ACTIVE) continue;
-            if (skill.getBaseCpCost() <= 0) continue;
-            if (data.hasLearnedSkill(skill.getId())) {
-                result.add(skill.getId());
-            }
-        }
-        return result;
-    }
-
-    private record DropdownEntry(String skillId, String displayName, ResourceLocation icon) {
     }
 }

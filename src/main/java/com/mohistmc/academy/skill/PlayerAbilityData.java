@@ -1,12 +1,17 @@
 package com.mohistmc.academy.skill;
 
 import com.mohistmc.academy.network.LearnSkillPacket;
+import com.mohistmc.academy.skill.develop.DevelopProgress;
 import com.mohistmc.academy.terminal.AppRegistry;
 import com.mohistmc.academy.terminal.TerminalApp;
+import com.mohistmc.academy.world.block.DevMachineType;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
@@ -44,18 +49,28 @@ public class PlayerAbilityData {
     private final Set<String> loadedMedia = new HashSet<>();
     private int misakaId = -1;
 
+    /** 位置传送书签 (对齐旧版 LocTeleportData) */
+    private final List<TeleportLocation> teleportLocations = new ArrayList<>();
+
     /** 曾经获得过的物品(拾取/合成/烧炼记录),用于教程条件 */
     private final Set<String> obtainedItems = new HashSet<>();
 
 
     // ==================== 开发者模式 ====================
     private boolean devMode = false;
+    /** 干扰器施加的剩余禁止 ticks（服务端权威，对齐旧版 CPData.addInterf） */
+    private int interferedTicks = 0;
+    private DevelopProgress developProgress;
 
     public PlayerAbilityData() {
         for (int i = 0; i < PRESET_COUNT; i++) {
             presets[i] = new SkillPreset();
         }
         installedApps.add(AppRegistry.SETTINGS.getAppId());
+        installedApps.add(AppRegistry.ABOUT.getAppId());
+        installedApps.add(AppRegistry.TUTORIAL.getAppId());
+        installedApps.add(AppRegistry.KNOWLEDGE_RECORD.getAppId());
+        installedApps.add(AppRegistry.DEBUG_CONSOLE.getAppId());
     }
 
     public boolean isDevMode() {
@@ -64,6 +79,14 @@ public class PlayerAbilityData {
 
     public void setDevMode(boolean devMode) {
         this.devMode = devMode;
+    }
+
+    public DevelopProgress getDevelopProgress() {
+        return developProgress;
+    }
+
+    public void setDevelopProgress(DevelopProgress progress) {
+        this.developProgress = progress;
     }
 
     public AbilityCategory getCurrentAbility() {
@@ -211,8 +234,21 @@ public class PlayerAbilityData {
         return 100; // fallback
     }
 
+    public void setInterfered(int ticks) {
+        this.interferedTicks = Math.max(this.interferedTicks, ticks);
+    }
+
+    public boolean isInterfered() {
+        return interferedTicks > 0;
+    }
+
+    public void tickInterference() {
+        if (interferedTicks > 0) interferedTicks--;
+    }
+
     public boolean canUseSkill(Skill skill) {
         if (isDevMode()) return true;
+        if (interferedTicks > 0) return false;
         if (!hasLearnedSkill(skill.getId())) return false;
         if (isOnCooldown(skill.getId())) return false;
         if (currentCp < skill.getBaseCpCost()) return false;
@@ -314,6 +350,20 @@ public class PlayerAbilityData {
         return obtainedItems;
     }
 
+    public List<TeleportLocation> getTeleportLocations() {
+        return List.copyOf(teleportLocations);
+    }
+
+    public void addTeleportLocation(TeleportLocation location) {
+        teleportLocations.add(location);
+    }
+
+    public void removeTeleportLocation(int index) {
+        if (index >= 0 && index < teleportLocations.size()) {
+            teleportLocations.remove(index);
+        }
+    }
+
     public boolean hasApp(String appId) {
         return installedApps.contains(appId);
     }
@@ -374,6 +424,7 @@ public class PlayerAbilityData {
             preset.clearAll();
         }
         currentPreset = 0;
+        developProgress = null;
     }
 
     public int computeEffectiveLevel() {
@@ -465,6 +516,30 @@ public class PlayerAbilityData {
         }
         tag.put("cooldowns", cdTag);
 
+        ListTag locList = new ListTag();
+        for (TeleportLocation loc : teleportLocations) {
+            CompoundTag locTag = new CompoundTag();
+            locTag.putString("name", loc.name());
+            locTag.putString("dim", loc.dimension());
+            locTag.putDouble("x", loc.x());
+            locTag.putDouble("y", loc.y());
+            locTag.putDouble("z", loc.z());
+            locList.add(locTag);
+        }
+        tag.put("teleport_locations", locList);
+
+        if (developProgress != null && developProgress.state == DevelopProgress.DevState.DEVELOPING) {
+            CompoundTag devTag = new CompoundTag();
+            devTag.putString("action", developProgress.actionKey);
+            devTag.putString("arg", developProgress.actionArg);
+            devTag.putString("type", developProgress.devType.name());
+            if (developProgress.devPos != null) devTag.putLong("pos", developProgress.devPos.asLong());
+            devTag.putInt("stim", developProgress.stim);
+            devTag.putInt("max_stim", developProgress.maxStim);
+            devTag.putInt("tick_stim", developProgress.tickThisStim);
+            tag.put("develop", devTag);
+        }
+
         return tag;
     }
 
@@ -546,6 +621,16 @@ public class PlayerAbilityData {
             }
         }
 
+        if (tag.contains("teleport_locations")) {
+            ListTag locList = tag.getList("teleport_locations", Tag.TAG_COMPOUND);
+            for (int i = 0; i < locList.size(); i++) {
+                CompoundTag locTag = locList.getCompound(i);
+                data.addTeleportLocation(new TeleportLocation(
+                        locTag.getString("name"), locTag.getString("dim"),
+                        locTag.getDouble("x"), locTag.getDouble("y"), locTag.getDouble("z")));
+            }
+        }
+
         if (tag.contains("dev_mode")) {
             data.setDevMode(tag.getBoolean("dev_mode"));
         }
@@ -555,6 +640,17 @@ public class PlayerAbilityData {
             for (String key : cdTag.getAllKeys()) {
                 data.cooldowns.put(key, cdTag.getInt(key));
             }
+        }
+
+        if (tag.contains("develop")) {
+            CompoundTag devTag = tag.getCompound("develop");
+            DevMachineType type = DevMachineType.valueOf(devTag.getString("type"));
+            BlockPos pos = devTag.contains("pos") ? BlockPos.of(devTag.getLong("pos")) : null;
+            DevelopProgress p = new DevelopProgress(devTag.getString("action"), devTag.getString("arg"),
+                    type, pos, devTag.getInt("max_stim"));
+            p.stim = devTag.getInt("stim");
+            p.tickThisStim = devTag.getInt("tick_stim");
+            data.setDevelopProgress(p);
         }
 
         return data;

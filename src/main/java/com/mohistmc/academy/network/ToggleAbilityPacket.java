@@ -4,6 +4,7 @@ import com.mohistmc.academy.AcademyCraft;
 import com.mohistmc.academy.skill.AcademyAttachments;
 import com.mohistmc.academy.skill.PlayerAbilityData;
 import io.netty.buffer.ByteBuf;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
@@ -30,7 +31,10 @@ public record ToggleAbilityPacket() implements CustomPacketPayload {
             ServerPlayer player = (ServerPlayer) context.player();
             PlayerAbilityData data = player.getData(AcademyAttachments.PLAYER_ABILITY);
 
-            if (!data.hasAbility()) return;
+            if (!data.hasAbility()) {
+                player.displayClientMessage(Component.translatable("gui.academy.tree.no_ability"), true);
+                return;
+            }
 
             data.toggleAbilityActive();
 

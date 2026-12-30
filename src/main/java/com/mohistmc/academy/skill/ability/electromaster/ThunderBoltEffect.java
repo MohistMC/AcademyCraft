@@ -106,7 +106,7 @@ public class ThunderBoltEffect implements SkillEffect {
             mainArc.setPos(player.getX(), player.getY() + player.getEyeHeight(), player.getZ());
             mainArc.setYRot(player.getYRot());
             mainArc.setXRot(player.getXRot());
-            mainArc.setBeam(RANGE).setLife(20).setArcCount(3);
+            mainArc.setBeam(RANGE).setLife(20).setArcCount(3).setBranching(0.55f, 6, 0.75);
             level.addFreshEntity(mainArc);
         }
 
@@ -116,7 +116,8 @@ public class ThunderBoltEffect implements SkillEffect {
             aoeArc.setPos(player.getX(), player.getY() + player.getEyeHeight(), player.getZ());
             aoeArc.setYRot(player.getYRot());
             aoeArc.setXRot(player.getXRot());
-            aoeArc.setBeam(player.getEyePosition().distanceTo(e.getEyePosition())).setLife(20).setArcCount(2);
+            aoeArc.setBeam(player.getEyePosition().distanceTo(e.getEyePosition()))
+                    .setLife(20).setArcCount(2).setBranching(0.5f, 5, 0.7);
             level.addFreshEntity(aoeArc);
         }
 

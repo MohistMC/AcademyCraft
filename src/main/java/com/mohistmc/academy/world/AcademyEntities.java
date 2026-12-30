@@ -9,7 +9,9 @@ import com.mohistmc.academy.client.effect.SpriteEffectEntity;
 import com.mohistmc.academy.client.effect.WaveEffectEntity;
 import com.mohistmc.academy.entity.RailgunBeamEntity;
 import com.mohistmc.academy.world.entity.CoinEntity;
+import com.mohistmc.academy.world.entity.MagHookEntity;
 import com.mohistmc.academy.world.entity.OreHighlightEntity;
+import com.mohistmc.academy.world.entity.TPMarkEntity;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
@@ -86,6 +88,21 @@ public class AcademyEntities {
             .sized(2.0f, 2.0f)
             .clientTrackingRange(64)
             .updateInterval(1)
-            .noSummon()
-            .build("shield_effect"));
+                    .noSummon()
+                    .build("shield_effect"));
+
+    public static final DeferredHolder<EntityType<?>, EntityType<TPMarkEntity>> TP_MARK = ENTITIES.register("tp_mark",
+            () -> EntityType.Builder.of(TPMarkEntity::new, MobCategory.MISC)
+                    .sized(1.0f, 0.1f)
+                    .clientTrackingRange(64)
+                    .updateInterval(10)
+                    .build("tp_mark"));
+
+    public static final DeferredHolder<EntityType<?>, EntityType<MagHookEntity>> MAG_HOOK = ENTITIES.register("mag_hook",
+            () -> EntityType.Builder.of(MagHookEntity::new, MobCategory.MISC)
+                    .sized(1.0f, 1.0f)
+                    .clientTrackingRange(64)
+                    .updateInterval(1)
+                    .noSummon()
+                    .build("mag_hook"));
 }

@@ -2,6 +2,7 @@ package com.mohistmc.academy.network;
 
 import com.mohistmc.academy.AcademyCraft;
 import com.mohistmc.academy.energy.api.block.IWirelessGenerator;
+import com.mohistmc.academy.energy.api.block.IWirelessNode;
 import com.mohistmc.academy.energy.api.block.IWirelessReceiver;
 import com.mohistmc.academy.energy.impl.WiWorldData;
 import com.mohistmc.academy.energy.impl.WirelessSystem;
@@ -45,6 +46,13 @@ public record DisconnectFromNodePacket(BlockPos machinePos) implements CustomPac
 
                 WiWorldData data = WiWorldData.getNonCreate(level);
                 if (data == null) return;
+
+                if (be instanceof IWirelessNode node) {
+                    boolean ok = WirelessSystem.unlinkNode(level, node);
+                    player.sendSystemMessage(Component.translatable(
+                            ok ? "chat.academy.node.disconnected" : "chat.academy.node.not_connected"));
+                    return;
+                }
 
                 if (be instanceof IWirelessGenerator || be instanceof IWirelessReceiver) {
                     var conn = data.getNodeConnection(

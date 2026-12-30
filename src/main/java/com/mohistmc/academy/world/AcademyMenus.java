@@ -1,6 +1,7 @@
 package com.mohistmc.academy.world;
 
 import com.mohistmc.academy.AcademyCraft;
+import com.mohistmc.academy.world.menu.AbilityInterfererMenu;
 import com.mohistmc.academy.world.menu.DevAdvancedMenu;
 import com.mohistmc.academy.world.menu.DevNormalMenu;
 import com.mohistmc.academy.world.menu.ImagFusorMenu;
@@ -35,5 +36,7 @@ public class AcademyMenus {
     public static final Supplier<MenuType<PhaseGenMenu>> PHASE_GEN_MENU = MENUS.register("phase_gen_menu", () -> IMenuTypeExtension.create(PhaseGenMenu::new));
     public static final Supplier<MenuType<MatrixMenu>> MATRIX_MENU = MENUS.register("matrix_menu", () -> IMenuTypeExtension.create(MatrixMenu::new));
     public static final Supplier<MenuType<MetalFomerMenu>> METAL_FORMER_MENU = MENUS.register("metal_former_menu", () -> IMenuTypeExtension.create(MetalFomerMenu::new));
+    public static final Supplier<MenuType<AbilityInterfererMenu>> ABILITY_INTERFERER_MENU = MENUS.register("ability_interferer_menu", () -> IMenuTypeExtension.create((windowId, inv, data) ->
+            new AbilityInterfererMenu(windowId, inv, data.readBlockPos())));
 
 }

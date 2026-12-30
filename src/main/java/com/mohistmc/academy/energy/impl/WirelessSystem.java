@@ -93,4 +93,14 @@ public class WirelessSystem {
         if (data == null) return null;
         return data.getNetwork(node);
     }
+
+    /** 节点离开当前无线网络 (1.12.2 MSG_NODE_DISCONNECT). */
+    public static boolean unlinkNode(ServerLevel level, IWirelessNode node) {
+        WiWorldData data = WiWorldData.getNonCreate(level);
+        if (data == null) return false;
+        WirelessNet net = data.getNetwork(node);
+        if (net == null) return false;
+        net.removeNode(new VWNode(node));
+        return true;
+    }
 }

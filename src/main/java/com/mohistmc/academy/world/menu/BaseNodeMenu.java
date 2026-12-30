@@ -1,6 +1,6 @@
 package com.mohistmc.academy.world.menu;
 
-import com.mohistmc.academy.world.AcademyItems;
+import com.mohistmc.academy.capability.EnergyItemHelper;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.MenuType;
@@ -13,14 +13,14 @@ public abstract class BaseNodeMenu extends AcademyMenu {
         addAcademySlot(new Slot(container, 0, 44, 10) {
             @Override
             public boolean mayPlace(ItemStack item) {
-                return item.is(AcademyItems.ENERGY_UNIT.get());
+                return EnergyItemHelper.isEnergyItem(item);
             }
         });
 
         addAcademySlot(new Slot(container, 1, 44, 80) {
             @Override
             public boolean mayPlace(ItemStack item) {
-                return item.is(AcademyItems.ENERGY_UNIT.get());
+                return EnergyItemHelper.isEnergyItem(item);
             }
         });
     }

@@ -1,6 +1,9 @@
 package com.mohistmc.academy.client.gui;
+import cn.lambdalib2.auxgui.AuxGui;
+import cn.lambdalib2.auxgui.AuxGuiHandler;
 
 import com.mohistmc.academy.AcademyCraft;
+import com.mojang.blaze3d.systems.RenderSystem;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
@@ -8,17 +11,15 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
-import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 
 /**
  * 通知浮层 — 短暂显示系统消息（教程更新、能力解锁等）。
  */
 @OnlyIn(Dist.CLIENT)
-@EventBusSubscriber(modid = AcademyCraft.MODID, value = Dist.CLIENT)
-public class NotifyOverlay {
+public class NotifyOverlay extends AuxGui {
+    public static final NotifyOverlay INSTANCE = new NotifyOverlay();
+    static { AuxGuiHandler.register(INSTANCE); }
+
 
     private static final int MAX_NOTIFICATIONS = 3;
     private static final long DURATION_MS = 5000;
@@ -51,21 +52,22 @@ public class NotifyOverlay {
         }
     }
 
-    @SubscribeEvent
-    public static void onRenderOverlay(RenderGuiLayerEvent.Post event) {
-        if (!event.getName().equals(VanillaGuiLayers.HOTBAR)) return;
+    public void draw(GuiGraphics graphics, int w, int h, float partialTick) {
+
+        HudLayoutConfig.Element layout = HudLayoutConfig.get("notify");
+        if (!layout.enabled) return;
 
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.screen != null) return;
 
-        GuiGraphics g = event.getGuiGraphics();
+        GuiGraphics g = graphics;
         int screenW = mc.getWindow().getGuiScaledWidth();
         long now = System.currentTimeMillis();
 
         synchronized (notifications) {
             notifications.removeIf(n -> now - n.time > DURATION_MS + FADE_MS);
 
-            int y = 50;
+            int y = 50 + layout.offsetY;
             for (int i = notifications.size() - 1; i >= 0; i--) {
                 Notification n = notifications.get(i);
                 long elapsed = now - n.time;
@@ -79,7 +81,7 @@ public class NotifyOverlay {
 
                 int notifW = 220;
                 int notifH = 50;
-                int x = screenW - notifW - 20;
+                int x = screenW - notifW - 20 + layout.offsetX;
 
                 int bgColor = (int)(alpha * 200) << 24 | 0x0A1A30;
                 g.fill(x, y, x + notifW, y + notifH, bgColor);
@@ -88,7 +90,11 @@ public class NotifyOverlay {
 
                 int textX = x + 8;
                 if (n.icon != null) {
+                    RenderSystem.enableBlend();
+                    RenderSystem.defaultBlendFunc();
+                    g.setColor(1f, 1f, 1f, alpha);
                     g.blit(n.icon, x + 4, y + 4, 0, 0, 16, 16, 16, 16);
+                    g.setColor(1f, 1f, 1f, 1f);
                     textX = x + 26;
                 }
 

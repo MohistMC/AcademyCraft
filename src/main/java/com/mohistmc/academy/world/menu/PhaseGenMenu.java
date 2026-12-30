@@ -1,5 +1,6 @@
 package com.mohistmc.academy.world.menu;
 
+import com.mohistmc.academy.capability.EnergyItemHelper;
 import com.mohistmc.academy.world.AcademyItems;
 import com.mohistmc.academy.world.AcademyMenus;
 import net.minecraft.network.FriendlyByteBuf;
@@ -20,6 +21,13 @@ public class PhaseGenMenu extends AcademyMenu {
             @Override
             public boolean mayPlace(ItemStack item) {
                 return false;
+            }
+        });
+        // 1.12.2 ContainerPhaseGen.SLOT_OUTPUT at (42, 80), +2 for CGUI alignment.
+        addAcademySlot(new Slot(container, 2, 44, 80) {
+            @Override
+            public boolean mayPlace(ItemStack item) {
+                return EnergyItemHelper.isEnergyItem(item);
             }
         });
     }

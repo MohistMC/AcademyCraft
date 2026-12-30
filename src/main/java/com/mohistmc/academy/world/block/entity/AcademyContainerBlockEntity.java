@@ -58,6 +58,10 @@ public abstract class AcademyContainerBlockEntity extends BlockEntity {
     }
 
     public NonNullList<ItemStack> getItems() {
+        int size = getContainerSize();
+        if (items.size() != size) {
+            items = NonNullList.withSize(size, ItemStack.EMPTY);
+        }
         return this.items;
     }
 

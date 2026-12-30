@@ -2,17 +2,15 @@ package com.mohistmc.academy.skill.ability;
 
 import com.mohistmc.academy.skill.PlayerAbilityData;
 import com.mohistmc.academy.skill.SkillEffect;
+import com.mohistmc.academy.world.AcademyEntities;
 import com.mohistmc.academy.world.AcademySounds;
-import java.util.List;
+import com.mohistmc.academy.world.entity.MagHookEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import static com.mohistmc.academy.utils.MathUtils.lerpf;
@@ -45,18 +43,14 @@ public class MagManipEffect implements SkillEffect {
         }
 
         if (targetBlock != null) {
+            BlockState state = level.getBlockState(targetBlock);
             level.destroyBlock(targetBlock, false);
 
-            Vec3 targetVec = Vec3.atCenterOf(targetBlock);
-            float damage = 6.0f + proficiency * 6.0f;
-            List<Entity> entities = level.getEntities(player, new AABB(targetVec.x - 2, targetVec.y - 2, targetVec.z - 2,
-                            targetVec.x + 2, targetVec.y + 2, targetVec.z + 2),
-                    Entity::isAlive);
-            for (Entity e : entities) {
-                if (e instanceof LivingEntity living) {
-                    living.hurt(player.damageSources().playerAttack(player), damage);
-                }
-            }
+            MagHookEntity hook = new MagHookEntity(AcademyEntities.MAG_HOOK.get(), level);
+            hook.configure(player.getUUID(), state, 6.0f + proficiency * 6.0f);
+            hook.setPos(Vec3.atCenterOf(targetBlock));
+            hook.setDeltaMovement(lookVec.scale(18.0));
+            level.addFreshEntity(hook);
 
             AcademySounds.playSound(level, player.getX(), player.getY(), player.getZ(),
                     AcademySounds.EM_MAG_MANIP, SoundSource.PLAYERS, 0.5f, 1.0f);

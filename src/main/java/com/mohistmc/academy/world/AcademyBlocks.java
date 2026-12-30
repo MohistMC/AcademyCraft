@@ -41,7 +41,7 @@ public class AcademyBlocks {
             .noOcclusion()
             .strength(20.0f)
             .requiresCorrectToolForDrops()));
-    public static final DeferredBlock<Block> ABILITY_INTERFERER = BLOCKS.register("ability_interferer", AbilityInterferer::new);
+    public static final DeferredBlock<Block> ABILITY_INTERFERER = BLOCKS.register("ability_interferer", () -> new AbilityInterferer());
     public static final DeferredBlock<Block> CONSTRAIN_METAL = BLOCKS.register("constraint_metal", ConstraintMetal::new);
     public static final DeferredBlock<Block> CRYSTAL_ORE = BLOCKS.register("crystal_ore", CrystalOre::new);
     public static final DeferredBlock<Block> RESO_ORE = BLOCKS.register("reso_ore", ResoOre::new);

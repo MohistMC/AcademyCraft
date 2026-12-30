@@ -116,29 +116,40 @@ public abstract class AcademyMenu extends AbstractContainerMenu {
         return container.getContainerSize();
     }
 
+    private int machineSlotStart() {
+        for (int i = 0; i < this.slots.size(); i++) {
+            if (this.slots.get(i).container == container) return i;
+        }
+        return this.slots.size();
+    }
+
+    private int machineSlotEnd() {
+        int end = machineSlotStart();
+        while (end < this.slots.size() && this.slots.get(end).container == container) end++;
+        return end;
+    }
+
     @Override
-    public ItemStack quickMoveStack(Player p_38941_, int p_38942_) {
-        ItemStack itemstack = ItemStack.EMPTY;
-        Slot slot = this.slots.get(p_38942_);
-        if (slot != null && slot.hasItem()) {
-            ItemStack itemstack1 = slot.getItem();
-            itemstack = itemstack1.copy();
-            int machineSlots = getMachineSlotCount();
-            if (p_38942_ < machineSlots) {
-                if (!this.moveItemStackTo(itemstack1, machineSlots, this.slots.size(), true)) {
-                    return ItemStack.EMPTY;
-                }
-            } else if (!this.moveItemStackTo(itemstack1, 0, machineSlots, false)) {
+    public ItemStack quickMoveStack(Player player, int index) {
+        Slot slot = this.slots.get(index);
+        if (slot == null || !slot.hasItem()) return ItemStack.EMPTY;
+        ItemStack stack = slot.getItem();
+        ItemStack result = stack.copy();
+        int mStart = machineSlotStart();
+        int mEnd = machineSlotEnd();
+        if (slot.container == container) {
+            if (!this.moveItemStackTo(stack, 0, mStart, false)
+                    && !this.moveItemStackTo(stack, mEnd, this.slots.size(), false)) {
                 return ItemStack.EMPTY;
             }
-
-            if (itemstack1.isEmpty()) {
-                slot.setByPlayer(ItemStack.EMPTY);
-            } else {
-                slot.setChanged();
+        } else {
+            if (!this.moveItemStackTo(stack, mStart, mEnd, false)) {
+                return ItemStack.EMPTY;
             }
         }
-        return itemstack;
+        if (stack.isEmpty()) slot.setByPlayer(ItemStack.EMPTY);
+        else slot.setChanged();
+        return result;
     }
 
     public static class AcademyMenuContainer implements Container, StackedContentsCompatible {
@@ -167,11 +178,12 @@ public abstract class AcademyMenu extends AbstractContainerMenu {
         }
 
         @Override
-        public ItemStack removeItem(int p_18942_, int p_18943_) {
-            ItemStack stack = getItem(p_18942_);
-            items.set(p_18942_, ItemStack.EMPTY);
+        public ItemStack removeItem(int index, int count) {
+            ItemStack stack = getItem(index);
+            if (stack.isEmpty()) return ItemStack.EMPTY;
+            ItemStack result = stack.split(count);
             saveItems();
-            return stack;
+            return result;
         }
 
         public void saveItems() {
@@ -199,15 +211,15 @@ public abstract class AcademyMenu extends AbstractContainerMenu {
         }
 
         @Override
-        public ItemStack removeItemNoUpdate(int p_18951_) {
-            return removeItem(p_18951_, 1);
+        public ItemStack removeItemNoUpdate(int index) {
+            return items.size() <= index ? ItemStack.EMPTY : items.set(index, ItemStack.EMPTY);
         }
 
         @Override
-        public void setItem(int p_18944_, ItemStack p_18945_) {
-            if (p_18945_ == ItemStack.EMPTY) return;
-            if (items.size() > p_18944_) {
-                items.set(p_18944_, p_18945_);
+        public void setItem(int index, ItemStack stack) {
+            if (items.size() <= index) reloadItems();
+            if (items.size() > index) {
+                items.set(index, stack);
                 saveItems();
             }
         }
@@ -239,7 +251,7 @@ public abstract class AcademyMenu extends AbstractContainerMenu {
         }
 
         public void addSlot(Slot slot) {
-            items = NonNullList.withSize(items.size() + 1, ItemStack.EMPTY);
+            reloadItems();
         }
     }
 

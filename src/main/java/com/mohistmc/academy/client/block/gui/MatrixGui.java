@@ -1,188 +1,205 @@
 package com.mohistmc.academy.client.block.gui;
 
+import cn.lambdalib2.cgui.Widget;
+import cn.lambdalib2.cgui.component.DrawTexture;
+import cn.lambdalib2.cgui.component.TextBox;
 import com.mohistmc.academy.AcademyCraft;
-import com.mohistmc.academy.client.gui.AcademyBaseUI;
+import com.mohistmc.academy.client.gui.AcademyCGuiContainerScreen;
+import com.mohistmc.academy.client.gui.MachineInfoArea;
 import com.mohistmc.academy.network.InitMatrixPacket;
-import com.mohistmc.academy.utils.RenderUtils;
+import com.mohistmc.academy.network.MatrixConfigPacket;
 import com.mohistmc.academy.world.block.entity.MatrixBlockEntity;
 import com.mohistmc.academy.world.menu.MatrixMenu;
-import com.mojang.blaze3d.platform.InputConstants;
-import com.mojang.blaze3d.systems.RenderSystem;
+import java.util.List;
+import java.util.Optional;
+import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 import net.neoforged.neoforge.network.PacketDistributor;
-import org.jetbrains.annotations.NotNull;
 
+/**
+ * 1.12.2 GuiMatrix2: InventoryPage("matrix") + InfoArea capacity histogram,
+ * owner/range/bandwidth and dynamic wireless init/info section.
+ */
 @OnlyIn(Dist.CLIENT)
-public class MatrixGui extends AcademyBaseUI<MatrixMenu> {
+public class MatrixGui extends AcademyCGuiContainerScreen<MatrixMenu> {
 
-    private static final ResourceLocation UI_MATRIX = ResourceLocation.fromNamespaceAndPath(AcademyCraft.MODID, "textures/guis/ui/ui_matrix.png");
+    private static final ResourceLocation UI_MATRIX = ResourceLocation.fromNamespaceAndPath(
+            AcademyCraft.MODID, "textures/guis/ui/ui_matrix.png");
 
-    // SSID输入状态
-    private boolean editingSsid = false;
-    private final StringBuilder ssidInput = new StringBuilder();
-    private boolean editingPassword = false;
-    private final StringBuilder passwordInput = new StringBuilder();
+    private MachineInfoArea infoArea;
+    private boolean lastInitialized;
+    private boolean lastOwner;
 
     public MatrixGui(MatrixMenu menu, Inventory inv, Component title) {
-        super(menu, inv, title, WirelessState.DEFAULT);
+        super(menu, inv, title);
     }
 
     @Override
-    protected void renderLabels(@NotNull GuiGraphics graphics, int mouseX, int mouseY) {
-        // 由renderBackground处理
+    protected void initGui() {
+        loadMachineGui("guis/rework/page_inv.xml");
+        Widget block = widget("main/ui_block");
+        if (block != null) {
+            DrawTexture dt = block.getComponent(DrawTexture.class);
+            if (dt != null) dt.setTexture(UI_MATRIX);
+        }
+        infoArea = new MachineInfoArea(183, 5, List.of(
+                MachineInfoArea.HistElement.of("gui.academy.common.hist.capacity", 0xFFFF6C00,
+                        () -> {
+                            MatrixBlockEntity matrix = matrix();
+                            return matrix == null || matrix.getCapacity() <= 0
+                                    ? 0 : getCachedLoad() / (double) matrix.getCapacity();
+                        },
+                        () -> {
+                            MatrixBlockEntity matrix = matrix();
+                            return matrix == null ? "0/0" : getCachedLoad() + "/" + matrix.getCapacity();
+                        })),
+                List.of("gui.academy.common.prop.owner",
+                        "gui.academy.common.prop.range",
+                        "gui.academy.common.prop.bandwidth"), true);
+        mountInfoArea(infoArea);
+        clearNodeCache();
+        refresh();
     }
 
     @Override
-    public void renderBackground(@NotNull GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderUtils.renderCenter(176, 187, this.width, this.height, graphics, UI_MATRIX);
+    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        super.render(graphics, mouseX, mouseY, partialTick);
+        refresh();
+    }
 
-        if (this.menu.pos == null) return;
+    private MatrixBlockEntity matrix() {
+        return blockEntity() instanceof MatrixBlockEntity m ? m : null;
+    }
 
-        BlockEntity be = this.inv.player.level().getBlockEntity(this.menu.pos);
-        if (!(be instanceof MatrixBlockEntity matrixBe)) return;
+    private void refresh() {
+        MatrixBlockEntity matrix = matrix();
+        if (matrix == null) return;
+        boolean initialized = matrix.isInitialized();
+        var player = Minecraft.getInstance().player;
+        boolean owner = player != null && matrix.isOwner(player);
 
-        int guiLeft = (this.width - 176) / 2;
-        int guiTop = (this.height - 187) / 2;
+        infoArea.setProperty(0, matrix.getOwnerUUID() == null
+                ? Component.translatable("gui.academy.common.none").getString()
+                : matrix.getOwnerUUID().toString().substring(0, 8));
+        infoArea.setProperty(1, String.format("%.0f", matrix.getRange()));
+        infoArea.setProperty(2, MachineInfoArea.formatRate(matrix.getBandwidth()));
 
-        // 显示矩阵状态
-        String title = matrixBe.isInitialized() ? Component.translatable("gui.academy.matrix.initialized").getString() + matrixBe.getSSID() : Component.translatable("gui.academy.matrix.uninitialized").getString();
-        graphics.drawString(this.font, title, guiLeft + 8, guiTop + 5, 0xFF00bcd4);
+        if (initialized != lastInitialized || owner != lastOwner) {
+            lastInitialized = initialized;
+            lastOwner = owner;
+            rebuildWirelessSection(matrix, initialized, owner);
+        } else if (initialized) {
+            syncField("matrix_dyn_ssid_val", matrix.getSSID());
+            syncField("matrix_dyn_pass_val", matrix.getPassword());
+        }
+    }
 
-        // SSID编辑
-        String ssidText = "SSID: " + (editingSsid ? ssidInput.toString() + "▌" : matrixBe.getSSID().isEmpty() ? Component.translatable("gui.academy.matrix.click_edit").getString() : matrixBe.getSSID());
-        graphics.drawString(this.font, ssidText, guiLeft + 8, guiTop + 20, 0xFFcccccc);
+    private void syncField(String name, String value) {
+        Widget w = infoArea.root.child(name);
+        if (w == null || w.focused) return;
+        TextBox box = w.getComponent(TextBox.class);
+        if (box != null) box.setContent(value == null ? "" : value);
+    }
 
-        // 密码编辑
-        String pwText = Component.translatable("gui.academy.common.password").getString();
-        if (editingPassword) {
-            pwText += "*".repeat(passwordInput.length()) + "▌";
+    /** 1.12.2 GuiMatrix2.rebuildInfo: dynamic sepline + SSID/password + INIT. */
+    private void rebuildWirelessSection(MatrixBlockEntity matrix, boolean initialized, boolean owner) {
+        Widget root = infoArea.root;
+        for (String key : List.copyOf(root.children.keySet())) {
+            if (key.startsWith("matrix_dyn_")) root.removeWidget(key);
+        }
+        // Base InfoArea: histogram (elemY=72) + seplineInfo (y=75, elemY=83) + 3 props (83/91/99, elemY=107).
+        int y = 110; // blank(3) before the wireless sepline
+        if (initialized) {
+            addSep(root, "matrix_dyn_sep_wireless", y, "gui.academy.common.sep.wireless_info");
+            Widget ssid = addRow(root, "matrix_dyn_ssid", y + 8, "gui.academy.common.prop.ssid",
+                    matrix.getSSID() == null ? "" : matrix.getSSID(), false, owner);
+            Widget pass = addRow(root, "matrix_dyn_pass", y + 16, "gui.academy.common.prop.password",
+                    matrix.getPassword() == null ? "" : matrix.getPassword(), true, owner);
+            if (owner) {
+                setSubmit(ssid, value -> {
+                    if (menu.pos != null) PacketDistributor.sendToServer(new MatrixConfigPacket(
+                            menu.pos, Optional.of(value.trim()), Optional.empty()));
+                });
+                setSubmit(pass, value -> {
+                    if (menu.pos != null) PacketDistributor.sendToServer(new MatrixConfigPacket(
+                            menu.pos, Optional.empty(), Optional.of(value)));
+                });
+            }
+        } else if (owner) {
+            addSep(root, "matrix_dyn_sep_init", y, "gui.academy.common.sep.wireless_init");
+            Widget ssid = addRow(root, "matrix_dyn_ssid", y + 8, "gui.academy.common.prop.ssid", "", false, true);
+            Widget pass = addRow(root, "matrix_dyn_pass", y + 16, "gui.academy.common.prop.password", "", true, true);
+            addInitButton(root, y + 26, ssid, pass);
         } else {
-            pwText += matrixBe.getPassword().isEmpty() ? Component.translatable("gui.academy.common.none").getString() : "****";
+            addSep(root, "matrix_dyn_sep_noinit", y, "gui.academy.common.sep.wireless_noinit");
         }
-        graphics.drawString(this.font, pwText, guiLeft + 8, guiTop + 32, 0xFFcccccc);
-
-        // 显示矩阵参数
-        graphics.drawString(this.font, Component.translatable("gui.academy.matrix.capacity", matrixBe.getCapacity()).getString(), guiLeft + 8, guiTop + 48, 0xFFaaaaaa);
-        graphics.drawString(this.font, Component.translatable("gui.academy.matrix.bandwidth", (int) matrixBe.getBandwidth()).getString(), guiLeft + 8, guiTop + 60, 0xFFaaaaaa);
-        graphics.drawString(this.font, Component.translatable("gui.academy.matrix.range", (int) matrixBe.getRange()).getString(), guiLeft + 8, guiTop + 72, 0xFFaaaaaa);
-
-        // 所有者信息
-        if (matrixBe.getOwnerUUID() != null) {
-            graphics.drawString(this.font, Component.translatable("gui.academy.matrix.owner", matrixBe.getOwnerUUID().toString().substring(0, 8)).getString(), guiLeft + 8, guiTop + 84, 0xFF888888);
-        }
-
-        // INIT按钮（当未初始化时显示）
-        if (!matrixBe.isInitialized()) {
-            int btnX = guiLeft + 62;
-            int btnY = guiTop + 100;
-            boolean hovered = mouseX >= btnX && mouseX <= btnX + 50 && mouseY >= btnY && mouseY <= btnY + 18;
-            graphics.fill(btnX, btnY, btnX + 50, btnY + 18, hovered ? 0xFF2ecc71 : 0xFF27ae60);
-            graphics.drawString(this.font, "§lINIT", btnX + 12, btnY + 5, 0xFFFFFFFF);
-        }
-
-        RenderSystem.disableBlend();
     }
 
-    @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (this.menu.pos == null) return super.mouseClicked(mouseX, mouseY, button);
-
-        BlockEntity be = this.inv.player.level().getBlockEntity(this.menu.pos);
-        if (!(be instanceof MatrixBlockEntity matrixBe)) return super.mouseClicked(mouseX, mouseY, button);
-
-        int guiLeft = (this.width - 176) / 2;
-        int guiTop = (this.height - 187) / 2;
-
-        // 检查INIT按钮点击
-        if (!matrixBe.isInitialized()) {
-            int btnX = guiLeft + 62;
-            int btnY = guiTop + 100;
-            if (mouseX >= btnX && mouseX <= btnX + 50 && mouseY >= btnY && mouseY <= btnY + 18) {
-                PacketDistributor.sendToServer(new InitMatrixPacket(
-                        this.menu.pos,
-                        ssidInput.isEmpty() ? "Unnamed" : ssidInput.toString(),
-                        passwordInput.toString()
-                ));
-                return true;
-            }
-        }
-
-        // 点击SSID区域开始编辑
-        if (mouseX >= guiLeft + 8 && mouseX <= guiLeft + 160 && mouseY >= guiTop + 18 && mouseY <= guiTop + 28) {
-            editingSsid = true;
-            editingPassword = false;
-            return true;
-        }
-        // 点击密码区域开始编辑
-        if (mouseX >= guiLeft + 8 && mouseX <= guiLeft + 160 && mouseY >= guiTop + 30 && mouseY <= guiTop + 40) {
-            editingPassword = true;
-            editingSsid = false;
-            return true;
-        }
-
-        // 点击其他区域取消编辑
-        editingSsid = false;
-        editingPassword = false;
-
-        return super.mouseClicked(mouseX, mouseY, button);
+    private static void addSep(Widget root, String name, int y, String key) {
+        Widget sep = textRow(root, name, 3, y, 97, 8,
+                Component.translatable(key).getString(), 0x99FFFFFF, 6, false, null);
     }
 
-    @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (!editingSsid && !editingPassword) {
-            return super.keyPressed(keyCode, scanCode, modifiers);
-        }
+    private static Widget addRow(Widget root, String name, int y, String key, String value,
+                                 boolean password, boolean editable) {
+        textRow(root, name + "_key", 6, y, 40, 8,
+                Component.translatable(key).getString(), 0xFFFFFFFF, 8, false, null);
+        return textRow(root, name + "_val", 46, y, 40, 8, value, 0xFFFFFFFF, 8, editable,
+                password ? "echo" : null);
+    }
 
-        StringBuilder target = editingSsid ? ssidInput : passwordInput;
+    private void addInitButton(Widget root, int y, Widget ssid, Widget pass) {
+        Widget init = new Widget("matrix_dyn_init");
+        init.transform().x = 25;
+        init.transform().y = y;
+        init.transform().width = 50;
+        init.transform().height = 10;
+        TextBox label = new TextBox();
+        label.fontSize = 9;
+        label.color = 0xFF2ECC71;
+        label.setContent("INIT");
+        init.addComponent(label);
+        init.listenClick(() -> {
+            if (menu.pos == null) return;
+            TextBox ssidBox = ssid.getComponent(TextBox.class);
+            TextBox passBox = pass.getComponent(TextBox.class);
+            String ssidText = ssidBox == null ? "" : ssidBox.getContent();
+            String passText = passBox == null ? "" : passBox.getContent();
+            PacketDistributor.sendToServer(new InitMatrixPacket(menu.pos,
+                    ssidText.isEmpty() ? "Unnamed" : ssidText, passText));
+            lastInitialized = false;
+            lastOwner = false;
+        });
+        root.addWidget(init);
+    }
 
-        if (keyCode == 259) { // Backspace
-            if (!target.isEmpty()) target.deleteCharAt(target.length() - 1);
-            return true;
-        }
-        if (keyCode == 257 || keyCode == 335) { // Enter
-            editingSsid = false;
-            editingPassword = false;
-            return true;
-        }
-        if (keyCode == 256) { // Escape
-            editingSsid = false;
-            editingPassword = false;
-            return true;
-        }
+    private static void setSubmit(Widget valueWidget, Consumer<String> action) {
+        if (valueWidget == null) return;
+        TextBox box = valueWidget.getComponent(TextBox.class);
+        if (box != null) box.onSubmit = () -> action.accept(box.getContent());
+    }
 
-        // 输入字符
-        if (target.length() < 24) {
-            for (int i = 48; i <= 90; i++) {
-                if (InputConstants.isKeyDown(Minecraft.getInstance().getWindow().getWindow(), i)) {
-                    InputConstants.Key key = InputConstants.getKey(keyCode, scanCode);
-                    String name = key.getName().replace("key.keyboard.", "");
-                    if (name.length() == 1) {
-                        target.append(name);
-                    }
-                    return true;
-                }
-            }
-            for (int i = 320; i <= 329; i++) {
-                if (InputConstants.isKeyDown(Minecraft.getInstance().getWindow().getWindow(), i)) {
-                    InputConstants.Key key = InputConstants.getKey(keyCode, scanCode);
-                    String name = key.getName().replace("key.keyboard.keypad.", "");
-                    if (name.length() == 1) {
-                        target.append(name);
-                    }
-                    return true;
-                }
-            }
-        }
-
-        return true;
+    private static Widget textRow(Widget root, String name, double x, double y, double w, double h,
+                                  String content, int color, float fontSize, boolean editable, String mode) {
+        Widget widget = new Widget(name);
+        widget.transform().x = x;
+        widget.transform().y = y;
+        widget.transform().width = w;
+        widget.transform().height = h;
+        TextBox box = new TextBox();
+        box.fontSize = fontSize;
+        box.color = color;
+        box.setContent(content);
+        box.allowEdit = editable;
+        if ("echo".equals(mode)) box.doesEcho = true;
+        widget.addComponent(box);
+        root.addWidget(widget);
+        return widget;
     }
 }

@@ -1,49 +1,88 @@
 package com.mohistmc.academy.client.block.gui;
 
-import com.mohistmc.academy.AcademyCraft;
-import com.mohistmc.academy.client.gui.AcademyBaseUI;
-import com.mohistmc.academy.utils.RenderUtils;
+import cn.lambdalib2.cgui.Widget;
+import cn.lambdalib2.cgui.component.ProgressBar;
+import com.mohistmc.academy.client.gui.AcademyCGuiContainerScreen;
+import com.mohistmc.academy.client.gui.MachineInfoArea;
+import com.mohistmc.academy.crafting.AcademyRecipeTypes;
+import com.mohistmc.academy.crafting.ImagFusorRecipe;
+import com.mohistmc.academy.crafting.ImagFusorRecipeInput;
 import com.mohistmc.academy.world.block.entity.ImagFusorBlockEntity;
 import com.mohistmc.academy.world.menu.ImagFusorMenu;
-import com.mojang.blaze3d.systems.RenderSystem;
+import java.util.List;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.RecipeHolder;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 
+/** 1.12.2 GuiImagFusor: wireless + energy/liquid dual histogram + IDLE/consumeLiquid. */
 @OnlyIn(Dist.CLIENT)
-public class ImagFusorGui extends AcademyBaseUI<ImagFusorMenu> {
+public class ImagFusorGui extends AcademyCGuiContainerScreen<ImagFusorMenu> {
 
-    private static final ResourceLocation UI_IMAG_FUSOR = ResourceLocation.fromNamespaceAndPath(AcademyCraft.MODID, "textures/guis/ui/ui_imagfusor.png");
-    private final Inventory inv;
+    private MachineInfoArea infoArea;
 
     public ImagFusorGui(ImagFusorMenu menu, Inventory inv, Component title) {
-        super(menu, inv, title, WirelessState.DEFAULT);
-        this.inv = inv;
-        setRenderWireless(false);
+        super(menu, inv, title);
     }
 
     @Override
-    protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
-        if (this.menu.pos == null) return;
-        BlockEntity be = inv.player.level().getBlockEntity(this.menu.pos);
-        if (be instanceof ImagFusorBlockEntity fusor) {
-            int fluid = fusor.getFluidAmount();
-            int max = fusor.getMaxFluid();
-            String text = fluid + "/" + max + " mB";
-            graphics.drawString(this.font, text, this.leftPos + 8, this.topPos + 70, 0x404040, false);
+    protected void initGui() {
+        loadContainerPages("guis/rework/page_imagfusor.xml");
+        infoArea = new MachineInfoArea(183, 5, List.of(
+                MachineInfoArea.HistElement.of("gui.academy.common.hist.energy", 0xFF25C4FF,
+                        () -> {
+                            ImagFusorBlockEntity fusor = imagFusor();
+                            return fusor == null || fusor.getMaxEnergy() <= 0
+                                    ? 0 : fusor.getEnergy() / (double) fusor.getMaxEnergy();
+                        },
+                        () -> MachineInfoArea.formatIF(imagFusor() == null ? 0 : imagFusor().getEnergy())),
+                MachineInfoArea.HistElement.of("gui.academy.common.hist.liquid", 0xFF7680DE,
+                        () -> {
+                            ImagFusorBlockEntity fusor = imagFusor();
+                            return fusor == null || fusor.getMaxFluid() <= 0
+                                    ? 0 : fusor.getFluidAmount() / (double) fusor.getMaxFluid();
+                        },
+                        () -> String.format("%d mB", imagFusor() == null ? 0 : imagFusor().getFluidAmount()))
+        ), List.of(), false);
+        mountInfoArea(infoArea);
+        refresh();
+    }
+
+    @Override
+    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        super.render(graphics, mouseX, mouseY, partialTick);
+        refresh();
+    }
+
+    private ImagFusorBlockEntity imagFusor() {
+        return blockEntity() instanceof ImagFusorBlockEntity f ? f : null;
+    }
+
+    private void refresh() {
+        ImagFusorBlockEntity fusor = imagFusor();
+        if (fusor == null) return;
+        setText("machine_page/text_imagneeded", requiredLiquidText());
+        Widget bar = widget("machine_page/progress");
+        ProgressBar pb = bar == null ? null : bar.getComponent(ProgressBar.class);
+        if (pb != null) {
+            pb.progress = fusor.getProcessingDuration() > 0
+                    ? Math.clamp(fusor.getProcessingTime() / (double) fusor.getProcessingDuration(), 0, 1) : 0;
         }
     }
 
-    @Override
-    public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        RenderSystem.setShaderColor(1, 1, 1, 1);
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderUtils.renderCenter(176, 187, this.width, this.height, graphics, UI_IMAG_FUSOR);
-        RenderSystem.disableBlend();
+    /** 1.12.2 GuiImagFusor: "IDLE" or recipe.consumeLiquid. */
+    private String requiredLiquidText() {
+        var level = Minecraft.getInstance().level;
+        if (level == null || menu.container.getContainerSize() <= ImagFusorBlockEntity.INPUT_SLOT) return "IDLE";
+        ItemStack input = menu.container.getItem(ImagFusorBlockEntity.INPUT_SLOT);
+        if (input.isEmpty()) return "IDLE";
+        ImagFusorRecipe recipe = level.getRecipeManager()
+                .getRecipeFor(AcademyRecipeTypes.IMAG_FUSOR.get(), new ImagFusorRecipeInput(input), level)
+                .map(RecipeHolder::value).orElse(null);
+        return recipe == null ? "IDLE" : String.valueOf(recipe.getPhaseLiquid());
     }
 }

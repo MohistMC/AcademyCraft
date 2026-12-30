@@ -1,7 +1,10 @@
 package com.mohistmc.academy.world.block.entity;
 
+import com.mohistmc.academy.capability.EnergyItemHelper;
 import com.mohistmc.academy.energy.api.block.IWirelessNode;
 import java.util.UUID;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -44,6 +47,31 @@ public abstract class BaseNodeBlockEntity extends AcademyContainerBlockEntity im
     /** 是否已连接到矩阵网络 */
     public boolean isConnected() {
         return false;
+    }
+
+    /** Old 1.12.2 TileNode.updateChargeIn / updateChargeOut: charge energy items in slots 0/1. */
+    public static void tick(Level level, BlockPos pos, BlockState state, BaseNodeBlockEntity be) {
+        if (level.isClientSide()) return;
+        be.updateChargeIn();
+        be.updateChargeOut();
+    }
+
+    private void updateChargeIn() {
+        ItemStack stack = getItems().get(0);
+        if (!EnergyItemHelper.isEnergyItem(stack)) return;
+        double req = Math.min(getBandwidth(), getMaxEnergy() - energy);
+        if (req <= 0) return;
+        int pulled = EnergyItemHelper.extractEnergy(stack, (int) Math.ceil(req), false);
+        if (pulled > 0) setEnergy(energy + pulled);
+    }
+
+    private void updateChargeOut() {
+        ItemStack stack = getItems().get(1);
+        if (!EnergyItemHelper.isEnergyItem(stack)) return;
+        double cur = Math.min(getBandwidth(), energy);
+        if (cur <= 0) return;
+        int transferred = EnergyItemHelper.receiveEnergy(stack, (int) Math.floor(cur), false);
+        if (transferred > 0) setEnergy(energy - transferred);
     }
 
     // ==================== IWirelessNode ====================

@@ -11,6 +11,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import net.minecraft.network.chat.Component;
@@ -58,6 +59,7 @@ public record InitMatrixPacket(BlockPos pos, String ssid, String password) imple
                     matrix.setInitialized(true);
 
                     boolean created = WirelessSystem.createNetwork(level, matrix, packet.ssid(), packet.password());
+                    level.sendBlockUpdated(packet.pos(), matrix.getBlockState(), matrix.getBlockState(), Block.UPDATE_ALL);
                     if (created) {
                         player.sendSystemMessage(Component.translatable("chat.academy.matrix.init_ok", packet.ssid()));
                     } else {

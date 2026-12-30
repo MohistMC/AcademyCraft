@@ -1,4 +1,6 @@
 package com.mohistmc.academy.client.gui;
+import cn.lambdalib2.auxgui.AuxGui;
+import cn.lambdalib2.auxgui.AuxGuiHandler;
 
 import com.mohistmc.academy.AcademyCraft;
 import com.mohistmc.academy.skill.AcademyAttachments;
@@ -8,18 +10,16 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
-import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import com.mojang.blaze3d.systems.RenderSystem;
 
 /**
  * CP 和 Overload 栏 HUD —— 坐标与渲染方式对齐 Return CPBar。
  */
 @OnlyIn(Dist.CLIENT)
-@EventBusSubscriber(modid = AcademyCraft.MODID, value = Dist.CLIENT)
-public class CPBarOverlay {
+public class CPBarOverlay extends AuxGui {
+    public static final CPBarOverlay INSTANCE = new CPBarOverlay();
+    static { AuxGuiHandler.register(INSTANCE); }
+
 
     private static final float WIDTH = 964;
     private static final float HEIGHT = 147;
@@ -56,23 +56,24 @@ public class CPBarOverlay {
             {1.0f, 0xf5 / 255f, 0x64 / 255f, 0x64 / 255f},
     };
 
-    @SubscribeEvent
-    public static void onRenderOverlay(RenderGuiLayerEvent.Post event) {
-        if (!event.getName().equals(VanillaGuiLayers.HOTBAR)) return;
+    public void draw(GuiGraphics graphics, int w, int h, float partialTick) {
 
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.screen != null || mc.options.hideGui) return;
+
+        HudLayoutConfig.Element layout = HudLayoutConfig.get("cpbar");
+        if (!layout.enabled) return;
 
         PlayerAbilityData data = mc.player.getData(AcademyAttachments.PLAYER_ABILITY);
         if (!data.hasAbility()) return;
         if (!data.isAbilityActive()) return;
 
-        GuiGraphics g = event.getGuiGraphics();
+        GuiGraphics g = graphics;
         int screenW = mc.getWindow().getGuiScaledWidth();
 
         float hudW = WIDTH * SCALE;
-        float hudX = screenW - hudW - MARGIN_RIGHT;
-        float hudY = MARGIN_TOP;
+        float hudX = screenW - hudW - MARGIN_RIGHT + layout.offsetX;
+        float hudY = MARGIN_TOP + layout.offsetY;
 
         g.pose().pushPose();
         g.pose().translate(hudX, hudY, 0);
@@ -125,8 +126,9 @@ public class CPBarOverlay {
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
         g.setColor(col[1], col[2], col[3], 1.0f);
-        g.blit(TEX_CP, (int) x, (int) CP_Y0, (int) x, (int) CP_Y0,
-                (int) len, (int) CP_H, (int) WIDTH, (int) HEIGHT);
+        // UV slice from the right side of cp.png, matching the right-aligned CP fill.
+        g.blit(TEX_CP, (int) x, (int) CP_Y0, (int) len, (int) CP_H,
+                (int) (WIDTH - len), 0, (int) len, (int) CP_H, (int) WIDTH, (int) HEIGHT);
         g.setColor(1, 1, 1, 1);
 
         // 职业图标：CP 条右侧正方形

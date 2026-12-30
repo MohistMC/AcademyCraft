@@ -1,5 +1,6 @@
 package com.mohistmc.academy.skill.ability.meltdowner;
 
+import com.mohistmc.academy.skill.ability.PassiveSkillHandler;
 import com.mohistmc.academy.client.effect.EffectHelper;
 import com.mohistmc.academy.skill.PlayerAbilityData;
 import com.mohistmc.academy.skill.SkillEffect;
@@ -51,6 +52,7 @@ public class ScatterBombEffect implements SkillEffect {
             for (Entity e : level.getEntities(player, area, Entity::isAlive)) {
                 if (e instanceof LivingEntity living) {
                     living.hurt(player.damageSources().playerAttack(player), damage);
+                    PassiveSkillHandler.markRadIntensify(player, living);
                 }
             }
         }

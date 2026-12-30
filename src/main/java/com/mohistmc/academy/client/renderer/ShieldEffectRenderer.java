@@ -21,7 +21,7 @@ import org.joml.Matrix4f;
 public class ShieldEffectRenderer extends EntityRenderer<ShieldEffectEntity> {
 
     private static final ResourceLocation SHIELD_TEXTURE =
-            ResourceLocation.fromNamespaceAndPath(AcademyCraft.MODID, "textures/effects/shield_hex.png");
+            ResourceLocation.fromNamespaceAndPath(AcademyCraft.MODID, "textures/effects/mdshield.png");
 
     private static final int RING_SEGMENTS = 32;
     private static final float VERTICAL_SCALE = 0.8f;

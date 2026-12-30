@@ -1,5 +1,6 @@
 package com.mohistmc.academy.skill.ability.meltdowner;
 
+import com.mohistmc.academy.skill.ability.PassiveSkillHandler;
 import com.mohistmc.academy.client.effect.EffectHelper;
 import com.mohistmc.academy.skill.PlayerAbilityData;
 import com.mohistmc.academy.skill.SkillEffect;
@@ -60,6 +61,7 @@ public class ElectronBombEffect implements SkillEffect {
             if (e instanceof LivingEntity living) {
                 float distancedDamage = damage * (float) (1.0 - Math.min(e.distanceToSqr(impactPos.x, impactPos.y, impactPos.z) / (radius * radius), 1.0));
                 living.hurt(player.damageSources().playerAttack(player), Math.max(distancedDamage, 1));
+                PassiveSkillHandler.markRadIntensify(player, living);
             }
         }
 

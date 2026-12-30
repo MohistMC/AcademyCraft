@@ -9,6 +9,7 @@ import com.mohistmc.academy.network.ConsoleCommandPacket;
 import com.mohistmc.academy.network.DisconnectFromNodePacket;
 import com.mohistmc.academy.network.InitMatrixPacket;
 import com.mohistmc.academy.network.LearnSkillPacket;
+import com.mohistmc.academy.network.MatrixConfigPacket;
 import com.mohistmc.academy.network.MetalFormerActionMessage;
 import com.mohistmc.academy.network.NodeConfigPacket;
 import com.mohistmc.academy.network.NodeListSyncPacket;
@@ -19,6 +20,10 @@ import com.mohistmc.academy.network.SetSkillSlotPacket;
 import com.mohistmc.academy.network.SkillKeyDownPacket;
 import com.mohistmc.academy.network.SkillKeyUpPacket;
 import com.mohistmc.academy.network.StartTerminalInstallPacket;
+import com.mohistmc.academy.network.LocTeleportActionPacket;
+import com.mohistmc.academy.network.InterfererConfigPacket;
+import com.mohistmc.academy.network.DevelopCommandPacket;
+import com.mohistmc.academy.network.DevelopLevelPacket;
 import com.mohistmc.academy.network.SwitchPresetPacket;
 import com.mohistmc.academy.network.SyncAbilityDataPacket;
 import com.mohistmc.academy.network.SyncChargingStatePacket;
@@ -197,6 +202,31 @@ public class AcademyCraft {
                 SwitchPresetPacket.TYPE,
                 SwitchPresetPacket.STREAM_CODEC,
                 SwitchPresetPacket::handle
+        );
+        registrar.playToServer(
+                LocTeleportActionPacket.TYPE,
+                LocTeleportActionPacket.STREAM_CODEC,
+                LocTeleportActionPacket::handle
+        );
+        registrar.playToServer(
+                InterfererConfigPacket.TYPE,
+                InterfererConfigPacket.STREAM_CODEC,
+                InterfererConfigPacket::handle
+        );
+        registrar.playToServer(
+                DevelopLevelPacket.TYPE,
+                DevelopLevelPacket.STREAM_CODEC,
+                DevelopLevelPacket::handle
+        );
+        registrar.playToServer(
+                DevelopCommandPacket.TYPE,
+                DevelopCommandPacket.STREAM_CODEC,
+                DevelopCommandPacket::handle
+        );
+        registrar.playToServer(
+                MatrixConfigPacket.TYPE,
+                MatrixConfigPacket.STREAM_CODEC,
+                MatrixConfigPacket::handle
         );
     }
 }

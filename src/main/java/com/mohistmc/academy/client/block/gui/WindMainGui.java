@@ -1,35 +1,40 @@
 package com.mohistmc.academy.client.block.gui;
 
+import cn.lambdalib2.cgui.Widget;
+import cn.lambdalib2.cgui.component.DrawTexture;
 import com.mohistmc.academy.AcademyCraft;
-import com.mohistmc.academy.client.gui.AcademyBaseUI;
-import com.mohistmc.academy.utils.RenderUtils;
+import com.mohistmc.academy.client.gui.AcademyCGuiContainerScreen;
+import com.mohistmc.academy.client.gui.MachineInfoArea;
 import com.mohistmc.academy.world.menu.WindGenMainMenu;
-import com.mojang.blaze3d.systems.RenderSystem;
-import net.minecraft.client.gui.GuiGraphics;
+import java.util.List;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 
+/** 1.12.2 GuiWindGenMain: InventoryPage("windmain") + altitude property. */
 @OnlyIn(Dist.CLIENT)
-public class WindMainGui extends AcademyBaseUI<WindGenMainMenu> {
+public class WindMainGui extends AcademyCGuiContainerScreen<WindGenMainMenu> {
 
-    private static final ResourceLocation UI_WIN_MAIN = ResourceLocation.fromNamespaceAndPath(AcademyCraft.MODID, "textures/guis/ui/ui_windmain.png");
+    private static final ResourceLocation UI_WINDMAIN = ResourceLocation.fromNamespaceAndPath(
+            AcademyCraft.MODID, "textures/guis/ui/ui_windmain.png");
 
-    public WindMainGui(WindGenMainMenu menu, Inventory inv, Component p_97743_) {
-        super(menu, inv, p_97743_, WirelessState.WIFI);
-        setRenderWireless(false);
+    public WindMainGui(WindGenMainMenu menu, Inventory inv, Component title) {
+        super(menu, inv, title);
     }
 
     @Override
-    public void renderBackground(GuiGraphics p_300197_, int p_297538_, int p_300104_, float p_298759_) {
-        RenderSystem.setShaderColor(1, 1, 1, 1);
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderUtils.renderCenter(176, 187, this.width, this.height, p_300197_, UI_WIN_MAIN);
-        RenderSystem.disableBlend();
-
-        renderEnergyInfoPanel(p_300197_);
+    protected void initGui() {
+        loadMachineGui("guis/rework/page_inv.xml");
+        Widget block = widget("main/ui_block");
+        if (block != null) {
+            DrawTexture dt = block.getComponent(DrawTexture.class);
+            if (dt != null) dt.setTexture(UI_WINDMAIN);
+        }
+        MachineInfoArea info = new MachineInfoArea(183, 5, List.of(),
+                List.of("gui.academy.common.prop.altitude"), false);
+        mountInfoArea(info);
+        info.setProperty(0, menu.pos == null ? "0" : String.valueOf(menu.pos.getY()));
     }
 }

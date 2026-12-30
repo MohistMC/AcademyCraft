@@ -21,7 +21,7 @@ import org.joml.Matrix4f;
 public class MeltdownBeamRenderer extends EntityRenderer<MeltdownBeamEntity> {
 
     private static final ResourceLocation BEAM_TEXTURE =
-            ResourceLocation.fromNamespaceAndPath(AcademyCraft.MODID, "textures/effects/meltdown_beam.png");
+            ResourceLocation.fromNamespaceAndPath(AcademyCraft.MODID, "textures/effects/mdray/tile.png");
 
     public MeltdownBeamRenderer(EntityRendererProvider.Context context) {
         super(context);

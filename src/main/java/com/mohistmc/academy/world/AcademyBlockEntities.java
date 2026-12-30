@@ -1,6 +1,7 @@
 package com.mohistmc.academy.world;
 
 import com.mohistmc.academy.AcademyCraft;
+import com.mohistmc.academy.world.block.entity.AbilityInterfererBlockEntity;
 import com.mohistmc.academy.world.block.entity.CatEngineBlockEntity;
 import com.mohistmc.academy.world.block.entity.DevAdvancedBlockEntity;
 import com.mohistmc.academy.world.block.entity.DevAdvancedSubBlockEntity;
@@ -50,5 +51,6 @@ public class AcademyBlockEntities {
     public static final Supplier<BlockEntityType<NodeAdvancedBlockEntity>> NODE_ADVANCED = BLOCK_ENTITIES.register("node_advanced", () -> BlockEntityType.Builder.of(NodeAdvancedBlockEntity::new, AcademyBlocks.NODE_ADVANCED.get()).build(null));
     public static final Supplier<BlockEntityType<ImagFusorBlockEntity>> IMAG_FUSOR = BLOCK_ENTITIES.register("imag_fusor", () -> BlockEntityType.Builder.of(ImagFusorBlockEntity::new, AcademyBlocks.IMAG_FUSOR.get()).build(null));
     public static final Supplier<BlockEntityType<MetalFomerBlockEntity>> METAL_FORMER = BLOCK_ENTITIES.register("metal_former", () -> BlockEntityType.Builder.of(MetalFomerBlockEntity::new, AcademyBlocks.METAL_FORMER.get()).build(null));
+    public static final Supplier<BlockEntityType<AbilityInterfererBlockEntity>> ABILITY_INTERFERER = BLOCK_ENTITIES.register("ability_interferer", () -> BlockEntityType.Builder.of(AbilityInterfererBlockEntity::new, AcademyBlocks.ABILITY_INTERFERER.get()).build(null));
 
 }

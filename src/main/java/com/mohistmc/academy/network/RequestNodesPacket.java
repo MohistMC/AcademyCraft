@@ -2,23 +2,23 @@ package com.mohistmc.academy.network;
 
 import com.mohistmc.academy.AcademyCraft;
 import com.mohistmc.academy.energy.api.block.IWirelessGenerator;
+import com.mohistmc.academy.energy.api.block.IWirelessMatrix;
 import com.mohistmc.academy.energy.api.block.IWirelessNode;
 import com.mohistmc.academy.energy.api.block.IWirelessReceiver;
 import com.mohistmc.academy.energy.impl.NodeConn;
 import com.mohistmc.academy.energy.impl.WiWorldData;
+import com.mohistmc.academy.energy.impl.WirelessNet;
 import io.netty.buffer.ByteBuf;
 import java.util.HashSet;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
@@ -48,6 +48,24 @@ public record RequestNodesPacket(BlockPos machinePos) implements CustomPacketPay
                 ServerLevel level = player.serverLevel();
                 WiWorldData data = WiWorldData.getNonCreate(level);
 
+                // 1.12.2 WirelessPage.nodePage: a node scans nearby matrix networks.
+                BlockEntity self = level.getBlockEntity(packet.machinePos());
+                if (self instanceof IWirelessNode node) {
+                    sendMatrixNetworks(player, level, node);
+                    return;
+                }
+                // 1.12.2 GuiMatrix2: report the matrix network's authoritative load.
+                if (self instanceof IWirelessMatrix matrix) {
+                    WirelessNet net = data != null ? data.getNetwork(matrix) : null;
+                    CompoundTag response = new CompoundTag();
+                    response.put("nodes", new ListTag());
+                    response.putInt("connectedIndex", -1);
+                    response.putInt("load", net == null ? 0 : net.getLoad());
+                    response.putInt("capacity", matrix.getCapacity());
+                    PacketDistributor.sendToPlayer(player, new NodeListSyncPacket(response));
+                    return;
+                }
+
                 // 扫描附近所有的 IWirelessNode 方块（步长1，范围32格）
                 Set<BlockPos> foundNodes = new HashSet<>();
                 BlockPos center = packet.machinePos();
@@ -71,6 +89,7 @@ public record RequestNodesPacket(BlockPos machinePos) implements CustomPacketPay
 
                 // 检查当前机器是否已连接到某个节点
                 long connectedPos = 0;
+                int connectedLoad = 0;
                 BlockEntity machineBe = level.getBlockEntity(packet.machinePos());
                 if (machineBe != null && data != null) {
                     NodeConn existingConn = null;
@@ -80,6 +99,7 @@ public record RequestNodesPacket(BlockPos machinePos) implements CustomPacketPay
                         existingConn = data.getNodeConnection(rec);
                     }
                     if (existingConn != null) {
+                        connectedLoad = existingConn.getLoad();
                         IWirelessNode node = existingConn.getNode();
                         if (node instanceof BlockEntity nodeBe) {
                             connectedPos = nodeBe.getBlockPos().asLong();
@@ -124,8 +144,54 @@ public record RequestNodesPacket(BlockPos machinePos) implements CustomPacketPay
 
                 response.put("nodes", nodeList);
                 response.putInt("connectedIndex", connectedIndex);
+                response.putInt("load", connectedLoad);
                 PacketDistributor.sendToPlayer(player, new NodeListSyncPacket(response));
             }
         });
+    }
+
+    /** 1.12.2 WirelessNetDelegate.hFindNetworks: list matrix networks in node range. */
+    private static void sendMatrixNetworks(ServerPlayer player, ServerLevel level, IWirelessNode node) {
+        WiWorldData data = WiWorldData.getNonCreate(level);
+        BlockPos center = ((BlockEntity) node).getBlockPos();
+        int range = (int) Math.min(32, Math.ceil(node.getRange()));
+        WirelessNet current = data != null ? data.getNetwork(node) : null;
+
+        CompoundTag response = new CompoundTag();
+        ListTag netList = new ListTag();
+        int index = 0;
+        int connectedIndex = -1;
+
+        for (int dx = -range; dx <= range; dx++) {
+            for (int dz = -range; dz <= range; dz++) {
+                if (dx * dx + dz * dz > range * range) continue;
+                int maxDy = (int) Math.sqrt(range * range - dx * dx - dz * dz);
+                for (int dy = -maxDy; dy <= maxDy; dy++) {
+                    BlockPos bp = center.offset(dx, dy, dz);
+                    BlockEntity be = level.getBlockEntity(bp);
+                    if (!(be instanceof IWirelessMatrix matrix)) continue;
+                    WirelessNet net = data != null ? data.getNetwork(matrix) : null;
+                    if (net == null || net.isDisposed()) continue;
+
+                    CompoundTag tag = new CompoundTag();
+                    tag.putString("name", net.getSSID());
+                    tag.putBoolean("needAuth", !net.getPassword().isEmpty());
+                    tag.putLong("pos", bp.asLong());
+                    tag.putInt("load", net.getLoad());
+                    tag.putInt("capacity", net.getCapacity());
+                    netList.add(tag);
+                    if (net == current) connectedIndex = index;
+                    index++;
+                    if (index >= 32) break;
+                }
+                if (index >= 32) break;
+            }
+            if (index >= 32) break;
+        }
+
+        response.put("nodes", netList);
+        response.putInt("connectedIndex", connectedIndex);
+        response.putInt("load", current == null ? 0 : current.getLoad());
+        PacketDistributor.sendToPlayer(player, new NodeListSyncPacket(response));
     }
 }

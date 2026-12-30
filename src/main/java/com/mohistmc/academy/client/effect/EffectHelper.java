@@ -1,7 +1,11 @@
 package com.mohistmc.academy.client.effect;
 
+import com.mohistmc.academy.client.sound.ClientSoundUtils;
 import com.mohistmc.academy.world.AcademyEntities;
+import com.mohistmc.academy.world.AcademySounds;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * 特效生成辅助工具。
@@ -29,6 +33,10 @@ public class EffectHelper {
 
     /** 电弧火花爆发 */
     public static void arcSpark(Level level, double x, double y, double z, int count, double spread) {
+        if (level.isClientSide()) {
+            ClientSoundUtils.playAt(AcademySounds.EM_ARC_WEAK, SoundSource.PLAYERS,
+                    new Vec3(x, y, z), 0.4f, 1.0f);
+        }
         SpriteEffectEntity.spawnBurst(level, AcademyEntities.SPRITE_EFFECT.get(),
                 x, y, z, "glow_circle.png", count, 0.08f,
                 0xCCFFFFAA, 8, (float) spread, 0);
@@ -36,6 +44,10 @@ public class EffectHelper {
 
     /** 闪电爆发 (大) */
     public static void lightningBurst(Level level, double x, double y, double z) {
+        if (level.isClientSide()) {
+            ClientSoundUtils.playAt(AcademySounds.EM_ARC_STRONG, SoundSource.PLAYERS,
+                    new Vec3(x, y, z), 0.6f, 1.0f);
+        }
         glowBurst(level, x, y, z, 15, 0.5, 0x88FFFFCC, 12, 0.5);
         glowBurst(level, x, y, z, 5, 0.2, 0xCCFFFFFF, 8, 0.3);
     }
@@ -45,6 +57,10 @@ public class EffectHelper {
     /** 熔毁粒子爆发 */
     public static void meltdownBurst(Level level, double x, double y, double z,
                                       int count, double spread) {
+        if (level.isClientSide()) {
+            ClientSoundUtils.playAt(AcademySounds.MD_RAY_SMALL, SoundSource.PLAYERS,
+                    new Vec3(x, y, z), 0.5f, 1.0f);
+        }
         SpriteEffectEntity.spawnBurst(level, AcademyEntities.SPRITE_EFFECT.get(),
                 x, y, z, "md_particle.png", count, 0.2f,
                 0xCCFF6644, 15, (float) spread, 0.02f);

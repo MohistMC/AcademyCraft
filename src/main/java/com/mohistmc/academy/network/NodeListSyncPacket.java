@@ -8,7 +8,7 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
-import com.mohistmc.academy.client.gui.AcademyBaseUI;
+import com.mohistmc.academy.client.gui.AcademyCGuiContainerScreen;
 
 /**
  * 服务端→客户端：同步可用节点列表。
@@ -33,7 +33,7 @@ public record NodeListSyncPacket(CompoundTag data) implements CustomPacketPayloa
         context.enqueueWork(() -> {
             // 客户端处理：在 AcademyBaseUI 中接收并缓存
             if (context.player().level().isClientSide()) {
-                AcademyBaseUI.receiveNodeList(packet.data());
+                AcademyCGuiContainerScreen.receiveNodeList(packet.data());
             }
         });
     }

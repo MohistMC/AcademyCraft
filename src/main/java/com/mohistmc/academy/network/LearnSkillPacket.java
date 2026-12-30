@@ -1,15 +1,15 @@
 package com.mohistmc.academy.network;
 
 import com.mohistmc.academy.AcademyCraft;
-import com.mohistmc.academy.capability.EnergyItemHelper;
-import com.mohistmc.academy.capability.IFEnergyStorage;
 import com.mohistmc.academy.skill.AbilityCategory;
 import com.mohistmc.academy.skill.AcademyAttachments;
 import com.mohistmc.academy.skill.PlayerAbilityData;
 import com.mohistmc.academy.skill.Skill;
 import com.mohistmc.academy.skill.SkillRegistry;
+import com.mohistmc.academy.skill.develop.DevelopActionSkill;
+import com.mohistmc.academy.skill.develop.DevelopManager;
+import com.mohistmc.academy.skill.develop.DevelopProgress;
 import com.mohistmc.academy.world.block.DevMachineType;
-import com.mohistmc.academy.world.item.DeveloperPortable;
 import io.netty.buffer.ByteBuf;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
@@ -19,9 +19,6 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
@@ -49,6 +46,12 @@ public record LearnSkillPacket(String skillId, int typeOrdinal, Optional<BlockPo
             PlayerAbilityData data = player.getData(AcademyAttachments.PLAYER_ABILITY);
             DevMachineType devType = DevMachineType.fromOrdinal(packet.typeOrdinal());
 
+            if (data.getDevelopProgress() != null
+                    && data.getDevelopProgress().state == DevelopProgress.DevState.DEVELOPING) {
+                player.sendSystemMessage(Component.translatable("chat.academy.dev.busy"));
+                return;
+            }
+
             AbilityCategory cat = data.getCurrentAbility();
             if (cat == null) {
                 player.sendSystemMessage(Component.translatable("chat.academy.learn.no_category"));
@@ -62,12 +65,14 @@ public record LearnSkillPacket(String skillId, int typeOrdinal, Optional<BlockPo
             }
 
             if (data.hasLearnedSkill(skill.getId())) {
-                player.sendSystemMessage(Component.translatable("chat.academy.learn.already_learned").append(Component.translatable(skill.getTranslationKey())));
+                player.sendSystemMessage(Component.translatable("chat.academy.learn.already_learned")
+                        .append(Component.translatable(skill.getTranslationKey())));
                 return;
             }
 
             if (!data.canLearnSkill(skill)) {
-                player.sendSystemMessage(Component.translatable("chat.academy.learn.prereq").append(Component.translatable(skill.getTranslationKey())));
+                player.sendSystemMessage(Component.translatable("chat.academy.learn.prereq")
+                        .append(Component.translatable(skill.getTranslationKey())));
                 return;
             }
 
@@ -77,62 +82,19 @@ public record LearnSkillPacket(String skillId, int typeOrdinal, Optional<BlockPo
             }
 
             int actualCost = devType.getLearnCost(skill.getLevel());
-
             BlockPos devPos = packet.devPos().orElse(null);
-            boolean success = consumeEnergy(player, devType, actualCost, devPos);
-            if (!success) {
+            if (DevelopManager.getAvailableEnergy(player, devType, devPos) < actualCost) {
                 player.sendSystemMessage(Component.translatable("chat.academy.learn.low_energy_full", actualCost));
                 return;
             }
 
-            data.learnSkill(skill.getId());
-
-            switch (skill.getId()) {
-                case "brain_course" -> data.addMaxCp(1000);
-                case "brain_course_advanced" -> {
-                    data.addMaxCp(1000);
-                    data.addMaxOverload(100);
-                }
-                case "mind_course" -> data.addCpRegenRate(0.1f);
+            if (DevelopManager.startDevelop(player, new DevelopActionSkill(packet.skillId()), devType, devPos)) {
+                player.sendSystemMessage(Component.translatable("chat.academy.dev.started")
+                        .append(Component.translatable(skill.getTranslationKey())));
+            } else {
+                player.sendSystemMessage(Component.translatable("chat.academy.dev.process_failed"));
             }
-
-            int newLevel = data.computeEffectiveLevel();
-            if (newLevel > data.getPlayerLevel()) {
-                data.setPlayerLevel(newLevel);
-                player.sendSystemMessage(Component.translatable("chat.academy.learn.level_up_full", newLevel));
-            }
-
-            data.syncTo(player);
-            player.sendSystemMessage(Component.translatable("gui.academy.skill.learned_prefix").append(Component.translatable(skill.getTranslationKey())));
-            player.sendSystemMessage(Component.translatable("chat.academy.learn.energy_cost_full", actualCost, devType.displayName(), devType.syncRate));
         });
-    }
-
-    private static boolean consumeEnergy(ServerPlayer player, DevMachineType devType, int cost, BlockPos devPos) {
-        if (devType == DevMachineType.PORTABLE) {
-            ItemStack mainHand = player.getMainHandItem();
-            if (mainHand.getItem() instanceof DeveloperPortable) {
-                int energy = EnergyItemHelper.getEnergy(mainHand);
-                if (energy < cost) {
-                    return false;
-                }
-                EnergyItemHelper.extractEnergy(mainHand, cost, false);
-                return true;
-            }
-            return false;
-        } else {
-            if (devPos == null) return false;
-            Level level = player.level();
-            BlockEntity be = level.getBlockEntity(devPos);
-            if (!(be instanceof IFEnergyStorage storage)) {
-                return false;
-            }
-            if (storage.getEnergyStored() < cost) {
-                return false;
-            }
-            storage.extractEnergy(cost, false);
-            return true;
-        }
     }
 
     public static void syncToClient(ServerPlayer player) {

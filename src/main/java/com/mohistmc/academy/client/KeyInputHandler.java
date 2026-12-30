@@ -2,6 +2,7 @@ package com.mohistmc.academy.client;
 
 import com.mohistmc.academy.AcademyCraft;
 import com.mohistmc.academy.client.gui.DataTerminalGui;
+import com.mohistmc.academy.client.gui.LocationTeleportGui;
 import com.mohistmc.academy.client.gui.SkillSlotGui;
 import com.mohistmc.academy.client.sound.ClientSoundUtils;
 import com.mohistmc.academy.network.SkillKeyDownPacket;
@@ -27,7 +28,6 @@ import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.settings.KeyConflictContext;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.lwjgl.glfw.GLFW;
-import net.neoforged.neoforge.client.event.InputEvent.Key;
 
 @EventBusSubscriber(modid = AcademyCraft.MODID, value = Dist.CLIENT)
 public class KeyInputHandler {
@@ -45,6 +45,15 @@ public class KeyInputHandler {
             KeyConflictContext.IN_GAME,
             InputConstants.Type.KEYSYM,
             GLFW.GLFW_KEY_M,
+            "key.categories.academy"
+    );
+
+    /** 1.12.2 KEY_ACTIVATE_ABILITY default (V), kept as an alias for M. */
+    public static final KeyMapping TOGGLE_ABILITY_V = new KeyMapping(
+            "key.academy.toggle_ability_v",
+            KeyConflictContext.IN_GAME,
+            InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_V,
             "key.categories.academy"
     );
 
@@ -88,6 +97,15 @@ public class KeyInputHandler {
             "key.categories.academy"
     );
 
+    /** 1.12.2 KEY_SWITCH_PRESET default (C), kept as an alias for B. */
+    public static final KeyMapping SWITCH_PRESET_C = new KeyMapping(
+            "key.academy.switch_preset_c",
+            KeyConflictContext.IN_GAME,
+            InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_C,
+            "key.categories.academy"
+    );
+
     public static final KeyMapping OPEN_TERMINAL = new KeyMapping(
             "key.academy.open_terminal",
             KeyConflictContext.IN_GAME,
@@ -120,29 +138,29 @@ public class KeyInputHandler {
     public static void register(RegisterKeyMappingsEvent event) {
         event.register(OPEN_SKILL_SLOT);
         event.register(TOGGLE_ABILITY);
+        event.register(TOGGLE_ABILITY_V);
         event.register(SKILL_1);
         event.register(SKILL_2);
         event.register(SKILL_3);
         event.register(SKILL_4);
         event.register(SWITCH_PRESET);
+        event.register(SWITCH_PRESET_C);
         event.register(OPEN_TERMINAL);
     }
 
+
     /**
-     * 处理非技能按键（终端、技能槽、切换能力、切换预设）。
-     * 技能按键的充能逻辑已完全移至 onClientTick 进行边缘检测，
-     * 避免 consumeClick() 在长按期间因 GLFW_REPEAT 累积导致状态不同步。
+     * All key handling runs in ClientTickEvent.Post: NeoForge updates KeyMapping click
+     * counters once per client tick, so consumeClick() is reliable here (unlike InputEvent.Key).
      */
     @SubscribeEvent
-    public static void onKeyInput(Key event) {
-        if (event.getAction() != GLFW.GLFW_PRESS) return;
-
+    public static void onClientTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) return;
+        PlayerAbilityData data = mc.player.getData(AcademyAttachments.PLAYER_ABILITY);
 
         if (OPEN_TERMINAL.consumeClick()) {
             if (mc.screen == null) {
-                PlayerAbilityData data = mc.player.getData(AcademyAttachments.PLAYER_ABILITY);
                 if (data.isTerminalInstalled()) {
                     mc.setScreen(new DataTerminalGui());
                 } else {
@@ -151,61 +169,80 @@ public class KeyInputHandler {
             }
             return;
         }
-
         if (OPEN_SKILL_SLOT.consumeClick()) {
-            if (mc.screen == null) {
-                mc.setScreen(new SkillSlotGui());
-            }
+            if (mc.screen == null) mc.setScreen(new SkillSlotGui());
             return;
         }
-
         if (mc.screen != null) return;
 
-        PlayerAbilityData data = mc.player.getData(AcademyAttachments.PLAYER_ABILITY);
-        if (!data.hasAbility()) return;
-
-        if (TOGGLE_ABILITY.consumeClick()) {
-            PacketDistributor.sendToServer(ToggleAbilityPacket.INSTANCE);
-            ClientSoundUtils.playClient(AcademySounds.ABILITY_PRESET_CONFIRM, SoundSource.MASTER, 0.4f, 1.0f);
+        boolean toggle = TOGGLE_ABILITY.consumeClick();
+        boolean toggleV = TOGGLE_ABILITY_V.consumeClick();
+        if (toggle || toggleV) {
+            if (!data.hasAbility()) {
+                mc.player.displayClientMessage(Component.translatable("gui.academy.tree.no_ability"), true);
+            } else {
+                PacketDistributor.sendToServer(ToggleAbilityPacket.INSTANCE);
+                ClientSoundUtils.playClient(AcademySounds.ABILITY_PRESET_CONFIRM, SoundSource.MASTER, 0.4f, 1.0f);
+            }
             return;
         }
 
         if (!data.isAbilityActive()) {
             for (KeyMapping key : SKILL_KEYS) {
                 if (key.consumeClick()) {
-                    mc.player.displayClientMessage(Component.translatable("chat.academy.skill.inactive_press", TOGGLE_ABILITY.getTranslatedKeyMessage().getString()), true);
+                    mc.player.displayClientMessage(Component.translatable(
+                            "chat.academy.skill.inactive_press", TOGGLE_ABILITY.getTranslatedKeyMessage().getString()), true);
                     return;
                 }
             }
-            if (SWITCH_PRESET.consumeClick()) {
+            if (consumeSwitchPreset()) {
                 mc.player.displayClientMessage(Component.translatable("chat.academy.skill.inactive"), true);
                 return;
             }
+            for (int i = 0; i < SKILL_KEYS.length; i++) WAS_DOWN[i] = SKILL_KEYS[i].isDown();
             return;
         }
 
-        // 非充能技能：仍使用 consumeClick() 获得即时响应
+        // 边缘检测统一处理充能与非充能技能，避免 consumeClick 与 isDown 双套逻辑冲突
         for (int i = 0; i < SKILL_KEYS.length; i++) {
-            if (SKILL_KEYS[i].consumeClick()) {
+            boolean down = SKILL_KEYS[i].isDown();
+            if (down && !WAS_DOWN[i]) {
                 Skill skill = data.getSlotSkill(data.getCurrentPresetIndex(), i);
-                if (skill != null && skill.getEffect() instanceof ChargingSkillEffect) {
-                    // 充能技能由 onClientTick 边缘检测统一处理，这里只 consume 掉 click 防止残留
-                    return;
-                }
                 String skillId = data.getCurrentPreset().getSlot(i);
-                if (skillId != null && skill != null && data.canUseSkill(skill)) {
-                    PacketDistributor.sendToServer(new UseSkillPacket(i));
+                if (skillId != null && skill != null && data.hasLearnedSkill(skill.getId())) {
+                    if ("location_teleport".equals(skillId)) {
+                        mc.setScreen(new LocationTeleportGui());
+                    } else if (data.canUseSkill(skill)) {
+                        if (skill.getEffect() instanceof ChargingSkillEffect) {
+                            if (!CHARGING_SLOTS[i]) {
+                                CHARGING_SLOTS[i] = true;
+                                PacketDistributor.sendToServer(new SkillKeyDownPacket(i));
+                            }
+                        } else {
+                            PacketDistributor.sendToServer(new UseSkillPacket(i));
+                        }
+                    } else {
+                        mc.player.displayClientMessage(Component.translatable("gui.academy.skill.cannot_use"), true);
+                        ClientSoundUtils.playClient(AcademySounds.ABILITY_DENY, SoundSource.MASTER, 0.4f, 1.0f);
+                    }
                 } else if (skillId == null) {
                     mc.player.displayClientMessage(Component.translatable("chat.academy.slot.not_equipped", i + 1), true);
                 } else {
                     mc.player.displayClientMessage(Component.translatable("gui.academy.skill.cannot_use"), true);
                     ClientSoundUtils.playClient(AcademySounds.ABILITY_DENY, SoundSource.MASTER, 0.4f, 1.0f);
                 }
-                return;
             }
+            if (!down && WAS_DOWN[i] && CHARGING_SLOTS[i]) {
+                CHARGING_SLOTS[i] = false;
+                Skill skill = data.getSlotSkill(data.getCurrentPresetIndex(), i);
+                if (skill != null && skill.getEffect() instanceof ChargingSkillEffect) {
+                    PacketDistributor.sendToServer(new SkillKeyUpPacket(i));
+                }
+            }
+            WAS_DOWN[i] = down;
         }
 
-        if (SWITCH_PRESET.consumeClick()) {
+        if (consumeSwitchPreset()) {
             int next = (data.getCurrentPresetIndex() + 1) % PlayerAbilityData.PRESET_COUNT;
             PacketDistributor.sendToServer(new SwitchPresetPacket(next));
             mc.player.displayClientMessage(Component.translatable("chat.academy.preset.switched", next + 1), true);
@@ -213,50 +250,9 @@ public class KeyInputHandler {
         }
     }
 
-    /**
-     * 客户端 tick：通过 isDown() 边缘检测统一处理所有技能按键的按下/抬起。
-     * 使用边缘检测替代 consumeClick()，彻底避免 GLFW_REPEAT 累积导致的
-     * "技能释放后仍在蓄力" 问题。
-     */
-    @SubscribeEvent
-    public static void onClientTick(ClientTickEvent.Post event) {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null) return;
-        if (mc.screen != null) return;
-
-        PlayerAbilityData data = mc.player.getData(AcademyAttachments.PLAYER_ABILITY);
-        if (!data.isAbilityActive()) return;
-
-        for (int i = 0; i < SKILL_KEYS.length; i++) {
-            boolean down = SKILL_KEYS[i].isDown();
-
-            // 上升沿：按键按下
-            if (down && !WAS_DOWN[i]) {
-                Skill skill = data.getSlotSkill(data.getCurrentPresetIndex(), i);
-                String skillId = data.getCurrentPreset().getSlot(i);
-                if (skillId != null && skill != null && data.canUseSkill(skill)) {
-                    if (skill.getEffect() instanceof ChargingSkillEffect) {
-                        if (!CHARGING_SLOTS[i]) {
-                            CHARGING_SLOTS[i] = true;
-                            PacketDistributor.sendToServer(new SkillKeyDownPacket(i));
-                        }
-                    }
-                    // 非充能技能已在 onKeyInput 中处理
-                }
-            }
-
-            // 下降沿：按键抬起
-            if (!down && WAS_DOWN[i]) {
-                if (CHARGING_SLOTS[i]) {
-                    CHARGING_SLOTS[i] = false;
-                    Skill skill = data.getSlotSkill(data.getCurrentPresetIndex(), i);
-                    if (skill != null && skill.getEffect() instanceof ChargingSkillEffect) {
-                        PacketDistributor.sendToServer(new SkillKeyUpPacket(i));
-                    }
-                }
-            }
-
-            WAS_DOWN[i] = down;
-        }
+    private static boolean consumeSwitchPreset() {
+        boolean b = SWITCH_PRESET.consumeClick();
+        boolean c = SWITCH_PRESET_C.consumeClick();
+        return b || c;
     }
 }

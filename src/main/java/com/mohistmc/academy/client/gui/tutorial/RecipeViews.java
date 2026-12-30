@@ -1,7 +1,7 @@
 package com.mohistmc.academy.client.gui.tutorial;
 
 import com.mohistmc.academy.AcademyCraft;
-import com.mohistmc.academy.client.gui.GuiRenderHelper;
+import cn.lambdalib2.cgui.CGuiRenderUtils;
 import com.mohistmc.academy.crafting.AcademyRecipeTypes;
 import com.mohistmc.academy.crafting.ImagFusorRecipe;
 import com.mohistmc.academy.crafting.MetalFormingRecipe;
@@ -208,7 +208,7 @@ public final class RecipeViews {
         public void render(GuiGraphics g, float areaW, float areaH, double mx, double my, boolean hovering,
                            float screenOffX, float screenOffY, float fscale) {
             float sz = areaH * 0.6f;
-            GuiRenderHelper.blitTranslucent(g, icon, (int) (areaW / 2f - sz / 2), (int) (areaH / 2f - sz / 2), (int) sz, (int) sz);
+            CGuiRenderUtils.blitTranslucent(g, icon, (int) (areaW / 2f - sz / 2), (int) (areaH / 2f - sz / 2), (int) sz, (int) sz);
         }
     }
 
@@ -233,7 +233,7 @@ public final class RecipeViews {
             g.pose().translate(ox, oy, 0);
             g.pose().scale(SCALE, SCALE, 1);
 
-            GuiRenderHelper.blitTranslucent(g, TEX_GRID, 0, 0, (int) CW, (int) CH);
+            CGuiRenderUtils.blitTranslucent(g, TEX_GRID, 0, 0, (int) CW, (int) CH);
 
             ItemStack hoverStack = ItemStack.EMPTY;
             for (int i = 0; i < 9; i++) {
@@ -338,15 +338,15 @@ public final class RecipeViews {
             g.pose().translate(ox, oy, 0);
             g.pose().scale(scale, scale, 1);
 
-            GuiRenderHelper.blitTranslucent(g, bg, 0, 0, (int) cw, (int) ch);
+            CGuiRenderUtils.blitTranslucent(g, bg, 0, 0, (int) cw, (int) ch);
 
             if (progTex != null) {
                 double disp = (System.currentTimeMillis() / 1000.0 % 2.0) / 2.0;
-                GuiRenderHelper.blitTranslucent(g, progTex, (int) progX, (int) progY,
+                CGuiRenderUtils.blitTranslucent(g, progTex, (int) progX, (int) progY,
                         (int) (progW * disp), (int) progH, 0, 0, (float) disp, 1);
             }
             if (modeTex != null) {
-                GuiRenderHelper.blitTranslucent(g, modeTex, (int) modeX, (int) modeY, (int) modeSz, (int) modeSz);
+                CGuiRenderUtils.blitTranslucent(g, modeTex, (int) modeX, (int) modeY, (int) modeSz, (int) modeSz);
             }
             if (amount >= 0) {
                 Minecraft mc = Minecraft.getInstance();

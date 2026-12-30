@@ -25,9 +25,14 @@ public enum DevMachineType {
         this.displayNameKey = displayNameKey;
     }
 
-    /** Old 1.12.2 learning cost: stims(level) * DeveloperType.cps, where stims = (int)(3 + level^2 * 0.5). */
+    /** Old 1.12.2 Skill.getLearningStims(). */
+    public static int getStimulations(int skillLevel) {
+        return (int) (3 + skillLevel * skillLevel * 0.5f);
+    }
+
+    /** Old 1.12.2 learning cost: stims(level) * DeveloperType.cps. */
     public int getLearnCost(int skillLevel) {
-        return (int) (3 + skillLevel * skillLevel * 0.5f) * cps;
+        return getStimulations(skillLevel) * cps;
     }
 
     public int applySyncRate(int baseCost) {

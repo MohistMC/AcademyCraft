@@ -3,7 +3,6 @@ package com.mohistmc.academy.world.item;
 import com.mohistmc.academy.world.AcademyEntities;
 import com.mohistmc.academy.world.AcademySounds;
 import com.mohistmc.academy.world.entity.CoinEntity;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.player.Player;

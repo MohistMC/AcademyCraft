@@ -1,14 +1,21 @@
 package com.mohistmc.academy.client.gui;
 
+import cn.lambdalib2.cgui.Widget;
+import cn.lambdalib2.cgui.component.CGUIComponent;
+import cn.lambdalib2.cgui.component.DrawTexture;
+import cn.lambdalib2.cgui.component.ProgressBar;
+import cn.lambdalib2.cgui.component.TextBox;
+import cn.lambdalib2.cgui.component.Transform;
 import com.mohistmc.academy.AcademyCraft;
-import com.mohistmc.academy.network.LearnSkillPacket;
-import com.mohistmc.academy.skill.AbilityCategory;
+import com.mohistmc.academy.network.RequestNodesPacket;
 import com.mohistmc.academy.skill.AcademyAttachments;
 import com.mohistmc.academy.skill.PlayerAbilityData;
 import com.mohistmc.academy.skill.Skill;
 import com.mohistmc.academy.skill.SkillRegistry;
-import com.mohistmc.academy.skill.SkillType;
+import com.mohistmc.academy.skill.develop.DevelopProgress;
+import com.mohistmc.academy.world.AcademyItems;
 import com.mohistmc.academy.world.block.DevMachineType;
+import com.mohistmc.academy.world.item.DeveloperPortable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -16,56 +23,46 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 import net.neoforged.neoforge.network.PacketDistributor;
-import net.minecraft.network.chat.Style;
 
+/**
+ * 1.12.2 DeveloperUI (SkillTree.scala / rework/page_developer.xml):
+ * left ability+machine panel with Power/Sync Rate bars, right circuit background
+ * with 23x23 circular skill nodes, 31x31 radial proficiency rings and tapered lines.
+ */
 @OnlyIn(Dist.CLIENT)
-public class SkillTreeGui extends AcademyScreen {
+public class SkillTreeGui extends AcademyCGuiScreen {
 
-    private static final int MIN_GUI_WIDTH = 320;
-    private static final int MIN_GUI_HEIGHT = 200;
-    private static final int PADDING = 10;
-    private static final int TOP_BAR_HEIGHT = 26;
-    private static final int SKILL_HEIGHT = 18;
-    private static final int SKILL_GAP = 4;
-    private static final int LEVEL_HEADER_HEIGHT = 14;
-    private static final int INFO_PANEL_WIDTH = 120;
+    private static final ResourceLocation TEX_AREA_BACK = tex("guis/effect/effect_developer_background");
+    private static final ResourceLocation TEX_SKILL_BACK = tex("guis/developer/skill_back");
+    private static final ResourceLocation TEX_SKILL_OUTLINE = tex("guis/developer/skill_outline");
+    private static final ResourceLocation TEX_LINE = tex("guis/developer/line");
+    private static final ResourceLocation TEX_NO_CATEGORY = tex("guis/icons/icon_nocategory");
 
-    // 技能树业务颜色
-    private static final int COLOR_LEARNED = 0xFF2ecc71;
-    private static final int COLOR_LEARNED_BORDER = 0xFF27ae60;
-    private static final int COLOR_AVAILABLE = 0xFF3498db;
-    private static final int COLOR_AVAILABLE_BORDER = 0xFF2980b9;
-    private static final int COLOR_LOCKED = 0xFF555566;
-    private static final int COLOR_LOCKED_BORDER = 0xFF444455;
-    private static final int COLOR_PASSIVE_LEARNED = 0xFFf39c12;
-    private static final int COLOR_PASSIVE_BORDER = 0xFFe67e22;
-    private static final int COLOR_PASSIVE_AVAILABLE = 0xFF9b59b6;
-    private static final int COLOR_LINE = 0xFF666688;
-    private static final int COLOR_SCROLL_BAR = 0x88FFFFFF;
+    /** 1.12.2 Common: WidgetSize=16, TotalSize=23, ProgSize=31, IconSize=14. */
+    private static final double WIDGET_SIZE = 16.0;
+    private static final double TOTAL_SIZE = 23.0;
+    private static final double PROG_SIZE = 31.0;
+    private static final double ICON_SIZE = 14.0;
+    private static final double DRAW_ALIGN = (WIDGET_SIZE - TOTAL_SIZE) / 2;
+    private static final double PROG_ALIGN = (TOTAL_SIZE - PROG_SIZE) / 2;
+    private static final double ICON_ALIGN = (TOTAL_SIZE - ICON_SIZE) / 2;
+    private static final double LINE_END_OFFSET = 12.2;
+    private static final double PARALLAX_SKILLS = 14.0;
 
-    private int colWidth;
-    private int skillWidth;
-    private int treeAreaLeft;
-    private int treeAreaTop;
-    private int treeAreaWidth;
-    private int treeAreaHeight;
-    private int maxScroll = 0;
-    private int scrollOffset = 0;
-    private boolean isScrolling = false;
-    private final boolean fromTerminal;
-    private boolean hoveredBack = false;
     private final boolean readOnly;
     private final DevMachineType devType;
-    private final int energy;
-    private final int maxEnergy;
+    private final int energy, maxEnergy;
     private final BlockPos devPos;
-
-    private final List<SkillNode> skillNodes = new ArrayList<>();
-    private SkillNode hoveredNode = null;
+    private Skill hoveredSkill;
+    private double parallaxX, parallaxY;
+    private DevConsole console;
+    private DevOverlay overlay;
+    private DevWirelessOverlay wirelessOverlay;
 
     public SkillTreeGui() { this(false, false, null, 0, 0, null); }
     public SkillTreeGui(boolean fromTerminal) { this(fromTerminal, false, null, 0, 0, null); }
@@ -73,379 +70,420 @@ public class SkillTreeGui extends AcademyScreen {
     public SkillTreeGui(boolean fromTerminal, boolean readOnly, DevMachineType devType, int energy, int maxEnergy) {
         this(fromTerminal, readOnly, devType, energy, maxEnergy, null);
     }
-    public SkillTreeGui(boolean fromTerminal, boolean readOnly, DevMachineType devType, int energy, int maxEnergy, BlockPos devPos) {
-        super(Component.translatable("block.academy.dev_normal"));
-        this.fromTerminal = fromTerminal;
-        this.readOnly = readOnly || devType == null;
+    public SkillTreeGui(boolean fromTerminal, boolean readOnly, DevMachineType devType,
+                        int energy, int maxEnergy, BlockPos devPos) {
+        super(Component.translatable("gui.academy.tree.title"));
+        this.readOnly = readOnly;
         this.devType = devType;
         this.energy = energy;
         this.maxEnergy = maxEnergy;
         this.devPos = devPos;
     }
 
-    @Override protected void init() { super.init(); recalcLayout(); buildSkillNodes(); }
+    /** 1.21.1 blit requires the full resource path: textures/<path>.png. */
+    private static ResourceLocation tex(String path) {
+        String p = path.startsWith("textures/") ? path : "textures/" + path;
+        if (!p.endsWith(".png")) p += ".png";
+        return ResourceLocation.fromNamespaceAndPath(AcademyCraft.MODID, p);
+    }
 
     @Override
-    public void resize(Minecraft minecraft, int width, int height) {
-        super.resize(minecraft, width, height);
-        recalcLayout();
-        buildSkillNodes();
-    }
-
-    private void recalcLayout() {
-        float scale = Math.min(this.width / 480f, this.height / 300f);
-        this.guiWidth = Math.max(MIN_GUI_WIDTH, (int) (360 * scale));
-        this.guiHeight = Math.max(MIN_GUI_HEIGHT, (int) (220 * scale));
-        this.guiWidth = Math.min(this.guiWidth, this.width - 20);
-        this.guiHeight = Math.min(this.guiHeight, this.height - 20);
-        this.guiLeft = (this.width - this.guiWidth) / 2;
-        this.guiTop = (this.height - this.guiHeight) / 2;
-        this.colWidth = Math.max(24, (this.guiWidth - PADDING * 2 - INFO_PANEL_WIDTH) / 5);
-        this.skillWidth = colWidth - 6;
-        this.treeAreaLeft = this.guiLeft + PADDING + INFO_PANEL_WIDTH;
-        this.treeAreaTop = this.guiTop + TOP_BAR_HEIGHT + LEVEL_HEADER_HEIGHT;
-        this.treeAreaWidth = this.guiWidth - PADDING * 2 - INFO_PANEL_WIDTH;
-        this.treeAreaHeight = this.guiHeight - TOP_BAR_HEIGHT - LEVEL_HEADER_HEIGHT - PADDING;
-    }
-
-    @Override public void tick() { super.tick(); if (skillNodes.isEmpty()) buildSkillNodes(); }
-
-    private void buildSkillNodes() {
-        skillNodes.clear();
-        scrollOffset = 0;
+    protected void initGui() {
+        loadGui("guis/rework/page_developer.xml");
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) return;
         PlayerAbilityData data = mc.player.getData(AcademyAttachments.PLAYER_ABILITY);
-        if (!data.hasAbility()) return;
 
-        AbilityCategory category = data.getCurrentAbility();
-        List<Skill> allSkills = SkillRegistry.getSkillsByCategory(category);
-        int totalContentHeight = 0;
-
-        for (int level = 1; level <= 5; level++) {
-            List<Skill> levelSkills = new ArrayList<>();
-            for (Skill s : allSkills) if (s.getLevel() == level) levelSkills.add(s);
-            if (levelSkills.isEmpty()) continue;
-
-            int colX = this.treeAreaLeft + (level - 1) * colWidth;
-            int columnTotalHeight = levelSkills.size() * SKILL_HEIGHT + (levelSkills.size() - 1) * SKILL_GAP;
-            int startY = this.treeAreaTop + (treeAreaHeight - columnTotalHeight) / 2;
-
-            for (int i = 0; i < levelSkills.size(); i++) {
-                Skill skill = levelSkills.get(i);
-                int y = startY + i * (SKILL_HEIGHT + SKILL_GAP);
-                boolean learned = data.hasLearnedSkill(skill.getId());
-                boolean canLearn = data.canLearnSkill(skill);
-                boolean isPassive = skill.getType() == SkillType.PASSIVE;
-                int nodeX = colX + (skillWidth - SKILL_HEIGHT) / 2;
-                skillNodes.add(new SkillNode(skill, nodeX, y, SKILL_HEIGHT, SKILL_HEIGHT, learned, canLearn, isPassive));
-            }
-            totalContentHeight = Math.max(totalContentHeight, columnTotalHeight);
+        String categoryId = data.hasAbility() ? data.getCurrentAbility().id() : null;
+        DrawTexture icon = component("main/parent_left/panel_ability/logo_ability", DrawTexture.class);
+        if (icon != null) icon.setTexture(categoryId == null ? TEX_NO_CATEGORY : developerIcon(categoryId));
+        setText("main/parent_left/panel_ability/text_abilityname", data.hasAbility()
+                ? Component.translatable(data.getCurrentAbility().getTranslationKey()).getString()
+                : "N/A");
+        // Keep EXP and level description on one line without overlapping (1.12.2 panel_ability).
+        TextBox expBox = component("main/parent_left/panel_ability/text_exp", TextBox.class);
+        if (expBox != null) expBox.fontSize = 7;
+        Widget levelWidget = widget("main/parent_left/panel_ability/text_level");
+        if (levelWidget != null) {
+            levelWidget.transform().alignWidth = Transform.Align.RIGHT;
+            levelWidget.transform().x = 0;
+            levelWidget.transform().width = 52;
+            TextBox levelBox = levelWidget.getComponent(TextBox.class);
+            if (levelBox != null) levelBox.fontSize = 7;
         }
-        maxScroll = Math.max(0, totalContentHeight - treeAreaHeight);
+
+        // Only TileDeveloper exposes the "Current Node" wireless button; portable has none.
+        boolean isTile = devPos != null && devType != DevMachineType.PORTABLE;
+        setVisible("main/parent_left/panel_machine/text_wireless", isTile);
+        setVisible("main/parent_left/panel_machine/button_wireless", isTile);
+        if (isTile) {
+            bind("main/parent_left/panel_machine/button_wireless", () ->
+                    wirelessOverlay = new DevWirelessOverlay(devPos, this::rebuildGui));
+            setText("main/parent_left/panel_machine/button_wireless/text_nodename", connectedNodeName());
+            AcademyCGuiContainerScreen.clearNodeCache();
+            PacketDistributor.sendToServer(new RequestNodesPacket(devPos));
+        }
+
+        Widget upgrade = widget("main/parent_left/panel_ability/btn_upgrade");
+        List<Skill> allSkills = data.hasAbility()
+                ? SkillRegistry.getSkillsByCategory(data.getCurrentAbility()) : List.of();
+        boolean canUpgrade = !readOnly && devType != null && isTile
+                && data.hasAbility() && data.getPlayerLevel() < 5
+                && levelProgress(data, allSkills) >= 1.0f;
+        if (upgrade != null) {
+            upgrade.transform().doesDraw = canUpgrade;
+            if (canUpgrade) upgrade.listenClick(() -> overlay = new DevOverlay(
+                    DevOverlay.Kind.LEVEL_UP, null, devType, devPos, readOnly, uiScale));
+        }
+        setVisible("main/parent_left/panel_ability/text_level", !canUpgrade);
+
+        boolean holdingCoil = mc.player.getMainHandItem().is(AcademyItems.MAGNETIC_COIL.get());
+        Optional<BlockPos> pos = devPos == null ? Optional.empty() : Optional.of(devPos);
+        if (devType != null && !data.hasAbility()) {
+            console = new DevConsole(false, true, mc.player.getName().getString(),
+                    devType.ordinal(), pos, () -> DevConsole.currentProgress(mc.player), this::rebuildGui);
+        } else if (devType != null && holdingCoil) {
+            console = new DevConsole(true, true, mc.player.getName().getString(),
+                    devType.ordinal(), pos, () -> DevConsole.currentProgress(mc.player), this::rebuildGui);
+        } else {
+            console = null;
+        }
+
+        Widget area = widget("main/parent_right/area");
+        if (area != null) area.clearWidgets();
+        bind("main", this::backToTerminal);
+        refreshLiveStatus();
+    }
+
+    private void rebuildGui() {
+        gui.clear();
+        overlay = null;
+        wirelessOverlay = null;
+        initGui();
+    }
+
+    private static ResourceLocation developerIcon(String categoryId) {
+        ResourceLocation direct = tex("guis/icons/icon_" + categoryId);
+        if (Minecraft.getInstance().getResourceManager().getResource(direct).isPresent()) return direct;
+        return tex("abilities/" + categoryId + "/icon.png");
+    }
+
+    private <T extends CGUIComponent> T component(String path, Class<T> cls) {
+        Widget w = widget(path);
+        return w == null ? null : w.getComponent(cls);
+    }
+
+    private void setVisible(String path, boolean visible) {
+        Widget w = widget(path);
+        if (w != null) w.transform().doesDraw = visible;
+    }
+
+    private static String connectedNodeName() {
+        int idx = AcademyCGuiContainerScreen.getConnectedIndex();
+        List<AcademyCGuiContainerScreen.NodeEntry> nodes = AcademyCGuiContainerScreen.getCachedNodes();
+        return idx >= 0 && idx < nodes.size() ? nodes.get(idx).name() : "N/A";
     }
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.render(graphics, mouseX, mouseY, partialTick);
-        pushZ(graphics);
-
-        graphics.fill(this.guiLeft, this.guiTop, this.guiLeft + guiWidth, this.guiTop + guiHeight, AcademyColors.BG_DARK);
-        graphics.fill(this.guiLeft, this.guiTop, this.guiLeft + guiWidth, this.guiTop + TOP_BAR_HEIGHT, AcademyColors.BG_PANEL);
-
-        if (fromTerminal) {
-            int backX = this.guiLeft + 4, backY = this.guiTop + 4;
-            hoveredBack = drawBackButton(graphics, backX, backY, mouseX, mouseY);
+        if (wirelessOverlay != null) {
+            wirelessOverlay.render(graphics, mouseX, mouseY, partialTick, uiScale);
+            return;
         }
-
-        drawDevInfoPanel(graphics);
-        hoveredNode = null;
-        drawLevelHeaders(graphics);
-
-        graphics.enableScissor(treeAreaLeft, treeAreaTop, treeAreaLeft + treeAreaWidth, treeAreaTop + treeAreaHeight);
-        graphics.pose().pushPose();
-        graphics.pose().translate(0, -scrollOffset, 0);
-
-        int adjustedMouseY = mouseY + scrollOffset;
-        drawConnectionLines(graphics);
-        drawSkillNodes(graphics, mouseX, adjustedMouseY);
-
-        graphics.pose().popPose();
-        graphics.disableScissor();
-
-        if (maxScroll > 0) {
-            int scrollBarX = this.guiLeft + guiWidth - 6, thumbHeight = Math.max(12, treeAreaHeight * treeAreaHeight / (treeAreaHeight + maxScroll));
-            int thumbY = treeAreaTop + (treeAreaHeight - thumbHeight) * scrollOffset / maxScroll;
-            graphics.fill(scrollBarX, treeAreaTop, scrollBarX + 3, treeAreaTop + treeAreaHeight, 0x44FFFFFF);
-            graphics.fill(scrollBarX, thumbY, scrollBarX + 3, thumbY + thumbHeight, COLOR_SCROLL_BAR);
-        }
-
-        Minecraft mc = Minecraft.getInstance();
-        PlayerAbilityData data = mc.player != null ? mc.player.getData(AcademyAttachments.PLAYER_ABILITY) : null;
-        if (data != null && !data.hasAbility()) {
-            String msg = Component.translatable("gui.academy.tree.no_ability").getString();
-            graphics.drawString(this.font, msg, this.guiLeft + (guiWidth - this.font.width(msg)) / 2,
-                    this.guiTop + guiHeight / 2 - 4, AcademyColors.TEXT_SECONDARY);
-        }
-
-        if (hoveredNode != null) drawTooltip(graphics, mouseX, mouseY);
-        popZ(graphics);
-    }
-
-    private void drawDevInfoPanel(GuiGraphics graphics) {
-        int panelLeft = this.guiLeft + PADDING;
-        int panelTop = this.treeAreaTop;
-        int panelWidth = INFO_PANEL_WIDTH - PADDING;
-        int panelHeight = this.treeAreaHeight;
-
-        graphics.fill(panelLeft, panelTop, panelLeft + panelWidth, panelTop + panelHeight, 0xCC1a1a2e);
-        drawBorder(graphics, panelLeft, panelTop, panelWidth, panelHeight, 0xFF444455);
-
-        int y = panelTop + 4;
-        Minecraft mc = Minecraft.getInstance();
-        PlayerAbilityData data = mc.player != null ? mc.player.getData(AcademyAttachments.PLAYER_ABILITY) : null;
-
-        if (data != null && data.hasAbility()) {
-            int iconSize = 16, iconX = panelLeft + 5;
-            ResourceLocation abilityIcon = ResourceLocation.fromNamespaceAndPath(AcademyCraft.MODID,
-                    "textures/abilities/" + data.getCurrentAbility().id() + "/icon.png");
-            graphics.blit(abilityIcon, iconX, y, 0, 0, iconSize, iconSize, iconSize, iconSize);
-            graphics.drawString(this.font, Component.translatable("item.academy.factor_" + data.getCurrentAbility().id()).getString(),
-                    iconX + iconSize + 4, y + 4, AcademyColors.TEXT);
-            y += iconSize + 6;
-
-            int barW = panelWidth - 10;
-            y = GuiUtils.drawProgressBar(graphics, this.font, panelLeft + 5, y, barW, "CP",
-                    (int) data.getCurrentCp(), (int) data.getMaxCp(), AcademyColors.SUCCESS, AcademyColors.PROGRESS_BG);
-            y += 2;
-            y = GuiUtils.drawProgressBar(graphics, this.font, panelLeft + 5, y, barW, "OL",
-                    (int) data.getCurrentOverload(), (int) data.getMaxOverload(), AcademyColors.ERROR, AcademyColors.PROGRESS_BG);
-            y += 4;
-        }
-
-        if (!fromTerminal && devType != null) {
-            int minY = panelTop + panelHeight - 54 - 4;
-            if (y < minY) y = minY;
-            Component title = Component.literal(Component.translatable("gui.academy.tree.title_suffix", devType.displayName().getString()).getString()).withStyle(
-                    Style.EMPTY.withBold(true));
-            graphics.drawString(this.font, title, panelLeft + 5, y - 2, AcademyColors.TEXT);
-            y += 10;
-            y = GuiUtils.drawProgressBar(graphics, this.font, panelLeft + 5, y, panelWidth - 10, Component.translatable("gui.academy.tree.if_energy").getString(),
-                    energy, maxEnergy, 0xFFf1c40f, AcademyColors.PROGRESS_BG);
-            y += 4;
-            y = GuiUtils.drawProgressBar(graphics, this.font, panelLeft + 5, y, panelWidth - 10, Component.translatable("gui.academy.tree.sync_rate").getString(),
-                    devType.syncRate, 100, AcademyColors.INFO, AcademyColors.PROGRESS_BG);
-        }
-    }
-
-    private void drawLevelHeaders(GuiGraphics graphics) {
-        for (int level = 1; level <= 5; level++) {
-            int colX = this.treeAreaLeft + (level - 1) * colWidth;
-            String levelText = "Lv." + level;
-            int tw = this.font.width(levelText);
-            int nodeX = colX + (skillWidth - SKILL_HEIGHT) / 2;
-            graphics.drawString(this.font, levelText, nodeX + (SKILL_HEIGHT - tw) / 2, this.treeAreaTop + 2, AcademyColors.TEXT_SECONDARY);
-        }
-    }
-
-    private void drawConnectionLines(GuiGraphics graphics) {
+        refreshLiveStatus();
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) return;
         PlayerAbilityData data = mc.player.getData(AcademyAttachments.PLAYER_ABILITY);
-        if (!data.hasAbility()) return;
+        Widget area = widget("main/parent_right/area");
+        if (area == null) return;
 
-        for (SkillNode node : skillNodes) {
-            for (Skill.Prerequisite prereq : node.skill.getPrerequisites()) {
-                String prereqId = prereq.skillId();
-                if (prereqId.startsWith("any_level_")) continue;
-                SkillNode prereqNode = findNode(prereqId);
-                if (prereqNode == null) continue;
+        double s = uiScale;
+        double ax = originX + area.absX * s;
+        double ay = originY + area.absY * s;
+        double aw = area.transform().effectiveWidth() * s;
+        double ah = area.transform().effectiveHeight() * s;
+        double targetX = Math.clamp(mouseX / (double) Math.max(1, this.width), 0, 1) - 0.5;
+        double targetY = Math.clamp(mouseY / (double) Math.max(1, this.height), 0, 1) - 0.5;
+        // Fast response so the parallax follows the mouse immediately (1.12.2 has no heavy damping).
+        parallaxX += (targetX - parallaxX) * 0.6;
+        parallaxY += (targetY - parallaxY) * 0.6;
 
-                int x1 = prereqNode.x + prereqNode.w, y1 = prereqNode.y + prereqNode.h / 2;
-                int x2 = node.x, y2 = node.y + node.h / 2;
-                int lineColor = data.hasLearnedSkill(prereqId) ? COLOR_LEARNED : COLOR_LINE;
-                int midX = (x1 + x2) / 2;
+        if (console != null) {
+            graphics.fill((int) ax, (int) ay, (int) (ax + aw), (int) (ay + ah), 0x55000000);
+            console.tick(System.currentTimeMillis() / 1000.0);
+            console.draw(graphics, this.font, (int) (ax + 5 * s), (int) (ay + 5 * s),
+                    System.currentTimeMillis() / 1000.0);
+            if (overlay != null) overlay.render(graphics, this.font, this.width, this.height);
+            return;
+        }
+        if (!data.hasAbility()) {
+            String hint = Component.translatable("gui.academy.tree.no_ability").getString();
+            graphics.drawString(this.font, hint, (int) (ax + 18 * s), (int) (ay + 62 * s), 0xFFCCCCCC, false);
+            if (overlay != null) overlay.render(graphics, this.font, this.width, this.height);
+            return;
+        }
 
-                graphics.fill(x1, y1, midX, y1 + 1, lineColor);
-                graphics.fill(midX, Math.min(y1, y2), midX + 1, Math.max(y1, y2) + 1, lineColor);
-                graphics.fill(midX, y2, x2, y2 + 1, lineColor);
+        drawAreaBackground(graphics, ax, ay, aw, ah,
+                area.transform().effectiveWidth(), area.transform().effectiveHeight());
+        List<Skill> skills = potentialSkills(data);
+        hoveredSkill = null;
+        for (Skill skill : skills) {
+            double x = ax + (skill.getGuiX() - parallaxX * PARALLAX_SKILLS) * s;
+            double y = ay + (skill.getGuiY() - parallaxY * PARALLAX_SKILLS) * s;
+            if (mouseX >= x && mouseX < x + WIDGET_SIZE * s
+                    && mouseY >= y && mouseY < y + WIDGET_SIZE * s) {
+                hoveredSkill = skill;
             }
         }
+
+        drawLines(graphics, skills, data, ax, ay, s);
+        for (Skill skill : skills) {
+            drawNode(graphics, skill, data, ax, ay, s, skill == hoveredSkill);
+        }
+        if (overlay != null) overlay.render(graphics, this.font, this.width, this.height);
     }
 
-    private void drawSkillNodes(GuiGraphics graphics, int mouseX, int mouseY) {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null) return;
-        PlayerAbilityData data = mc.player.getData(AcademyAttachments.PLAYER_ABILITY);
-        if (!data.hasAbility()) return;
-
-        for (SkillNode node : skillNodes) {
-            boolean isHovered = mouseX >= node.x && mouseX < node.x + node.w && mouseY >= node.y && mouseY < node.y + node.h;
-            if (isHovered) hoveredNode = node;
-
-            int bgColor, borderColor;
-            if (node.learned) {
-                bgColor = node.isPassive ? COLOR_PASSIVE_LEARNED : COLOR_LEARNED;
-                borderColor = node.isPassive ? COLOR_PASSIVE_BORDER : COLOR_LEARNED_BORDER;
-            } else if (node.canLearn) {
-                bgColor = node.isPassive ? COLOR_PASSIVE_AVAILABLE : COLOR_AVAILABLE;
-                borderColor = node.isPassive ? COLOR_PASSIVE_BORDER : COLOR_AVAILABLE_BORDER;
-            } else {
-                bgColor = COLOR_LOCKED;
-                borderColor = COLOR_LOCKED_BORDER;
+    /** 1.12.2 LearningHelper.canBePotentiallyLearned: only skills for the current level or reachable. */
+    private static List<Skill> potentialSkills(PlayerAbilityData data) {
+        List<Skill> all = SkillRegistry.getSkillsByCategory(data.getCurrentAbility());
+        List<Skill> out = new ArrayList<>();
+        for (Skill skill : all) {
+            if (data.getPlayerLevel() >= skill.getLevel() || data.hasLearnedSkill(skill.getId())) {
+                out.add(skill);
+                continue;
             }
-
-            if (isHovered) {
-                graphics.pose().pushPose();
-                float cx = node.x + node.w / 2f, cy = node.y + node.h / 2f;
-                graphics.pose().translate(cx, cy, 0);
-                graphics.pose().scale(1.15f, 1.15f, 1.0f);
-                graphics.pose().translate(-cx, -cy, 0);
-            }
-
-            graphics.fill(node.x, node.y, node.x + node.w, node.y + node.h, bgColor);
-            drawBorder(graphics, node.x, node.y, node.w, node.h, borderColor);
-            if (isHovered) graphics.fill(node.x + 1, node.y + 1, node.x + node.w - 1, node.y + node.h - 1, 0x44FFFFFF);
-
-            ResourceLocation icon = node.skill.getIconLocation();
-            int iconSize = 16;
-            graphics.blit(icon, node.x + (node.w - iconSize) / 2, node.y + (node.h - iconSize) / 2,
-                    0, 0, iconSize, iconSize, iconSize, iconSize);
-
-            if (node.learned && !node.isPassive) {
-                int profBarW = (int) ((node.w - 4) * data.getProficiency(node.skill.getId()));
-                graphics.fill(node.x + 2, node.y + node.h - 3, node.x + 2 + profBarW, node.y + node.h - 2, 0xFFffffff);
-            }
-
-            if (isHovered) graphics.pose().popPose();
-        }
-    }
-
-    private void drawTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
-        Skill skill = hoveredNode.skill;
-        Minecraft mc = Minecraft.getInstance();
-        PlayerAbilityData data = mc.player.getData(AcademyAttachments.PLAYER_ABILITY);
-
-        List<Component> tooltip = new ArrayList<>();
-        tooltip.add(Component.translatable(skill.getTranslationKey()));
-
-        String desc = Component.translatable(skill.getDescKey()).getString();
-        if (!desc.equals(skill.getDescKey())) {
-            int maxCharsPerLine = Math.max(16, guiWidth / 18);
-            for (int i = 0; i < desc.length(); i += maxCharsPerLine) {
-                tooltip.add(Component.literal("§7" + desc.substring(i, Math.min(i + maxCharsPerLine, desc.length()))));
-            }
-        }
-
-        tooltip.add(Component.empty());
-        tooltip.add(Component.translatable("gui.academy.skill.level_type", skill.getLevel(), skill.getType() == SkillType.PASSIVE ? Component.translatable("gui.academy.skill.passive") : Component.translatable("gui.academy.skill.active")));
-        if (skill.getBaseCpCost() > 0) {
-            tooltip.add(Component.translatable("gui.academy.skill.cp_overload", (int) skill.getBaseCpCost(), (int) skill.getBaseOverload()));
-        }
-
-        if (hoveredNode.learned) {
-            // 已学习状态
-            tooltip.add(Component.translatable("gui.academy.skill.learned"));
-            if (!hoveredNode.isPassive) {
-                float prof = data.getProficiency(skill.getId());
-                tooltip.add(Component.translatable("gui.academy.skill.proficiency", String.format("%.1f%%", prof * 100)));
-            }
-            // 开发机能量不足时追加提示
-            if (!fromTerminal && devType != null && energy <= 0) {
-                tooltip.add(Component.translatable("gui.academy.skill.low_energy_use"));
-            }
-        } else if (hoveredNode.canLearn) {
-            // 可学习状态
-            if (readOnly) {
-                tooltip.add(Component.translatable("gui.academy.skill.view_only"));
-            } else if (skill.getLevel() > devType.maxLevel) {
-                tooltip.add(Component.translatable("gui.academy.skill.low_sync"));
-            } else if (!fromTerminal && devType != null && energy <= 0) {
-                // 能量不足时优先提示
-                tooltip.add(Component.translatable("gui.academy.skill.low_energy_learn"));
-            } else {
-                int cost = devType.getLearnCost(skill.getLevel());
-                tooltip.add(Component.translatable("gui.academy.skill.click_learn", cost));
-            }
-        } else {
-            // 未解锁状态
-            tooltip.add(Component.translatable("gui.academy.skill.locked"));
             for (Skill.Prerequisite prereq : skill.getPrerequisites()) {
-                String prereqId = prereq.skillId();
-                if (prereqId.startsWith("any_level_")) {
-                    int reqLv = Integer.parseInt(prereqId.substring("any_level_".length()));
-                    tooltip.add(Component.translatable("gui.academy.skill.req_any_level", reqLv));
-                } else {
-                    String prereqName = Component.translatable("item.academy.factor_" + skill.getCategory().id() + "." + prereqId).getString();
-                    boolean met = data.hasLearnedSkill(prereqId) && data.getProficiency(prereqId) >= prereq.proficiencyRequired();
-                    String status = met ? "§a✓" : "§c✗";
-                    String reqText = prereq.proficiencyRequired() > 0
-                            ? String.format(" %.0f%%", prereq.proficiencyRequired() * 100)
-                            : "";
-                    tooltip.add(Component.literal(status + " §7" + prereqName + reqText));
+                if (!prereq.skillId().startsWith("any_level_") && data.hasLearnedSkill(prereq.skillId())) {
+                    out.add(skill);
+                    break;
                 }
             }
         }
+        return out;
+    }
 
+    private void drawAreaBackground(GuiGraphics graphics, double ax, double ay, double aw, double ah,
+                                    double localW, double localH) {
+        int x = (int) Math.round(ax);
+        int y = (int) Math.round(ay);
+        int w = (int) Math.round(aw);
+        int h = (int) Math.round(ah);
+        // Shift texture UV by the exact same screen-space amount as the skill nodes,
+        // so icons stay locked to the circuit background while the whole view follows the mouse.
+        int uOff = (int) Math.round(parallaxX * PARALLAX_SKILLS * 512.0 / Math.max(1, localW));
+        int vOff = (int) Math.round(parallaxY * PARALLAX_SKILLS * 279.0 / Math.max(1, localH));
+        int uSize = 508, vSize = 275;
+        int u = Math.clamp(2 + uOff, 0, 512 - uSize);
+        int v = Math.clamp(2 + vOff, 0, 279 - vSize);
+        enableAlphaBlend();
+        graphics.blit(TEX_AREA_BACK, x, y, w, h, u, v, uSize, vSize, 512, 279);
+    }
+
+    /** 1.12.2 CGUI enables GL_BLEND with SRC_ALPHA/ONE_MINUS_SRC_ALPHA for alpha textures. */
+    private static void enableAlphaBlend() {
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+    }
+
+    private static float nodeAlpha(Skill skill, PlayerAbilityData data) {
+        if (data.hasLearnedSkill(skill.getId())) return 1.0f;
+        for (Skill.Prerequisite prereq : skill.getPrerequisites()) {
+            if (data.hasLearnedSkill(prereq.skillId())) return 0.7f;
+        }
+        return 0.25f;
+    }
+
+    private void drawLines(GuiGraphics graphics, List<Skill> skills, PlayerAbilityData data,
+                           double ax, double ay, double s) {
+        for (Skill skill : skills) {
+            float alpha = nodeAlpha(skill, data) * (data.hasLearnedSkill(skill.getId()) ? 1.0f : 0.4f);
+            double cx = ax + (skill.getGuiX() - parallaxX * PARALLAX_SKILLS + WIDGET_SIZE / 2) * s;
+            double cy = ay + (skill.getGuiY() - parallaxY * PARALLAX_SKILLS + WIDGET_SIZE / 2) * s;
+            for (Skill.Prerequisite prereq : skill.getPrerequisites()) {
+                if (prereq.skillId().startsWith("any_level_")) continue;
+                Skill parent = null;
+                for (Skill candidate : skills) {
+                    if (candidate.getId().equals(prereq.skillId())) {
+                        parent = candidate;
+                        break;
+                    }
+                }
+                if (parent == null) continue;
+                double pcx = ax + (parent.getGuiX() - parallaxX * PARALLAX_SKILLS + WIDGET_SIZE / 2) * s;
+                double pcy = ay + (parent.getGuiY() - parallaxY * PARALLAX_SKILLS + WIDGET_SIZE / 2) * s;
+                double px = pcx - cx, py = pcy - cy;
+                double norm = Math.sqrt(px * px + py * py);
+                if (norm < 0.001) continue;
+                double dx = px / norm * LINE_END_OFFSET * s;
+                double dy = py / norm * LINE_END_OFFSET * s;
+                drawTaperedLine(graphics, pcx - dx, pcy - dy, cx + dx, cy + dy, 5.5 * s, alpha);
+            }
+        }
+    }
+
+    /** Renders the old guis/developer/line.png tapered connector along a segment. */
+    private static void drawTaperedLine(GuiGraphics graphics, double x0, double y0, double x1, double y1,
+                                        double width, float alpha) {
+        double len = Math.sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0));
+        if (len < 1) return;
         graphics.pose().pushPose();
-        graphics.pose().translate(0, 0, 400);
-        graphics.renderTooltip(this.font, tooltip, Optional.empty(), mouseX, mouseY);
+        graphics.pose().translate((float) ((x0 + x1) / 2), (float) ((y0 + y1) / 2), 0);
+        graphics.pose().last().pose().rotate((float) Math.atan2(y1 - y0, x1 - x0), 0, 0, 1);
+        enableAlphaBlend();
+        graphics.setColor(1f, 1f, 1f, alpha * 0.45f);
+        int w = (int) Math.round(len);
+        int h = Math.max(1, (int) Math.round(width));
+        graphics.blit(TEX_LINE, -w / 2, -h / 2, w, h, 0, 0, 16, 16, 16, 16);
+        graphics.setColor(1f, 1f, 1f, 1f);
         graphics.pose().popPose();
     }
 
+    private void drawNode(GuiGraphics graphics, Skill skill, PlayerAbilityData data,
+                                 double ax, double ay, double s, boolean hovered) {
+        boolean learned = data.hasLearnedSkill(skill.getId());
+        float alpha = nodeAlpha(skill, data);
+        double x = ax + (skill.getGuiX() - parallaxX * PARALLAX_SKILLS) * s;
+        double y = ay + (skill.getGuiY() - parallaxY * PARALLAX_SKILLS) * s;
+
+        graphics.pose().pushPose();
+        if (hovered) {
+            double cx = x + WIDGET_SIZE * s / 2, cy = y + WIDGET_SIZE * s / 2;
+            graphics.pose().translate((float) cx, (float) cy, 0);
+            graphics.pose().scale(1.2f, 1.2f, 1f);
+            graphics.pose().translate((float) -cx, (float) -cy, 0);
+        }
+
+        enableAlphaBlend();
+        // Dark circular skill socket (guis/developer/skill_back.png, alpha=102).
+        int backSize = (int) Math.round(TOTAL_SIZE * s);
+        graphics.setColor(1f, 1f, 1f, alpha);
+        graphics.blit(TEX_SKILL_BACK, (int) Math.round(x + DRAW_ALIGN * s),
+                (int) Math.round(y + DRAW_ALIGN * s), backSize, backSize, 0, 0, 128, 128, 128, 128);
+
+        // Grey outline base (skill_outline.png tinted dark).
+        int ring = (int) Math.round(PROG_SIZE * s);
+        int rx = (int) Math.round(x + (DRAW_ALIGN + PROG_ALIGN) * s);
+        int ry = (int) Math.round(y + (DRAW_ALIGN + PROG_ALIGN) * s);
+        graphics.setColor(0.2f, 0.2f, 0.2f, alpha * 0.6f);
+        graphics.blit(TEX_SKILL_OUTLINE, rx, ry, ring, ring, 0, 0, 128, 128, 128, 128);
+
+        // Skill hint icon, desaturated/dimmed until learned (old shaderMono).
+        ResourceLocation icon = skill.getIconLocation();
+        if (icon != null) {
+            int is = Math.max(1, (int) Math.round(ICON_SIZE * s));
+            graphics.setColor(learned ? 1f : 0.72f, learned ? 1f : 0.72f,
+                    learned ? 1f : 0.72f, learned ? alpha : alpha * 0.72f);
+            graphics.blit(icon, (int) Math.round(x + (DRAW_ALIGN + ICON_ALIGN) * s),
+                    (int) Math.round(y + (DRAW_ALIGN + ICON_ALIGN) * s), is, is, 0, 0, is, is, is, is);
+        }
+        graphics.setColor(1f, 1f, 1f, 1f);
+
+        // Radial proficiency ring, filled clockwise in four quarters (approximates skill_progbar shader).
+        if (learned) drawProficiencyRing(graphics, rx, ry, ring, data.getProficiency(skill.getId()));
+        graphics.pose().popPose();
+    }
+
+    private static void drawProficiencyRing(GuiGraphics graphics, int x, int y, int ring, float progress) {
+        int q = ring / 2;
+        int[][] quarters = {
+                {64, 0, q, 0},      // top-right
+                {64, 64, q, q},     // bottom-right
+                {0, 64, 0, q},      // bottom-left
+                {0, 0, 0, 0}        // top-left
+        };
+        enableAlphaBlend();
+        for (int i = 0; i < 4; i++) {
+            float visible = Math.clamp(progress * 4 - i, 0, 1);
+            if (visible <= 0) continue;
+            int u = quarters[i][0], v = quarters[i][1];
+            int ox = quarters[i][2], oy = quarters[i][3];
+            graphics.setColor(1f, 1f, 1f, visible);
+            graphics.blit(TEX_SKILL_OUTLINE, x + ox, y + oy, q, q, u, v, q, q, 128, 128);
+        }
+        graphics.setColor(1f, 1f, 1f, 1f);
+    }
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (fromTerminal && hoveredBack && button == 0) {
-            Minecraft.getInstance().setScreen(new DataTerminalGui());
+        if (wirelessOverlay != null) return wirelessOverlay.mouseClicked(mouseX, mouseY, button);
+        if (overlay != null) {
+            overlay.mouseClicked(mouseX, mouseY, button);
+            if (overlay.canClose()) {
+                if (overlay.shouldRebuild()) rebuildGui();
+                else overlay = null;
+            }
             return true;
         }
-        if (!readOnly && hoveredNode != null && hoveredNode.canLearn && !hoveredNode.learned && button == 0) {
-            if (hoveredNode.skill.getLevel() > devType.maxLevel) return true;
-            if (!fromTerminal && devType != null && energy <= 0) {
-                return true;
-            }
-            PacketDistributor.sendToServer(new LearnSkillPacket(hoveredNode.skill.getId(), devType.ordinal(), Optional.ofNullable(devPos)));
+        if (console != null) return super.mouseClicked(mouseX, mouseY, button);
+        if (button == 0 && hoveredSkill != null) {
+            overlay = new DevOverlay(DevOverlay.Kind.SKILL_VIEW, hoveredSkill,
+                    devType, devPos, readOnly, uiScale);
             return true;
-        }
-        if (maxScroll > 0) {
-            int scrollBarX = this.guiLeft + guiWidth - 6;
-            if (mouseX >= scrollBarX && mouseX <= scrollBarX + 3 && mouseY >= treeAreaTop && mouseY <= treeAreaTop + treeAreaHeight) {
-                isScrolling = true;
-                updateScrollFromMouse(mouseY);
-                return true;
-            }
         }
         return super.mouseClicked(mouseX, mouseY, button);
     }
 
-    @Override public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
-        if (isScrolling) { updateScrollFromMouse(mouseY); return true; }
-        return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (wirelessOverlay != null && wirelessOverlay.keyPressed(keyCode)) return true;
+        if (console != null && console.keyPressed(keyCode)) return true;
+        return super.keyPressed(keyCode, scanCode, modifiers);
     }
-    @Override public boolean mouseReleased(double mouseX, double mouseY, int button) { isScrolling = false; return super.mouseReleased(mouseX, mouseY, button); }
 
     @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        if (maxScroll > 0 && mouseX >= treeAreaLeft && mouseX <= treeAreaLeft + treeAreaWidth
-                && mouseY >= treeAreaTop && mouseY <= treeAreaTop + treeAreaHeight) {
-            scrollOffset = (int) Math.clamp(scrollOffset - scrollY * 12, 0, maxScroll);
-            return true;
+    public boolean charTyped(char chr, int modifiers) {
+        if (wirelessOverlay != null) return true;
+        if (console != null && console.charTyped(chr)) return true;
+        return super.charTyped(chr, modifiers);
+    }
+
+    /** Keeps the 1.12.2 Power/Sync Rate bars and EXP/level progress live while open. */
+    private void refreshLiveStatus() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null) return;
+        PlayerAbilityData data = mc.player.getData(AcademyAttachments.PLAYER_ABILITY);
+
+        List<Skill> skills = data.hasAbility()
+                ? SkillRegistry.getSkillsByCategory(data.getCurrentAbility()) : List.of();
+        float levelProgress = levelProgress(data, skills);
+        ProgressBar abilityBar = component("main/parent_left/panel_ability/logo_progress", ProgressBar.class);
+        if (abilityBar != null) abilityBar.progress = Math.max(0.02f, levelProgress);
+        setText("main/parent_left/panel_ability/text_exp",
+                "EXP " + (int) (levelProgress * 100) + "%");
+        setText("main/parent_left/panel_ability/text_level",
+                Component.translatable("item.academy.factor_level" + data.getPlayerLevel()).getString());
+
+        if (devType == null) return;
+        if (devPos != null && devType != DevMachineType.PORTABLE) {
+            setText("main/parent_left/panel_machine/button_wireless/text_nodename", connectedNodeName());
         }
-        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+        int curEnergy = energy;
+        if (devType == DevMachineType.PORTABLE && devPos == null
+                && mc.player.getMainHandItem().getItem() instanceof DeveloperPortable portable) {
+            curEnergy = portable.getEnergyStored(mc.player.getMainHandItem());
+        }
+        ProgressBar power = component("main/parent_left/panel_machine/progress_power", ProgressBar.class);
+        if (power != null) power.progress = maxEnergy > 0 ? (double) curEnergy / maxEnergy : 0;
+        ProgressBar sync = component("main/parent_left/panel_machine/progress_syncrate", ProgressBar.class);
+        if (sync != null) {
+            DevelopProgress progress = data.getDevelopProgress();
+            sync.progress = progress != null && progress.state == DevelopProgress.DevState.DEVELOPING
+                    ? progress.getProgress() : devType.syncRate;
+        }
     }
 
-    private void updateScrollFromMouse(double mouseY) {
-        int scrollBarHeight = treeAreaHeight;
-        int thumbHeight = Math.max(12, scrollBarHeight * treeAreaHeight / (treeAreaHeight + maxScroll));
-        double ratio = (mouseY - treeAreaTop - thumbHeight / 2.0) / (scrollBarHeight - thumbHeight);
-        scrollOffset = (int) Math.clamp(ratio * maxScroll, 0, maxScroll);
+    private static float levelProgress(PlayerAbilityData data, List<Skill> skills) {
+        int level = data.getPlayerLevel();
+        float sum = 0;
+        int count = 0;
+        for (Skill skill : skills) {
+            if (skill.getLevel() == level) {
+                count++;
+                if (data.hasLearnedSkill(skill.getId())) sum += data.getProficiency(skill.getId());
+            }
+        }
+        float threshold = count * (level == 4 ? 1.333f : 0.666f);
+        return threshold <= 0 ? 0 : Math.min(1f, sum / threshold);
     }
-
-    private SkillNode findNode(String skillId) {
-        for (SkillNode node : skillNodes) if (node.skill.getId().equals(skillId)) return node;
-        return null;
-    }
-
-    private record SkillNode(Skill skill, int x, int y, int w, int h, boolean learned, boolean canLearn, boolean isPassive) {}
 }

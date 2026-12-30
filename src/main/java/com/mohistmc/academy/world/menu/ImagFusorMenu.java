@@ -1,5 +1,6 @@
 package com.mohistmc.academy.world.menu;
 
+import com.mohistmc.academy.capability.EnergyItemHelper;
 import com.mohistmc.academy.world.AcademyItems;
 import com.mohistmc.academy.world.AcademyMenus;
 import net.minecraft.network.FriendlyByteBuf;
@@ -40,6 +41,14 @@ public class ImagFusorMenu extends AcademyMenu {
                 return false;
             }
         });
+
+        // 1.12.2 ContainerImagFusor.SLOT_ENERGY_INPUT at (42, 80), +2 for CGUI alignment.
+        addAcademySlot(new Slot(container, 4, 44, 80) {
+            @Override
+            public boolean mayPlace(ItemStack item) {
+                return EnergyItemHelper.isEnergyItem(item);
+            }
+        });
     }
 
     @Override
@@ -49,12 +58,12 @@ public class ImagFusorMenu extends AcademyMenu {
         if (slot != null && slot.hasItem()) {
             ItemStack itemstack1 = slot.getItem();
             itemstack = itemstack1.copy();
-            if (index < 4) {
-                if (!this.moveItemStackTo(itemstack1, 4, this.slots.size(), true)) {
+            if (index < 5) {
+                if (!this.moveItemStackTo(itemstack1, 5, this.slots.size(), true)) {
                     return ItemStack.EMPTY;
                 }
             } else {
-                if (!this.moveItemStackTo(itemstack1, 0, 4, false)) {
+                if (!this.moveItemStackTo(itemstack1, 0, 5, false)) {
                     return ItemStack.EMPTY;
                 }
             }

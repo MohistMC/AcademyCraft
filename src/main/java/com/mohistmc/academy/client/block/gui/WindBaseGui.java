@@ -1,71 +1,81 @@
 package com.mohistmc.academy.client.block.gui;
 
-import com.mohistmc.academy.AcademyCraft;
-import com.mohistmc.academy.client.gui.AcademyBaseUI;
-import com.mohistmc.academy.utils.RenderUtils;
+import cn.lambdalib2.cgui.Widget;
+import cn.lambdalib2.cgui.component.DrawTexture;
+import com.mohistmc.academy.client.gui.AcademyCGuiContainerScreen;
+import com.mohistmc.academy.client.gui.MachineInfoArea;
 import com.mohistmc.academy.world.block.entity.WindGenBaseBlockEntity;
 import com.mohistmc.academy.world.menu.WindGenBaseMenu;
-import com.mojang.blaze3d.systems.RenderSystem;
+import java.util.List;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 
+/** 1.12.2 GuiWindGenBase: tower completeness alpha + buffer histogram + altitude. */
 @OnlyIn(Dist.CLIENT)
-public class WindBaseGui extends AcademyBaseUI<WindGenBaseMenu> {
+public class WindBaseGui extends AcademyCGuiContainerScreen<WindGenBaseMenu> {
 
-    private static final ResourceLocation UI_WIN_BASE = ResourceLocation.fromNamespaceAndPath(AcademyCraft.MODID, "textures/guis/ui/ui_windbase.png");
-    private static final ResourceLocation IC_WIN_BASE = ResourceLocation.fromNamespaceAndPath(AcademyCraft.MODID, "textures/guis/icons/icon_wind_base.png");
-    private static final ResourceLocation IC_WIN_MIDDLE = ResourceLocation.fromNamespaceAndPath(AcademyCraft.MODID, "textures/guis/icons/icon_wind_middle.png");
-    private static final ResourceLocation IC_WIN_MAIN = ResourceLocation.fromNamespaceAndPath(AcademyCraft.MODID, "textures/guis/icons/icon_wind_main.png");
-    private final Inventory inv;
+    private MachineInfoArea infoArea;
 
-    public WindBaseGui(WindGenBaseMenu menu, Inventory inv, Component p_97743_) {
-        super(menu, inv, p_97743_, WirelessState.WIFI);
-        this.inv = inv;
+    public WindBaseGui(WindGenBaseMenu menu, Inventory inv, Component title) {
+        super(menu, inv, title);
     }
 
     @Override
-    protected void renderLabels(GuiGraphics p_97808_, int p_97809_, int p_97810_) {
+    protected void initGui() {
+        loadContainerPages("guis/rework/page_windbase.xml");
+        infoArea = new MachineInfoArea(183, 5,
+                List.of(MachineInfoArea.HistElement.of("gui.academy.common.hist.buffer", 0xFF25F7FF,
+                        () -> {
+                            WindGenBaseBlockEntity be = windBase();
+                            return be == null ? 0 : be.getEnergyStored() / (double) be.getMaxEnergyStored();
+                        },
+                        () -> MachineInfoArea.formatIF(windBase() == null ? 0 : windBase().getEnergyStored()))),
+                List.of("gui.academy.common.prop.altitude"), true);
+        mountInfoArea(infoArea);
+        refresh();
     }
 
     @Override
-    public void renderBackground(GuiGraphics stack, int mouseX, int mouseY, float p_97788_) {
+    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        super.render(graphics, mouseX, mouseY, partialTick);
+        refresh();
+    }
 
-        RenderSystem.setShaderColor(1, 1, 1, 1);
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
+    private WindGenBaseBlockEntity windBase() {
+        return blockEntity() instanceof WindGenBaseBlockEntity be ? be : null;
+    }
 
-        RenderUtils.renderCenter(176, 187, this.width, this.height, stack, UI_WIN_BASE);
-        if (this.menu.pos != null) {
-            BlockEntity entity = inv.player.level().getBlockEntity(this.menu.pos);
-            if (entity instanceof WindGenBaseBlockEntity blockEntity) {
-                RenderUtils.renderCenterTop(0, 49, 24, 24, this.width, (this.height - 187) / 2, stack, IC_WIN_BASE);
-                if (blockEntity.isValidMiddle()) {
-                    RenderSystem.setShaderColor(1, 1, 1, 1);
-                } else {
-                    RenderSystem.setShaderColor(0.5f, 0.5f, 0.5f, 1);
-                }
-                RenderUtils.renderCenterTop(0, 31, 24, 24, this.width, (this.height - 187) / 2, stack, IC_WIN_MIDDLE);
-                if (blockEntity.isValidMain()) {
-                    RenderSystem.setShaderColor(1, 1, 1, 1);
-                } else {
-                    RenderSystem.setShaderColor(0.5f, 0.5f, 0.5f, 1);
-                }
-                RenderUtils.renderCenterTop(0, 13, 24, 24, this.width, (this.height - 187) / 2, stack, IC_WIN_MAIN);
-                RenderSystem.disableBlend();
-                renderEnergyInfoPanel(stack);
-                return;
-            }
+    private void refresh() {
+        WindGenBaseBlockEntity be = windBase();
+        boolean main = be != null && be.isValidMain();
+        boolean middle = be != null && be.isValidMiddle();
 
+        // 1.12.2 TileWindGenBase.Completeness -> alpha (0.2, 0.6, 1.0).
+        float mainAlpha, middleAlpha;
+        if (main && middle) {
+            mainAlpha = 1.0f; middleAlpha = 1.0f; // COMPLETE
+        } else if (!main && middle) {
+            mainAlpha = 0.2f; middleAlpha = 1.0f; // NO_TOP
+        } else if (!main) {
+            mainAlpha = 0.2f; middleAlpha = 0.2f; // BASE_ONLY
+        } else {
+            mainAlpha = 0.6f; middleAlpha = 1.0f; // COMPLETE_NOT_WORKING
         }
-        RenderUtils.renderCenterTop(0, 49, 24, 24, this.width, (this.height - 187) / 2, stack, IC_WIN_BASE);
-        RenderUtils.renderCenterTop(0, 31, 24, 24, this.width, (this.height - 187) / 2, stack, IC_WIN_MIDDLE);
-        RenderUtils.renderCenterTop(0, 13, 24, 24, this.width, (this.height - 187) / 2, stack, IC_WIN_MAIN);
-        RenderSystem.disableBlend();
-        renderEnergyInfoPanel(stack);
+        setIconAlpha("main/ui_block/icon_base", 1.0f);
+        setIconAlpha("main/ui_block/icon_middle", middleAlpha);
+        setIconAlpha("main/ui_block/icon_main", mainAlpha);
+
+        if (infoArea != null) {
+            infoArea.setProperty(0, menu.pos == null ? "0" : String.valueOf(menu.pos.getY()));
+        }
+    }
+
+    private void setIconAlpha(String path, float alpha) {
+        Widget w = widget(path);
+        DrawTexture dt = w == null ? null : w.getComponent(DrawTexture.class);
+        if (dt != null) dt.color = (dt.color & 0x00FFFFFF) | ((int) Math.round(alpha * 255) << 24);
     }
 }

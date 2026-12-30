@@ -13,6 +13,7 @@ public class Skill {
     private final List<Prerequisite> prerequisites;
     private final float baseCpCost;
     private final float baseOverload;
+    private float guiX, guiY;
     private SkillEffect effect;
 
     public Skill(String id, AbilityCategory category, int level, SkillType type,
@@ -52,6 +53,20 @@ public class Skill {
 
     public float getBaseOverload() {
         return baseOverload;
+    }
+
+    /** 1.12.2 Skill.guiX / guiY free-form tree position. */
+    public float getGuiX() {
+        return guiX;
+    }
+
+    public float getGuiY() {
+        return guiY;
+    }
+
+    public void setPosition(float x, float y) {
+        this.guiX = x;
+        this.guiY = y;
     }
 
     public SkillEffect getEffect() {

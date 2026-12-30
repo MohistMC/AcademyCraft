@@ -2,9 +2,9 @@ package com.mohistmc.academy.network;
 
 import com.mohistmc.academy.AcademyCraft;
 import com.mohistmc.academy.energy.api.block.IWirelessGenerator;
+import com.mohistmc.academy.energy.api.block.IWirelessMatrix;
 import com.mohistmc.academy.energy.api.block.IWirelessNode;
 import com.mohistmc.academy.energy.api.block.IWirelessReceiver;
-import com.mohistmc.academy.energy.impl.WiWorldData;
 import com.mohistmc.academy.energy.impl.WirelessSystem;
 import io.netty.buffer.ByteBuf;
 import java.util.Optional;
@@ -15,7 +15,6 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import net.minecraft.network.chat.Component;
@@ -46,17 +45,25 @@ public record ConnectToNodePacket(BlockPos machinePos, BlockPos nodePos, Optiona
             if (context.player() instanceof ServerPlayer player) {
                 ServerLevel level = player.serverLevel();
 
-                // 获取节点
+                // 获取目标
                 BlockEntity nodeBe = level.getBlockEntity(packet.nodePos());
-                if (!(nodeBe instanceof IWirelessNode iNode)) {
-                    player.sendSystemMessage(Component.translatable("chat.academy.node.not_found"));
-                    return;
-                }
-
-                // 获取机器
+                // 获取发起机器
                 BlockEntity machineBe = level.getBlockEntity(packet.machinePos());
                 if (machineBe == null) {
                     player.sendSystemMessage(Component.translatable("chat.academy.node.machine_not_found"));
+                    return;
+                }
+
+                // 1.12.2 WirelessNetDelegate.hNodeConnect: node joins a matrix network.
+                if (machineBe instanceof IWirelessNode iNode && nodeBe instanceof IWirelessMatrix matrix) {
+                    boolean ok = WirelessSystem.linkNode(level, matrix, iNode, packet.password().orElse(""));
+                    player.sendSystemMessage(Component.translatable(
+                            ok ? "chat.academy.node.machine_connected" : "chat.academy.node.connect_fail"));
+                    return;
+                }
+
+                if (!(nodeBe instanceof IWirelessNode iNode)) {
+                    player.sendSystemMessage(Component.translatable("chat.academy.node.not_found"));
                     return;
                 }
 

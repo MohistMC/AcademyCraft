@@ -1,10 +1,13 @@
 package com.mohistmc.academy.network;
 
 import com.mohistmc.academy.AcademyCraft;
-import com.mohistmc.academy.skill.AbilityCategory;
 import com.mohistmc.academy.skill.AcademyAttachments;
 import com.mohistmc.academy.skill.PlayerAbilityData;
+import com.mohistmc.academy.skill.develop.DevelopActionReset;
+import com.mohistmc.academy.skill.develop.DevelopManager;
+import com.mohistmc.academy.skill.develop.DevelopProgress;
 import com.mohistmc.academy.world.block.entity.DevAdvancedBlockEntity;
+import com.mohistmc.academy.world.block.DevMachineType;
 import com.mohistmc.academy.world.item.BaseFactor;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.core.BlockPos;
@@ -59,7 +62,11 @@ public record ConsoleCommandPacket(BlockPos pos, String command) implements Cust
                     player.sendSystemMessage(Component.translatable("chat.academy.dev.select_skill"));
                 }
                 case "reset" -> {
-                    // 检查条件：高级开发机 + 线圈 + 因子 + 至少 Level 2
+                    if (data.getDevelopProgress() != null
+                            && data.getDevelopProgress().state == DevelopProgress.DevState.DEVELOPING) {
+                        player.sendSystemMessage(Component.translatable("chat.academy.dev.busy"));
+                        return;
+                    }
                     if (!dev.isReadyForReset()) {
                         player.sendSystemMessage(Component.translatable("chat.academy.dev.reset_need_items"));
                         return;
@@ -78,29 +85,18 @@ public record ConsoleCommandPacket(BlockPos pos, String command) implements Cust
                         player.sendSystemMessage(Component.translatable("chat.academy.dev.insert_factor"));
                         return;
                     }
-
-                    AbilityCategory newAbility = factor.getCategory();
-                    if (newAbility == data.getCurrentAbility()) {
+                    if (factor.getCategory() == data.getCurrentAbility()) {
                         player.sendSystemMessage(Component.translatable("chat.academy.dev.same_target"));
                         return;
                     }
 
-                    dev.getItems().get(0).shrink(1);
-                    dev.getItems().get(1).shrink(1);
-                    dev.setChanged();
-
-                    // 执行重置：保留等级-1，更换能力
-                    int newLevel = Math.max(1, data.getPlayerLevel() - 1);
-
-                    data.reset();
-                    data.setCurrentAbility(newAbility);
-                    data.setPlayerLevel(newLevel);
-                    data.syncTo(player);
-
-                    player.sendSystemMessage(Component.translatable("chat.academy.dev.reset_ok"));
-                    player.sendSystemMessage(Component.translatable("gui.academy.cmd.current_ability")
-                            .append(Component.translatable(newAbility.getTranslationKey())));
-                    player.sendSystemMessage(Component.translatable("chat.academy.dev.current_level", newLevel));
+                    if (DevelopManager.startDevelop(player, new DevelopActionReset(),
+                            DevMachineType.ADVANCED, packet.pos())) {
+                        player.sendSystemMessage(Component.translatable("chat.academy.dev.started")
+                                .append(Component.translatable(factor.getCategory().getTranslationKey())));
+                    } else {
+                        player.sendSystemMessage(Component.translatable("chat.academy.dev.process_failed"));
+                    }
                 }
                 default -> {
                     player.sendSystemMessage(Component.translatable("chat.academy.dev.unknown_command", packet.command()));

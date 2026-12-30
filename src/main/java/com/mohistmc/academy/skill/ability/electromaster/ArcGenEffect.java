@@ -66,7 +66,8 @@ public class ArcGenEffect implements SkillEffect {
         arc.setYRot(player.getYRot());
         arc.setXRot(player.getXRot());
         arc.setBeam(range).setLife(10).setArcCount(2)
-                .setWiggle(0.7f, 0.1f, 0.4f);
+                .setWiggle(0.7f, 0.1f, 0.4f)
+                .setBranching(0.4f, 5, 0.7);
         level.addFreshEntity(arc);
 
         float expIncr = 0f;

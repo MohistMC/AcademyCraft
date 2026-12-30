@@ -1,5 +1,6 @@
 package com.mohistmc.academy.utils;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -60,11 +61,15 @@ public class RenderUtils {
 
 
     public static void render(int drawWidth, int drawHeight, int left, int top, GuiGraphics poseStack, ResourceLocation resource) {
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
         poseStack.blit(resource, left, top, 0, 0, 0, drawWidth, drawHeight, drawWidth, drawHeight);
     }
 
     public static void render(int drawWidth, int drawHeight,int drawTextureWidth, int drawTextureHeight, int left, int top, GuiGraphics poseStack, ResourceLocation resource, int textureStartX, int textureStartY, int textureWidth, int textureHeight) {
-        poseStack.blit(resource, left, top, drawWidth, drawHeight, textureStartY, textureStartX, drawTextureWidth, drawTextureHeight, textureWidth, textureHeight);
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        poseStack.blit(resource, left, top, drawWidth, drawHeight, textureStartX, textureStartY, drawTextureWidth, drawTextureHeight, textureWidth, textureHeight);
     }
 
     public static void renderText(GuiGraphics stack, String text, int x, int y) {

@@ -328,6 +328,81 @@ public class SkillRegistry {
      * 用 Skill.Builder 还原出与重构前完全一致的 Skill 对象后注册。无递归 / 无
      * while(true) / 无动态扩容，不会无限增值或 OOM。
      */
+    /** 1.12.2 Skill.setPosition(x, y) coordinates, plus hand-laid positions for the two new 1.21.1 categories. */
+    private static final Map<String, float[]> SKILL_POSITIONS = Map.ofEntries(
+            // Generic passive courses (VanillaCategories)
+            Map.entry("brain_course", new float[]{30, 110}),
+            Map.entry("brain_course_advanced", new float[]{115, 110}),
+            Map.entry("mind_course", new float[]{205, 110}),
+            // Electromaster
+            Map.entry("arc_gen", new float[]{24, 46}),
+            Map.entry("charging", new float[]{55, 18}),
+            Map.entry("body_intensify", new float[]{97, 15}),
+            Map.entry("mine_detect", new float[]{225, 12}),
+            Map.entry("mag_movement", new float[]{137, 35}),
+            Map.entry("thunder_bolt", new float[]{86, 67}),
+            Map.entry("railgun", new float[]{164, 59}),
+            Map.entry("thunder_clap", new float[]{204, 80}),
+            Map.entry("mag_manip", new float[]{204, 33}),
+            // Meltdowner
+            Map.entry("electron_bomb", new float[]{15, 45}),
+            Map.entry("rad_intensify", new float[]{35, 75}),
+            Map.entry("scatter_bomb", new float[]{70, 50}),
+            Map.entry("light_shield", new float[]{55, 15}),
+            Map.entry("meltdowner", new float[]{115, 40}),
+            Map.entry("mine_ray_basic", new float[]{140, 70}),
+            Map.entry("ray_barrage", new float[]{140, 10}),
+            Map.entry("jet_engine", new float[]{170, 32}),
+            Map.entry("mine_ray_expert", new float[]{172, 70}),
+            Map.entry("mine_ray_luck", new float[]{205, 82}),
+            Map.entry("electron_missile", new float[]{210, 35}),
+            // Teleporter
+            Map.entry("threatening_teleport", new float[]{14, 42}),
+            Map.entry("dim_folding_theorem", new float[]{50, 75}),
+            Map.entry("penetrate_teleport", new float[]{60, 46}),
+            Map.entry("mark_teleport", new float[]{70, 16}),
+            Map.entry("flesh_ripping", new float[]{130, 12}),
+            Map.entry("location_teleport", new float[]{118, 50}),
+            Map.entry("shift_tp", new float[]{175, 47}),
+            Map.entry("space_fluct", new float[]{160, 80}),
+            Map.entry("flashing", new float[]{220, 20}),
+            // Vecmanip
+            Map.entry("dir_shock", new float[]{16, 45}),
+            Map.entry("ground_shock", new float[]{64, 85}),
+            Map.entry("vec_accel", new float[]{76, 40}),
+            Map.entry("vec_deviation", new float[]{145, 53}),
+            Map.entry("dir_blast", new float[]{136, 80}),
+            Map.entry("storm_wing", new float[]{130, 20}),
+            Map.entry("blood_retro", new float[]{204, 83}),
+            Map.entry("vec_reflection", new float[]{210, 50}),
+            Map.entry("plasma_cannon", new float[]{175, 14}),
+            // Aerohand (new in 1.21.1)
+            Map.entry("volcanic_ball", new float[]{20, 45}),
+            Map.entry("ascending_air", new float[]{24, 75}),
+            Map.entry("air_blade", new float[]{65, 28}),
+            Map.entry("airflow", new float[]{68, 68}),
+            Map.entry("air_cooling", new float[]{108, 18}),
+            Map.entry("air_wall", new float[]{110, 50}),
+            Map.entry("air_jet", new float[]{112, 82}),
+            Map.entry("offense_armour", new float[]{155, 28}),
+            Map.entry("bomber_lance", new float[]{158, 62}),
+            Map.entry("flying", new float[]{200, 30}),
+            Map.entry("storm_core", new float[]{205, 62}),
+            Map.entry("aero_separator", new float[]{205, 85}),
+            // Telekinesis (new in 1.21.1)
+            Map.entry("psycho_throwing", new float[]{20, 42}),
+            Map.entry("psycho_transmission", new float[]{22, 75}),
+            Map.entry("psycho_needling", new float[]{62, 28}),
+            Map.entry("insulation", new float[]{60, 68}),
+            Map.entry("cruise_bomb", new float[]{105, 22}),
+            Map.entry("overload_thinking", new float[]{108, 52}),
+            Map.entry("perfect_paper", new float[]{108, 82}),
+            Map.entry("psycho_slam", new float[]{155, 30}),
+            Map.entry("psycho_harden", new float[]{155, 62}),
+            Map.entry("liquid_shadow", new float[]{200, 25}),
+            Map.entry("paper_drill", new float[]{200, 62})
+    );
+
     private static void registerAllSkills() {
         for (SkillDef d : BUILTIN_SKILLS) {
             Skill.Builder b = new Skill.Builder(d.id, d.category, d.level);
@@ -340,7 +415,12 @@ public class SkillRegistry {
             }
             b.cpCost(d.cpCost);
             b.overload(d.overload);
-            registerSkill(b.build());
+            Skill skill = b.build();
+            float[] pos = SKILL_POSITIONS.get(d.id);
+            if (pos != null) {
+                skill.setPosition(pos[0], pos[1]);
+            }
+            registerSkill(skill);
         }
     }
 }

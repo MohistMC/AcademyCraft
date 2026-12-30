@@ -40,11 +40,7 @@ public class SolarGenBlockEntity extends AcademyContainerBlockEntity
         if (level.isClientSide) return;
         if (!level.canSeeSky(pos)) return;
 
-        float rate = switch (getStatus()) {
-            case STRONG -> STRONG_RATE;
-            case WEAK -> WEAK_RATE;
-            case STOPPED -> 0.0f;
-        };
+        float rate = getGenerationRate();
 
         float oldEnergy = storedEnergy;
         if (rate > 0.0f) {
@@ -128,6 +124,14 @@ public class SolarGenBlockEntity extends AcademyContainerBlockEntity
     }
 
     // ==================== Solar State ====================
+
+    public float getGenerationRate() {
+        return switch (getStatus()) {
+            case STRONG -> STRONG_RATE;
+            case WEAK -> WEAK_RATE;
+            case STOPPED -> 0.0f;
+        };
+    }
 
     public enum SolarStatus { STRONG, STOPPED, WEAK }
 

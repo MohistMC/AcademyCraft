@@ -29,6 +29,9 @@ import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.phys.BlockHitResult;
+import com.mohistmc.academy.world.AcademyBlockEntities;
+import net.minecraft.world.level.block.entity.BlockEntityTicker;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import org.jetbrains.annotations.Nullable;
 import com.mohistmc.academy.world.block.entity.BaseNodeBlockEntity;
 import net.minecraft.world.item.ItemStack;
@@ -82,6 +85,14 @@ public class NodeBasic extends BaseEntityBlock {
         }
         return InteractionResult.CONSUME;
 
+    }
+
+
+    @Nullable
+    @Override
+    public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state,
+                                                                  BlockEntityType<T> type) {
+        return createTickerHelper(type, AcademyBlockEntities.NODE_BASIC.get(), BaseNodeBlockEntity::tick);
     }
 
     @Nullable

@@ -4,11 +4,16 @@ import com.mohistmc.academy.skill.AcademyAttachments;
 import com.mohistmc.academy.skill.PlayerAbilityData;
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.logging.LogUtils;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.EntityArgument;
+import net.minecraft.commands.arguments.ResourceLocationArgument;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -87,7 +92,7 @@ public class ServerListener {
                                             source.sendSuccess(() -> Component.translatable("chat.academy.cmd.ability_none"), false);
                                         }
                                         source.sendSuccess(() -> Component.translatable("chat.academy.cmd.level", data.getPlayerLevel()), false);
-                                        source.sendSuccess(() -> Component.literal("§7CP: §b" + (int) data.getCurrentCp() + "§7/§b" + (int) data.getMaxCp()), false);
+                                        source.sendSuccess(() -> Component.translatable("chat.academy.cmd.cp", (int) data.getCurrentCp(), (int) data.getMaxCp()), false);
                                         source.sendSuccess(() -> Component.translatable("chat.academy.cmd.overload", (int) data.getCurrentOverload(), (int) data.getMaxOverload()), false);
                                         source.sendSuccess(() -> Component.translatable("chat.academy.cmd.devmode_status", data.isDevMode() ? Component.translatable("chat.academy.cmd.on") : Component.translatable("chat.academy.cmd.off")), false);
                                         source.sendSuccess(() -> Component.translatable("chat.academy.cmd.learned_count", data.getLearnedSkills().size()), false);
@@ -108,12 +113,44 @@ public class ServerListener {
                                         } else {
                                             source.sendSuccess(() -> Component.translatable("chat.academy.cmd.devmode_off"), false);
                                         }
-                                    } else {
-                                        source.sendFailure(Component.translatable("chat.academy.cmd.player_only"));
-                                    }
-                                    return Command.SINGLE_SUCCESS;
-                                })
+                    } else {
+                        source.sendFailure(Component.translatable("chat.academy.cmd.player_only"));
+                    }
+                    return Command.SINGLE_SUCCESS;
+                })
                         )
         );
+
+        dispatcher.register(
+                Commands.literal("acach")
+                        .requires(source -> source.hasPermission(2))
+                        .then(Commands.argument("achievement", ResourceLocationArgument.id())
+                                .executes(ctx -> grantAdvancement(ctx, false))
+                                .then(Commands.argument("player", EntityArgument.player())
+                                        .executes(ctx -> grantAdvancement(ctx, true))))
+        );
+    }
+
+    private static int grantAdvancement(CommandContext<CommandSourceStack> ctx, boolean explicitPlayer)
+            throws CommandSyntaxException {
+        CommandSourceStack source = ctx.getSource();
+        ResourceLocation id = ResourceLocationArgument.getId(ctx, "achievement");
+        ServerPlayer target = explicitPlayer ? EntityArgument.getPlayer(ctx, "player")
+                : (source.getEntity() instanceof ServerPlayer sp ? sp : null);
+        if (target == null) {
+            source.sendFailure(Component.translatable("chat.academy.cmd.player_only"));
+            return 0;
+        }
+        var holder = target.server.getAdvancements().get(id);
+        if (holder == null) {
+            source.sendFailure(Component.translatable("chat.academy.cmd.ach_missing", id));
+            return 0;
+        }
+        var progress = target.getAdvancements().getOrStartProgress(holder);
+        for (String criterion : progress.getRemainingCriteria()) {
+            target.getAdvancements().award(holder, criterion);
+        }
+        source.sendSuccess(() -> Component.translatable("chat.academy.cmd.ach_ok", id), false);
+        return Command.SINGLE_SUCCESS;
     }
 }

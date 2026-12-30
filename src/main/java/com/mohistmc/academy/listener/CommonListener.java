@@ -1,7 +1,9 @@
 package com.mohistmc.academy.listener;
 
 import com.mohistmc.academy.AcademyCraft;
+import com.mohistmc.academy.client.block.gui.AbilityInterfererGui;
 import com.mohistmc.academy.client.block.gui.DevAdvancedGui;
+import com.mohistmc.academy.client.block.gui.DevNormalGui;
 import com.mohistmc.academy.client.block.gui.ImagFusorGui;
 import com.mohistmc.academy.client.block.gui.MatrixGui;
 import com.mohistmc.academy.client.block.gui.MetalFomerGui;
@@ -53,7 +55,9 @@ public class CommonListener {
         event.register(AcademyMenus.PHASE_GEN_MENU.get(), PhaseGenGui::new);
         event.register(AcademyMenus.MATRIX_MENU.get(), MatrixGui::new);
         event.register(AcademyMenus.METAL_FORMER_MENU.get(), MetalFomerGui::new);
+        event.register(AcademyMenus.DEV_NORMAL_MENU.get(), DevNormalGui::new);
         event.register(AcademyMenus.DEV_ADVANCED_MENU.get(), DevAdvancedGui::new);
+        event.register(AcademyMenus.ABILITY_INTERFERER_MENU.get(), AbilityInterfererGui::new);
     }
 
 }

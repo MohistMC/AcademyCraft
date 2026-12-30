@@ -1,6 +1,7 @@
 package com.mohistmc.academy.skill.ability.electromaster;
 
 import com.mohistmc.academy.client.effect.EffectHelper;
+import com.mohistmc.academy.client.effect.ElectroArcEntity;
 import com.mohistmc.academy.entity.RailgunBeamEntity;
 import com.mohistmc.academy.skill.ChargingSkillEffect;
 import com.mohistmc.academy.skill.PlayerAbilityData;
@@ -120,6 +121,14 @@ public class RailgunEffect implements ChargingSkillEffect {
                 .add(lookVec.scale(0.3));
 
         double beamLength = Math.min(RANGE, energy / 20);
+
+        // 手部电弧爆发（对应旧版 RailgunHandEffect）
+        ElectroArcEntity handArc = new ElectroArcEntity(AcademyEntities.ELECTRO_ARC.get(), level);
+        handArc.setPos(startPos.x, startPos.y, startPos.z);
+        handArc.setSurround(0.8, 0.8).setLife(12).setArcCount(6)
+                .setBranching(0.5f, 4, 0.6);
+        level.addFreshEntity(handArc);
+        EffectHelper.arcSpark(level, startPos.x, startPos.y, startPos.z, 10, 0.35);
 
         RailgunBeamEntity beam = new RailgunBeamEntity(AcademyEntities.RAILGUN_BEAM.get(), level);
         beam.setPos(startPos.x, startPos.y, startPos.z);
