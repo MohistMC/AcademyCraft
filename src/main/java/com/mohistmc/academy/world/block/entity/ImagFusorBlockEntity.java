@@ -12,6 +12,7 @@ import net.minecraft.core.NonNullList;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.item.crafting.RecipeHolder;
 
 /**
  * 想象熔炉方块实体 —— 可实现 IWirelessReceiver 从 IF 能源网络获取能量。
@@ -100,7 +101,7 @@ public class ImagFusorBlockEntity extends AcademyContainerBlockEntity implements
 
         ImagFusorRecipe recipe = level.getRecipeManager()
                 .getRecipeFor(AcademyRecipeTypes.IMAG_FUSOR.get(), new ImagFusorRecipeInput(input), level)
-                .map(net.minecraft.world.item.crafting.RecipeHolder::value).orElse(null);
+                .map(RecipeHolder::value).orElse(null);
         if (recipe == null) {
             processingTime = 0;
             return;

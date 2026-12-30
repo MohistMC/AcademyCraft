@@ -18,6 +18,7 @@ import net.neoforged.neoforge.event.entity.player.ItemEntityPickupEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStartingEvent;
 import org.slf4j.Logger;
+import net.minecraft.server.level.ServerPlayer;
 
 /**
  * 服务器事件监听器
@@ -66,30 +67,30 @@ public class ServerListener {
                         .requires(source -> source.hasPermission(2))
                         .then(Commands.literal("help")
                                 .executes(context -> {
-                                    context.getSource().sendSuccess(() -> Component.literal("§b===== AcademyCraft 能力指令 ====="), false);
-                                    context.getSource().sendSuccess(() -> Component.literal("§7/aim help §f- 显示帮助"), false);
-                                    context.getSource().sendSuccess(() -> Component.literal("§7/aim info §f- 查看当前能力信息"), false);
-                                    context.getSource().sendSuccess(() -> Component.literal("§7/aim devmode §f- 切换开发者模式（解锁所有技能）"), false);
+                                    context.getSource().sendSuccess(() -> Component.translatable("chat.academy.cmd.header"), false);
+                                    context.getSource().sendSuccess(() -> Component.translatable("chat.academy.cmd.help"), false);
+                                    context.getSource().sendSuccess(() -> Component.translatable("chat.academy.cmd.info"), false);
+                                    context.getSource().sendSuccess(() -> Component.translatable("chat.academy.cmd.devmode"), false);
                                     return Command.SINGLE_SUCCESS;
                                 })
                         )
                         .then(Commands.literal("info")
                                 .executes(context -> {
                                     CommandSourceStack source = context.getSource();
-                                    if (source.getEntity() instanceof net.minecraft.server.level.ServerPlayer player) {
+                                    if (source.getEntity() instanceof ServerPlayer player) {
                                         PlayerAbilityData data = player.getData(AcademyAttachments.PLAYER_ABILITY);
-                                        source.sendSuccess(() -> Component.literal("§b===== 当前能力信息 ====="), false);
+                                        source.sendSuccess(() -> Component.translatable("chat.academy.cmd.info_header"), false);
                                         if (data.hasAbility()) {
-                                            source.sendSuccess(() -> Component.literal("§7能力: ")
+                                            source.sendSuccess(() -> Component.translatable("gui.academy.cmd.ability_prefix")
                                                     .append(Component.translatable(data.getCurrentAbility().getTranslationKey())), false);
                                         } else {
-                                            source.sendSuccess(() -> Component.literal("§7能力: §c无"), false);
+                                            source.sendSuccess(() -> Component.translatable("chat.academy.cmd.ability_none"), false);
                                         }
-                                        source.sendSuccess(() -> Component.literal("§7等级: §f" + data.getPlayerLevel()), false);
+                                        source.sendSuccess(() -> Component.translatable("chat.academy.cmd.level", data.getPlayerLevel()), false);
                                         source.sendSuccess(() -> Component.literal("§7CP: §b" + (int) data.getCurrentCp() + "§7/§b" + (int) data.getMaxCp()), false);
-                                        source.sendSuccess(() -> Component.literal("§7过载: §c" + (int) data.getCurrentOverload() + "§7/§c" + (int) data.getMaxOverload()), false);
-                                        source.sendSuccess(() -> Component.literal("§7开发者模式: " + (data.isDevMode() ? "§a开启" : "§c关闭")), false);
-                                        source.sendSuccess(() -> Component.literal("§7已学技能: §f" + data.getLearnedSkills().size()), false);
+                                        source.sendSuccess(() -> Component.translatable("chat.academy.cmd.overload", (int) data.getCurrentOverload(), (int) data.getMaxOverload()), false);
+                                        source.sendSuccess(() -> Component.translatable("chat.academy.cmd.devmode_status", data.isDevMode() ? Component.translatable("chat.academy.cmd.on") : Component.translatable("chat.academy.cmd.off")), false);
+                                        source.sendSuccess(() -> Component.translatable("chat.academy.cmd.learned_count", data.getLearnedSkills().size()), false);
                                     }
                                     return Command.SINGLE_SUCCESS;
                                 })
@@ -97,18 +98,18 @@ public class ServerListener {
                         .then(Commands.literal("devmode")
                                 .executes(context -> {
                                     CommandSourceStack source = context.getSource();
-                                    if (source.getEntity() instanceof net.minecraft.server.level.ServerPlayer player) {
+                                    if (source.getEntity() instanceof ServerPlayer player) {
                                         PlayerAbilityData data = player.getData(AcademyAttachments.PLAYER_ABILITY);
                                         boolean newMode = !data.isDevMode();
                                         data.setDevMode(newMode);
                                         data.syncTo(player);
                                         if (newMode) {
-                                            source.sendSuccess(() -> Component.literal("§a开发者模式已开启 — 所有技能已解锁"), false);
+                                            source.sendSuccess(() -> Component.translatable("chat.academy.cmd.devmode_on"), false);
                                         } else {
-                                            source.sendSuccess(() -> Component.literal("§c开发者模式已关闭 — 恢复正常的技能解锁逻辑"), false);
+                                            source.sendSuccess(() -> Component.translatable("chat.academy.cmd.devmode_off"), false);
                                         }
                                     } else {
-                                        source.sendFailure(Component.literal("§c该命令只能由玩家执行"));
+                                        source.sendFailure(Component.translatable("chat.academy.cmd.player_only"));
                                     }
                                     return Command.SINGLE_SUCCESS;
                                 })

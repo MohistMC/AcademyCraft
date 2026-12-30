@@ -14,6 +14,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
+import org.lwjgl.glfw.GLFW;
 
 @OnlyIn(Dist.CLIENT)
 public class MediaPlayerAppGui extends AcademyScreen {
@@ -105,7 +106,7 @@ public class MediaPlayerAppGui extends AcademyScreen {
         graphics.pose().translate(0, -scrollOffset, 0);
 
         if (visibleTracks.isEmpty()) {
-            String emptyMsg = "暂无曲目，使用媒体物品加载";
+            String emptyMsg = Component.translatable("gui.academy.media.empty").getString();
             graphics.drawString(this.font, emptyMsg, guiLeft + (GUI_WIDTH - this.font.width(emptyMsg)) / 2,
                     tracksStartY + (tracksEndY - tracksStartY) / 2 + scrollOffset, AcademyColors.TEXT_MUTED);
         }
@@ -156,7 +157,7 @@ public class MediaPlayerAppGui extends AcademyScreen {
                 String timeStr = MediaPlayerManager.formatTime(MediaPlayerManager.getElapsedSeconds()) + " / " + durStr;
                 graphics.drawString(this.font, timeStr, guiLeft + GUI_WIDTH - this.font.width(timeStr) - 16, barY - 8, AcademyColors.TEXT_MUTED);
             } else if (isHovered) {
-                graphics.drawString(this.font, "点击播放", textX, trackY + TRACK_HEIGHT - 14, AcademyColors.TEXT_MUTED);
+                graphics.drawString(this.font, Component.translatable("gui.academy.media.click_play").getString(), textX, trackY + TRACK_HEIGHT - 14, AcademyColors.TEXT_MUTED);
             }
         }
 
@@ -180,7 +181,7 @@ public class MediaPlayerAppGui extends AcademyScreen {
             String currentTrackName = "";
             MediaTrack current = MediaTrackRegistry.getTrack(MediaPlayerManager.getCurrentTrack());
             if (current != null) currentTrackName = Component.translatable(current.nameKey()).getString();
-            graphics.drawString(this.font, "正在播放: " + currentTrackName, guiLeft + 10, controlY + 6, AcademyColors.TEXT_ACCENT);
+            graphics.drawString(this.font, Component.translatable("gui.academy.media.now_playing", currentTrackName).getString(), guiLeft + 10, controlY + 6, AcademyColors.TEXT_ACCENT);
             graphics.drawString(this.font, MediaPlayerManager.formatTime(MediaPlayerManager.getElapsedSeconds()),
                     guiLeft + 10, controlY + 18, AcademyColors.TEXT_MUTED);
 
@@ -189,10 +190,12 @@ public class MediaPlayerAppGui extends AcademyScreen {
             graphics.fill(stopBtnX, stopBtnY, stopBtnX + 40, stopBtnY + 20,
                     hoveredStop ? COLOR_STOP_BTN_HOVER : COLOR_STOP_BTN);
             drawBorder(graphics, stopBtnX, stopBtnY, 40, 20, AcademyColors.ACCENT);
-            graphics.drawString(this.font, "停止", stopBtnX + (40 - this.font.width("停止")) / 2, stopBtnY + 6, AcademyColors.TEXT);
+            graphics.drawString(this.font, Component.translatable("gui.academy.media.stop").getString(), stopBtnX + (40 - this.font.width(Component.translatable("gui.academy.media.stop").getString())) / 2, stopBtnY + 6, AcademyColors.TEXT);
         } else {
-            String hint = visibleTracks.isEmpty() ? "右键使用媒体物品以加载曲目" : "选择曲目开始播放";
+            String hint = visibleTracks.isEmpty() ? Component.translatable("gui.academy.media.load_hint").getString() : Component.translatable("gui.academy.media.select_hint").getString();
             graphics.drawString(this.font, hint, guiLeft + (GUI_WIDTH - this.font.width(hint)) / 2, controlY + 12, AcademyColors.TEXT_MUTED);
+            String helpHint = Component.translatable("gui.academy.media.readme_hint").getString();
+            graphics.drawString(this.font, helpHint, guiLeft + 8, controlY + 22, AcademyColors.TEXT_MUTED);
             hoveredStop = false;
         }
 
@@ -216,6 +219,16 @@ public class MediaPlayerAppGui extends AcademyScreen {
             return true;
         }
         return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (keyCode == GLFW.GLFW_KEY_H) {
+            Minecraft.getInstance().setScreen(new TextResourceGui(
+                    Component.translatable("item.academy.app_media_player"), "texts/media_readme.txt"));
+            return true;
+        }
+        return super.keyPressed(keyCode, scanCode, modifiers);
     }
 
     @Override

@@ -31,6 +31,8 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import org.jetbrains.annotations.Nullable;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemStack;
 
 public class Matrix extends BaseEntityBlock {
     public static final MapCodec<Matrix> CODEC = simpleCodec(Matrix::new);
@@ -48,9 +50,9 @@ public class Matrix extends BaseEntityBlock {
 
 
     @Override
-    public void setPlacedBy(net.minecraft.world.level.Level level, BlockPos pos, BlockState state, @org.jetbrains.annotations.Nullable net.minecraft.world.entity.LivingEntity placer, net.minecraft.world.item.ItemStack stack) {
+    public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
         super.setPlacedBy(level, pos, state, placer, stack);
-        if (placer != null && level.getBlockEntity(pos) instanceof com.mohistmc.academy.world.block.entity.MatrixBlockEntity be) {
+        if (placer != null && level.getBlockEntity(pos) instanceof MatrixBlockEntity be) {
             be.setOwnerUUID(placer.getUUID());
         }
     }

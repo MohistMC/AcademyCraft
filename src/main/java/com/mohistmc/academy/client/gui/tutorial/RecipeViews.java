@@ -23,6 +23,11 @@ import net.minecraft.world.item.crafting.SmeltingRecipe;
 import net.minecraft.world.level.Level;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
+import com.mohistmc.academy.crafting.MetalFormerRecipes.Mode;
+import com.mojang.blaze3d.systems.RenderSystem;
+import java.util.Locale;
+import net.minecraft.client.gui.Font.DisplayMode;
+import net.minecraft.network.chat.Component;
 
 /**
  * 教程预览视图 —— 合成配方 / 机器配方 / 物品展示。
@@ -117,9 +122,9 @@ public final class RecipeViews {
         return out;
     }
 
-    private static ResourceLocation modeTex(com.mohistmc.academy.crafting.MetalFormerRecipes.Mode mode) {
+    private static ResourceLocation modeTex(Mode mode) {
         return ResourceLocation.fromNamespaceAndPath(AcademyCraft.MODID,
-                "textures/guis/icons/icon_former_" + mode.name().toLowerCase(java.util.Locale.ROOT) + ".png");
+                "textures/guis/icons/icon_former_" + mode.name().toLowerCase(Locale.ROOT) + ".png");
     }
 
     private static ItemStack[][] remapShaped(ShapedRecipe sr) {
@@ -222,7 +227,7 @@ public final class RecipeViews {
         @Override
         public void render(GuiGraphics g, float areaW, float areaH, double mx, double my, boolean hovering,
                            float screenOffX, float screenOffY, float fscale) {
-            com.mojang.blaze3d.systems.RenderSystem.defaultBlendFunc();
+            RenderSystem.defaultBlendFunc();
             float ox = (areaW - CW * SCALE) / 2f, oy = (areaH - CH * SCALE) / 2f;
             g.pose().pushPose();
             g.pose().translate(ox, oy, 0);
@@ -246,11 +251,11 @@ public final class RecipeViews {
 
             Minecraft mc = Minecraft.getInstance();
             String typeText = "ac.gui.crafttype." + desc;
-            String localized = net.minecraft.network.chat.Component.translatable(typeText).getString();
+            String localized = Component.translatable(typeText).getString();
             if (localized.equals(typeText)) localized = desc;
             int tw = mc.font.width(localized);
             mc.font.drawInBatch(localized, (68 - tw / 2f), -28, 0xFFFFFFFF, false,
-                    g.pose().last().pose(), g.bufferSource(), net.minecraft.client.gui.Font.DisplayMode.NORMAL, 0, 0);
+                    g.pose().last().pose(), g.bufferSource(), DisplayMode.NORMAL, 0, 0);
             g.flush();
 
             g.pose().popPose();
@@ -327,7 +332,7 @@ public final class RecipeViews {
         @Override
         public void render(GuiGraphics g, float areaW, float areaH, double mx, double my, boolean hovering,
                            float screenOffX, float screenOffY, float fscale) {
-            com.mojang.blaze3d.systems.RenderSystem.defaultBlendFunc();
+            RenderSystem.defaultBlendFunc();
             float ox = (areaW - cw * scale) / 2f, oy = (areaH - ch * scale) / 2f;
             g.pose().pushPose();
             g.pose().translate(ox, oy, 0);
@@ -348,7 +353,7 @@ public final class RecipeViews {
                 String s = String.valueOf(amount);
                 int tw = mc.font.width(s);
                 mc.font.drawInBatch(s, amountCx - tw / 2f, amountCy - 7, 0xFFFFFFFF, false,
-                        g.pose().last().pose(), g.bufferSource(), net.minecraft.client.gui.Font.DisplayMode.NORMAL, 0, 0);
+                        g.pose().last().pose(), g.bufferSource(), DisplayMode.NORMAL, 0, 0);
                 g.flush();
             }
 

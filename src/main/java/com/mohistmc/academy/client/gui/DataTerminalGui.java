@@ -74,6 +74,8 @@ public class DataTerminalGui extends Screen {
         AppRegistry.bindOpenAction(AppRegistry.TUTORIAL, mc -> mc.setScreen(new TutorialAppGui(true)));
         AppRegistry.bindOpenAction(AppRegistry.MEDIA_PLAYER, mc -> mc.setScreen(new MediaPlayerAppGui()));
         AppRegistry.bindOpenAction(AppRegistry.FREQ_TRANSMITTER, mc -> mc.setScreen(new FreqTransmitterGui()));
+        AppRegistry.bindOpenAction(AppRegistry.ABOUT, mc -> mc.setScreen(
+                new TextResourceGui(Component.translatable("item.academy.app_about"), "texts/about_credits.txt")));
     }
 
     @Override
@@ -148,7 +150,7 @@ public class DataTerminalGui extends Screen {
 
             String abilityStr = data.hasAbility()
                     ? Component.translatable("item.academy.factor_" + data.getCurrentAbility().id()).getString()
-                    : "无能力";
+                    : Component.translatable("gui.academy.terminal.no_ability").getString();
             int abW = this.font.width(abilityStr);
             graphics.drawString(this.font, abilityStr, guiLeft + GUI_WIDTH - abW - 8, guiTop + 18, COLOR_TEXT_DIM);
         }
@@ -217,10 +219,10 @@ public class DataTerminalGui extends Screen {
         PlayerAbilityData data = Minecraft.getInstance().player != null
                 ? Minecraft.getInstance().player.getData(AcademyAttachments.PLAYER_ABILITY) : null;
         int appCount = data != null ? data.getInstalledApps().size() : 0;
-        String status = "APP: " + appCount + " 已安装";
+        String status = Component.translatable("gui.academy.terminal.app_installed", appCount).getString();
         graphics.drawString(this.font, status, guiLeft + 8, guiTop + GUI_HEIGHT - BOTTOM_BAR_HEIGHT + 5, COLOR_TEXT_DIM);
 
-        String hint = "点击APP打开  |  ESC关闭终端";
+        String hint = Component.translatable("gui.academy.terminal.hint").getString();
         int hw = this.font.width(hint);
         graphics.drawString(this.font, hint, guiLeft + GUI_WIDTH - hw - 8, guiTop + GUI_HEIGHT - BOTTOM_BAR_HEIGHT + 5, COLOR_TEXT_DIM);
     }
@@ -275,7 +277,7 @@ public class DataTerminalGui extends Screen {
             app.open(mc);
         } else if (mc.player != null) {
             mc.player.displayClientMessage(
-                    Component.literal("§7[数据终端] §c该APP暂未实现: " + appId), true);
+                    Component.translatable("chat.academy.terminal.app_unimplemented", appId), true);
         }
     }
 

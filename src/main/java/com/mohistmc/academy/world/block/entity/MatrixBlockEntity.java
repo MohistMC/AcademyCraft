@@ -8,6 +8,7 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.entity.player.Player;
 
 /**
  * 无线矩阵方块实体 —— 无线能源网络的核心,实现 IWirelessMatrix 接口以参与 IF 能源系统。
@@ -58,7 +59,7 @@ public class MatrixBlockEntity extends BlockEntity implements IWirelessMatrix {
     public UUID getOwnerUUID() { return ownerUUID; }
     public void setOwnerUUID(UUID uuid) { this.ownerUUID = uuid; setChanged(); }
 
-    public boolean isOwner(net.minecraft.world.entity.player.Player player) {
+    public boolean isOwner(Player player) {
         return ownerUUID == null || player.getUUID().equals(ownerUUID);
     }
 

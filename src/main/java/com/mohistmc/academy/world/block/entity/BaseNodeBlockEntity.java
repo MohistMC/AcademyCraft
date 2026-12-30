@@ -10,6 +10,7 @@ import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.entity.player.Player;
 
 /**
  * 无线节点基类 —— 实现 IWirelessNode 接口以参与 IF 能源系统。
@@ -103,7 +104,7 @@ public abstract class BaseNodeBlockEntity extends AcademyContainerBlockEntity im
     public void setOwnerUUID(UUID uuid) { this.ownerUUID = uuid; setChanged(); }
 
     /** 检查玩家是否为所有者 */
-    public boolean isOwner(net.minecraft.world.entity.player.Player player) {
+    public boolean isOwner(Player player) {
         return ownerUUID == null || player.getUUID().equals(ownerUUID);
     }
 

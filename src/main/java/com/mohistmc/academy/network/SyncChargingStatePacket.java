@@ -7,6 +7,8 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
+import com.mohistmc.academy.client.ChargingHudOverlay;
+import com.mohistmc.academy.client.KeyInputHandler;
 
 public record SyncChargingStatePacket(int ticks, int maxTicks, String skillId) implements CustomPacketPayload {
 
@@ -28,14 +30,14 @@ public record SyncChargingStatePacket(int ticks, int maxTicks, String skillId) i
 
     public static void handle(SyncChargingStatePacket packet, IPayloadContext context) {
         context.enqueueWork(() -> {
-            com.mohistmc.academy.client.ChargingHudOverlay.setChargingState(packet.ticks, packet.maxTicks, packet.skillId);
+            ChargingHudOverlay.setChargingState(packet.ticks, packet.maxTicks, packet.skillId);
 
             // 服务端停止蓄力（自动释放/打断）时，同步重置客户端所有蓄力槽位状态
             if (packet.ticks < 0) {
-                com.mohistmc.academy.client.KeyInputHandler.resetChargingSlot(0);
-                com.mohistmc.academy.client.KeyInputHandler.resetChargingSlot(1);
-                com.mohistmc.academy.client.KeyInputHandler.resetChargingSlot(2);
-                com.mohistmc.academy.client.KeyInputHandler.resetChargingSlot(3);
+                KeyInputHandler.resetChargingSlot(0);
+                KeyInputHandler.resetChargingSlot(1);
+                KeyInputHandler.resetChargingSlot(2);
+                KeyInputHandler.resetChargingSlot(3);
             }
         });
     }

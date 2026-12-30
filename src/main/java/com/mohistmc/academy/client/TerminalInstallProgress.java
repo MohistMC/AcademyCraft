@@ -7,6 +7,7 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RenderGuiEvent;
+import net.minecraft.network.chat.Component;
 
 @EventBusSubscriber(modid = AcademyCraft.MODID, value = Dist.CLIENT)
 public class TerminalInstallProgress {
@@ -50,7 +51,7 @@ public class TerminalInstallProgress {
         graphics.fill(x, y, x + barWidth, y + barHeight, 0xFF1a1a2e);
         graphics.fill(x, y, x + (int)(barWidth * progress), y + barHeight, 0xFF00bcd4);
 
-        String text = String.format("安装中... %.0f%%", progress * 100);
+        String text = String.format(Component.translatable("gui.academy.terminal.installing").getString(), progress * 100);
         int textWidth = mc.font.width(text);
         graphics.drawString(mc.font, text, (screenWidth - textWidth) / 2, y - 15, 0xFF00e5ff);
     }

@@ -27,6 +27,7 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.phys.BlockHitResult;
 import org.jetbrains.annotations.Nullable;
+import net.minecraft.network.chat.Component;
 
 public class MetalFomer extends Block implements EntityBlock {
 
@@ -88,8 +89,8 @@ public class MetalFomer extends Block implements EntityBlock {
     public MenuProvider getMenuProvider(BlockState state, Level level, BlockPos pos) {
         return new MenuProvider() {
             @Override
-            public net.minecraft.network.chat.Component getDisplayName() {
-                return net.minecraft.network.chat.Component.translatable("container.academy.metal_former");
+            public Component getDisplayName() {
+                return Component.translatable("container.academy.metal_former");
             }
 
             @Override

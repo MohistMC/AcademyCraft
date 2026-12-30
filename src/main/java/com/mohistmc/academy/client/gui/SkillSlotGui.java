@@ -20,6 +20,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 import net.neoforged.neoforge.network.PacketDistributor;
+import java.util.Optional;
 
 @OnlyIn(Dist.CLIENT)
 public class SkillSlotGui extends AcademyScreen {
@@ -49,7 +50,7 @@ public class SkillSlotGui extends AcademyScreen {
     private int hoveredDropdownItem = -1;
 
     public SkillSlotGui() {
-        super(Component.literal("技能槽"));
+        super(Component.translatable("gui.academy.skill.slot_label"));
     }
 
     @Override
@@ -111,7 +112,7 @@ public class SkillSlotGui extends AcademyScreen {
             if (isHovered && !isActive && dropdownSlot < 0) bgColor = 0xFF4a6a7e;
 
             graphics.fill(tabX, tabY, tabX + TAB_WIDTH, tabY + TAB_HEIGHT, bgColor);
-            String text = "预设 " + (i + 1);
+            String text = Component.translatable("gui.academy.slot.preset", i + 1).getString();
             int tw = this.font.width(text);
             graphics.drawString(this.font, text, tabX + (TAB_WIDTH - tw) / 2, tabY + 5, AcademyColors.TEXT);
         }
@@ -191,7 +192,7 @@ public class SkillSlotGui extends AcademyScreen {
             if (entry.icon() != null) {
                 graphics.blit(entry.icon(), ix + 2, iy + 1, 0, 0, 16, 16, 16, 16);
             } else {
-                String label = "§c清空";
+                String label = Component.translatable("gui.academy.slot.clear_btn").getString();
                 int textWidth = this.font.width(label);
                 int textX = ix + (DROPDOWN_WIDTH - DROPDOWN_PADDING * 2 - textWidth) / 2;
                 int textY = iy + (DROPDOWN_ITEM_HEIGHT - 8) / 2;
@@ -204,7 +205,7 @@ public class SkillSlotGui extends AcademyScreen {
 
 
     private void drawHint(GuiGraphics graphics) {
-        String hint = "左键: 选择技能  右键: 清除";
+        String hint = Component.translatable("gui.academy.slot.hint").getString();
         int tw = this.font.width(hint);
         graphics.drawString(this.font, hint, guiLeft + (GUI_WIDTH - tw) / 2, guiTop + GUI_HEIGHT - 16, AcademyColors.TEXT_SECONDARY);
     }
@@ -222,23 +223,23 @@ public class SkillSlotGui extends AcademyScreen {
             Skill skill = SkillRegistry.getSkill(skillId);
             if (skill != null) {
                 tooltip.add(Component.translatable(skill.getTranslationKey()));
-                tooltip.add(Component.literal("§f等级: " + skill.getLevel() + "  类型: " + (skill.getType() == SkillType.PASSIVE ? "被动" : "主动")));
+                tooltip.add(Component.translatable("gui.academy.skill.level_type", skill.getLevel(), skill.getType() == SkillType.PASSIVE ? Component.translatable("gui.academy.skill.passive") : Component.translatable("gui.academy.skill.active")));
                 if (skill.getBaseCpCost() > 0) {
-                    tooltip.add(Component.literal("§b计算力: " + (int) skill.getBaseCpCost() + "  §c过载: " + (int) skill.getBaseOverload()));
+                    tooltip.add(Component.translatable("gui.academy.skill.cp_overload", (int) skill.getBaseCpCost(), (int) skill.getBaseOverload()));
                 }
                 float prof = data.getProficiency(skillId);
-                tooltip.add(Component.literal("§e熟练度: " + String.format("%.1f%%", prof * 100)));
+                tooltip.add(Component.translatable("gui.academy.skill.proficiency", String.format("%.1f%%", prof * 100)));
                 tooltip.add(Component.empty());
-                tooltip.add(Component.literal("§7左键选择 / 右键清除"));
+                tooltip.add(Component.translatable("gui.academy.skill.left_select_right_clear"));
             }
         } else {
-            tooltip.add(Component.literal("§7空槽位"));
-            tooltip.add(Component.literal("§7左键选择技能"));
+            tooltip.add(Component.translatable("gui.academy.skill.empty_slot"));
+            tooltip.add(Component.translatable("gui.academy.skill.left_select"));
         }
 
         graphics.pose().pushPose();
         graphics.pose().translate(0, 0, 400);
-        graphics.renderTooltip(this.font, tooltip, java.util.Optional.empty(), mouseX, mouseY);
+        graphics.renderTooltip(this.font, tooltip, Optional.empty(), mouseX, mouseY);
         graphics.pose().popPose();
     }
 
@@ -255,16 +256,16 @@ public class SkillSlotGui extends AcademyScreen {
         PlayerAbilityData data = mc.player.getData(AcademyAttachments.PLAYER_ABILITY);
         List<Component> tooltip = new ArrayList<>();
         tooltip.add(Component.translatable(skill.getTranslationKey()));
-        tooltip.add(Component.literal("§f等级: " + skill.getLevel() + "  类型: " + (skill.getType() == SkillType.PASSIVE ? "被动" : "主动")));
+        tooltip.add(Component.translatable("gui.academy.skill.level_type", skill.getLevel(), skill.getType() == SkillType.PASSIVE ? Component.translatable("gui.academy.skill.passive") : Component.translatable("gui.academy.skill.active")));
         if (skill.getBaseCpCost() > 0) {
-            tooltip.add(Component.literal("§b计算力: " + (int) skill.getBaseCpCost() + "  §c过载: " + (int) skill.getBaseOverload()));
+            tooltip.add(Component.translatable("gui.academy.skill.cp_overload", (int) skill.getBaseCpCost(), (int) skill.getBaseOverload()));
         }
         float prof = data.getProficiency(entry.skillId());
-        tooltip.add(Component.literal("§e熟练度: " + String.format("%.1f%%", prof * 100)));
+        tooltip.add(Component.translatable("gui.academy.skill.proficiency", String.format("%.1f%%", prof * 100)));
 
         graphics.pose().pushPose();
         graphics.pose().translate(0, 0, 400);
-        graphics.renderTooltip(this.font, tooltip, java.util.Optional.empty(), mouseX, mouseY);
+        graphics.renderTooltip(this.font, tooltip, Optional.empty(), mouseX, mouseY);
         graphics.pose().popPose();
     }
 
@@ -319,7 +320,7 @@ public class SkillSlotGui extends AcademyScreen {
         }
 
         dropdownEntries.clear();
-        dropdownEntries.add(new DropdownEntry(null, "清空", null));
+        dropdownEntries.add(new DropdownEntry(null, Component.translatable("gui.academy.common.clear").getString(), null));
 
         List<String> learned = getLearnedActiveSkills(data);
         for (String skillId : learned) {
@@ -334,7 +335,7 @@ public class SkillSlotGui extends AcademyScreen {
             Skill skill = SkillRegistry.getSkill(currentSkillId);
             if (skill != null) {
                 String name = Component.translatable(skill.getTranslationKey()).getString();
-                dropdownEntries.add(new DropdownEntry(currentSkillId, name + " (当前)", skill.getIconLocation()));
+                dropdownEntries.add(new DropdownEntry(currentSkillId, Component.translatable("gui.academy.slot.current", name).getString(), skill.getIconLocation()));
             }
         }
 

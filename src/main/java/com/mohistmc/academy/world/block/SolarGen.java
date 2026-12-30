@@ -34,6 +34,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
+import net.minecraft.network.chat.Component;
 
 public class SolarGen extends BaseEntityBlock {
     public static final MapCodec<SolarGen> CODEC = simpleCodec(SolarGen::new);
@@ -103,8 +104,8 @@ public class SolarGen extends BaseEntityBlock {
     public MenuProvider getMenuProvider(BlockState state, Level level, BlockPos pos) {
         return new MenuProvider() {
             @Override
-            public net.minecraft.network.chat.Component getDisplayName() {
-                return net.minecraft.network.chat.Component.translatable("container.academy.solar_gen");
+            public Component getDisplayName() {
+                return Component.translatable("container.academy.solar_gen");
             }
 
             @Override

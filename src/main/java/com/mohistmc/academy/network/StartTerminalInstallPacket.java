@@ -1,7 +1,7 @@
 package com.mohistmc.academy.network;
 
 import com.mohistmc.academy.AcademyCraft;
-import com.mohistmc.academy.client.TerminalInstallProgress;
+import com.mohistmc.academy.client.ClientPacketHandlers;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -29,7 +29,7 @@ public record StartTerminalInstallPacket() implements CustomPacketPayload {
     public static void handle(StartTerminalInstallPacket packet, IPayloadContext context) {
         context.enqueueWork(() -> {
             if (context.player().level().isClientSide()) {
-                TerminalInstallProgress.start();
+                ClientPacketHandlers.startTerminalInstall();
             }
         });
     }

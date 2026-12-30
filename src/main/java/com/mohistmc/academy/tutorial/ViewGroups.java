@@ -38,7 +38,7 @@ public final class ViewGroups {
 
             @Override
             public String getDisplayText() {
-                return Component.translatable("ac.tutorial.crafting", target.getHoverName()).getString();
+                return Component.translatable("academy.tutorial.crafting", target.getHoverName()).getString();
             }
         };
     }

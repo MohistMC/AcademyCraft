@@ -12,6 +12,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
+import com.mojang.blaze3d.systems.RenderSystem;
 
 /**
  * 屏幕遮罩特效 —— 能力激活时屏幕染上淡蓝色，超载时染红色，平滑渐变过渡。
@@ -86,12 +87,12 @@ public class ScreenMaskOverlay {
         int w = mc.getWindow().getGuiScaledWidth();
         int h = mc.getWindow().getGuiScaledHeight();
         // 与 Return BackgroundMask 一致：setShaderColor 调制 + 开启混合保留纹理 alpha
-        com.mojang.blaze3d.systems.RenderSystem.enableBlend();
-        com.mojang.blaze3d.systems.RenderSystem.defaultBlendFunc();
-        com.mojang.blaze3d.systems.RenderSystem.setShaderColor((float) r, (float) g, (float) b, (float) a);
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        RenderSystem.setShaderColor((float) r, (float) g, (float) b, (float) a);
         gg.blit(TEX_MASK, 0, 0, 0, 0, w, h, 512, 288);
-        com.mojang.blaze3d.systems.RenderSystem.setShaderColor(1, 1, 1, 1);
-        com.mojang.blaze3d.systems.RenderSystem.disableBlend();
+        RenderSystem.setShaderColor(1, 1, 1, 1);
+        RenderSystem.disableBlend();
     }
 
     private static double balanceTo(double from, double to, long dt) {

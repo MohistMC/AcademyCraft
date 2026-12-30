@@ -54,30 +54,30 @@ public class MatrixGui extends AcademyBaseUI<MatrixMenu> {
         int guiTop = (this.height - 187) / 2;
 
         // 显示矩阵状态
-        String title = matrixBe.isInitialized() ? "§a[已初始化] " + matrixBe.getSSID() : "§c[未初始化]";
+        String title = matrixBe.isInitialized() ? Component.translatable("gui.academy.matrix.initialized").getString() + matrixBe.getSSID() : Component.translatable("gui.academy.matrix.uninitialized").getString();
         graphics.drawString(this.font, title, guiLeft + 8, guiTop + 5, 0xFF00bcd4);
 
         // SSID编辑
-        String ssidText = "SSID: " + (editingSsid ? ssidInput.toString() + "▌" : matrixBe.getSSID().isEmpty() ? "点击编辑" : matrixBe.getSSID());
+        String ssidText = "SSID: " + (editingSsid ? ssidInput.toString() + "▌" : matrixBe.getSSID().isEmpty() ? Component.translatable("gui.academy.matrix.click_edit").getString() : matrixBe.getSSID());
         graphics.drawString(this.font, ssidText, guiLeft + 8, guiTop + 20, 0xFFcccccc);
 
         // 密码编辑
-        String pwText = "密码: ";
+        String pwText = Component.translatable("gui.academy.common.password").getString();
         if (editingPassword) {
             pwText += "*".repeat(passwordInput.length()) + "▌";
         } else {
-            pwText += matrixBe.getPassword().isEmpty() ? "无" : "****";
+            pwText += matrixBe.getPassword().isEmpty() ? Component.translatable("gui.academy.common.none").getString() : "****";
         }
         graphics.drawString(this.font, pwText, guiLeft + 8, guiTop + 32, 0xFFcccccc);
 
         // 显示矩阵参数
-        graphics.drawString(this.font, "容量: " + matrixBe.getCapacity(), guiLeft + 8, guiTop + 48, 0xFFaaaaaa);
-        graphics.drawString(this.font, "带宽: " + (int) matrixBe.getBandwidth() + " IF/t", guiLeft + 8, guiTop + 60, 0xFFaaaaaa);
-        graphics.drawString(this.font, "范围: " + (int) matrixBe.getRange() + " 格", guiLeft + 8, guiTop + 72, 0xFFaaaaaa);
+        graphics.drawString(this.font, Component.translatable("gui.academy.matrix.capacity", matrixBe.getCapacity()).getString(), guiLeft + 8, guiTop + 48, 0xFFaaaaaa);
+        graphics.drawString(this.font, Component.translatable("gui.academy.matrix.bandwidth", (int) matrixBe.getBandwidth()).getString(), guiLeft + 8, guiTop + 60, 0xFFaaaaaa);
+        graphics.drawString(this.font, Component.translatable("gui.academy.matrix.range", (int) matrixBe.getRange()).getString(), guiLeft + 8, guiTop + 72, 0xFFaaaaaa);
 
         // 所有者信息
         if (matrixBe.getOwnerUUID() != null) {
-            graphics.drawString(this.font, "所有者: " + matrixBe.getOwnerUUID().toString().substring(0, 8) + "...", guiLeft + 8, guiTop + 84, 0xFF888888);
+            graphics.drawString(this.font, Component.translatable("gui.academy.matrix.owner", matrixBe.getOwnerUUID().toString().substring(0, 8)).getString(), guiLeft + 8, guiTop + 84, 0xFF888888);
         }
 
         // INIT按钮（当未初始化时显示）

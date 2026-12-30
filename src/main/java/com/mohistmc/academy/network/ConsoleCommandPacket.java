@@ -47,7 +47,7 @@ public record ConsoleCommandPacket(BlockPos pos, String command) implements Cust
             BlockEntity be = level.getBlockEntity(packet.pos());
 
             if (!(be instanceof DevAdvancedBlockEntity dev)) {
-                player.sendSystemMessage(Component.literal("§c未找到高级能力开发机"));
+                player.sendSystemMessage(Component.translatable("chat.academy.dev.no_machine"));
                 return;
             }
 
@@ -56,32 +56,32 @@ public record ConsoleCommandPacket(BlockPos pos, String command) implements Cust
             switch (packet.command()) {
                 case "learn" -> {
                     // 技能学习走技能树 GUI 流程（OpenDevGuiPacket）
-                    player.sendSystemMessage(Component.literal("§a请在技能树界面选择要学习的技能"));
+                    player.sendSystemMessage(Component.translatable("chat.academy.dev.select_skill"));
                 }
                 case "reset" -> {
                     // 检查条件：高级开发机 + 线圈 + 因子 + 至少 Level 2
                     if (!dev.isReadyForReset()) {
-                        player.sendSystemMessage(Component.literal("§c重置失败：请放入高压磁增幅线圈和能力诱导因子"));
+                        player.sendSystemMessage(Component.translatable("chat.academy.dev.reset_need_items"));
                         return;
                     }
-                    if (data.getPlayerLevel() < 2) {
-                        player.sendSystemMessage(Component.literal("§c重置失败：至少需要异能力者（Level 2）"));
+                    if (data.getPlayerLevel() < 3) {
+                        player.sendSystemMessage(Component.translatable("chat.academy.dev.reset_need_level"));
                         return;
                     }
                     if (!data.hasAbility()) {
-                        player.sendSystemMessage(Component.literal("§c你没有可以重置的能力"));
+                        player.sendSystemMessage(Component.translatable("chat.academy.dev.reset_none"));
                         return;
                     }
 
                     ItemStack factorStack = dev.getItems().get(1);
                     if (!(factorStack.getItem() instanceof BaseFactor factor)) {
-                        player.sendSystemMessage(Component.literal("§c请放入能力诱导因子"));
+                        player.sendSystemMessage(Component.translatable("chat.academy.dev.insert_factor"));
                         return;
                     }
 
                     AbilityCategory newAbility = factor.getCategory();
                     if (newAbility == data.getCurrentAbility()) {
-                        player.sendSystemMessage(Component.literal("§c目标和当前能力相同，无需重置"));
+                        player.sendSystemMessage(Component.translatable("chat.academy.dev.same_target"));
                         return;
                     }
 
@@ -97,14 +97,14 @@ public record ConsoleCommandPacket(BlockPos pos, String command) implements Cust
                     data.setPlayerLevel(newLevel);
                     data.syncTo(player);
 
-                    player.sendSystemMessage(Component.literal("§a能力重置成功！"));
-                    player.sendSystemMessage(Component.literal("§7当前能力: ")
+                    player.sendSystemMessage(Component.translatable("chat.academy.dev.reset_ok"));
+                    player.sendSystemMessage(Component.translatable("gui.academy.cmd.current_ability")
                             .append(Component.translatable(newAbility.getTranslationKey())));
-                    player.sendSystemMessage(Component.literal("§7当前等级: Level " + newLevel));
+                    player.sendSystemMessage(Component.translatable("chat.academy.dev.current_level", newLevel));
                 }
                 default -> {
-                    player.sendSystemMessage(Component.literal("§c未知命令: " + packet.command()));
-                    player.sendSystemMessage(Component.literal("§7可用命令: learn, reset"));
+                    player.sendSystemMessage(Component.translatable("chat.academy.dev.unknown_command", packet.command()));
+                    player.sendSystemMessage(Component.translatable("chat.academy.dev.commands"));
                 }
             }
         });

@@ -34,7 +34,7 @@ public record UseSkillPacket(int slotIndex) implements CustomPacketPayload {
             PlayerAbilityData data = player.getData(AcademyAttachments.PLAYER_ABILITY);
 
             if (!data.isAbilityActive()) {
-                player.sendSystemMessage(Component.literal("§c能力未激活"));
+                player.sendSystemMessage(Component.translatable("chat.academy.skill.inactive"));
                 return;
             }
 
@@ -42,12 +42,12 @@ public record UseSkillPacket(int slotIndex) implements CustomPacketPayload {
 
             Skill skill = data.getSlotSkill(data.getCurrentPresetIndex(), packet.slotIndex());
             if (skill == null) {
-                player.sendSystemMessage(Component.literal("§c槽位未装备技能"));
+                player.sendSystemMessage(Component.translatable("chat.academy.skill.slot_empty"));
                 return;
             }
 
             if (!data.hasLearnedSkill(skill.getId())) {
-                player.sendSystemMessage(Component.literal("§c尚未学习: " + skill.getId()));
+                player.sendSystemMessage(Component.translatable("chat.academy.skill.not_learned", skill.getId()));
                 return;
             }
 
@@ -56,13 +56,13 @@ public record UseSkillPacket(int slotIndex) implements CustomPacketPayload {
             }
 
             if (!data.canUseSkill(skill)) {
-                player.sendSystemMessage(Component.literal("§c计算力不足或过载过高"));
+                player.sendSystemMessage(Component.translatable("chat.academy.skill.cp_low"));
                 return;
             }
 
             SkillEffect effect = skill.getEffect();
             if (effect == null) {
-                player.sendSystemMessage(Component.literal("§c该技能暂无效果实现"));
+                player.sendSystemMessage(Component.translatable("chat.academy.skill.no_effect"));
                 return;
             }
 

@@ -1,5 +1,4 @@
 {
-  "replace": false,
   "values": [
     "academy:cat_engine",
     "academy:ability_interferer",
@@ -11,8 +10,8 @@
     "academy:machine_frame",
     "academy:metal_former",
     "academy:node_basic",
-    "academy:node_advanced",
     "academy:node_standard",
+    "academy:node_advanced",
     "academy:dev_normal",
     "academy:dev_advanced",
     "academy:dev_normal_sub",
@@ -25,6 +24,7 @@
     "academy:windgen_base",
     "academy:windgen_main",
     "academy:windgen_pillar",
-    "academy:windgen_fan_block"
+    "academy:windgen_fan_block",
+    "academy:phase_liquid"
   ]
 }

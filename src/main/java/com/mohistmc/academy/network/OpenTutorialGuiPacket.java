@@ -1,9 +1,8 @@
 package com.mohistmc.academy.network;
 
 import com.mohistmc.academy.AcademyCraft;
-import com.mohistmc.academy.client.gui.TutorialAppGui;
+import com.mohistmc.academy.client.ClientPacketHandlers;
 import io.netty.buffer.ByteBuf;
-import net.minecraft.client.Minecraft;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
@@ -30,7 +29,7 @@ public record OpenTutorialGuiPacket() implements CustomPacketPayload {
     public static void handle(OpenTutorialGuiPacket packet, IPayloadContext context) {
         context.enqueueWork(() -> {
             if (context.player().level().isClientSide()) {
-                Minecraft.getInstance().setScreen(new TutorialAppGui());
+                ClientPacketHandlers.openTutorialGui();
             }
         });
     }

@@ -16,6 +16,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import org.jetbrains.annotations.Nullable;
+import net.minecraft.world.item.Items;
 
 public abstract class DevMachineSubBase extends BaseEntityBlock implements IDevMachine {
 
@@ -28,7 +29,7 @@ public abstract class DevMachineSubBase extends BaseEntityBlock implements IDevM
         BlockPos mainPos = findMainBlock((Level) level, pos);
         if (mainPos != null) {
             Item item = level.getBlockState(mainPos).getBlock().asItem();
-            if (item != net.minecraft.world.item.Items.AIR) {
+            if (item != Items.AIR) {
                 return new ItemStack(item);
             }
         }

@@ -13,6 +13,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.entity.MoverType;
 
 public class CoinEntity extends Entity {
     private static final EntityDataAccessor<Float> SPIN_SPEED =
@@ -92,7 +93,7 @@ public class CoinEntity extends Entity {
 
             if (!isReturning()) {
                 this.setDeltaMovement(this.getDeltaMovement().add(0.0D, -0.04D, 0.0D));
-                this.move(net.minecraft.world.entity.MoverType.SELF, this.getDeltaMovement());
+                this.move(MoverType.SELF, this.getDeltaMovement());
 
                 int lifetime = getLifetime() - 1;
                 setLifetime(lifetime);

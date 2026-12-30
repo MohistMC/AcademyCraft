@@ -13,6 +13,7 @@ import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.Level;
+import com.mojang.serialization.Codec;
 
 /**
  * 虚能融合机配方 —— 数据驱动（JSON 配方文件），消耗液体与输入物品产出产物。
@@ -85,7 +86,7 @@ public class ImagFusorRecipe implements Recipe<ImagFusorRecipeInput> {
 
         private static final MapCodec<ImagFusorRecipe> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
                 Ingredient.CODEC.fieldOf("input").forGetter(r -> r.input),
-                com.mojang.serialization.Codec.INT.fieldOf("phaseLiquid").forGetter(r -> r.phaseLiquid),
+                Codec.INT.fieldOf("phaseLiquid").forGetter(r -> r.phaseLiquid),
                 ItemStack.CODEC.fieldOf("output").forGetter(r -> r.output)
         ).apply(instance, ImagFusorRecipe::new));
 

@@ -26,6 +26,8 @@ import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.phys.BlockHitResult;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
+import java.util.Optional;
+import net.minecraft.util.RandomSource;
 
 public abstract class DevMachineBase extends BaseEntityBlock implements IDevMachine {
     public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
@@ -86,7 +88,7 @@ public abstract class DevMachineBase extends BaseEntityBlock implements IDevMach
     protected abstract Block getSubBlock();
 
     @Override
-    public void animateTick(BlockState state, Level level, BlockPos pos, net.minecraft.util.RandomSource random) {
+    public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {
     }
 
     @Override
@@ -106,7 +108,7 @@ public abstract class DevMachineBase extends BaseEntityBlock implements IDevMach
                 energy = storage.getEnergyStored();
                 maxEnergy = storage.getMaxEnergyStored();
             }
-            PacketDistributor.sendToPlayer(serverPlayer, new OpenDevGuiPacket(devType.ordinal(), energy, maxEnergy, java.util.Optional.of(pos)));
+            PacketDistributor.sendToPlayer(serverPlayer, new OpenDevGuiPacket(devType.ordinal(), energy, maxEnergy, Optional.of(pos)));
         }
         return InteractionResult.CONSUME;
     }

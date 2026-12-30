@@ -36,7 +36,7 @@ public class MarkTeleportEffect implements SkillEffect {
         if (!MARKS.containsKey(playerId)) {
             Vec3 pos = player.position();
             MARKS.put(playerId, pos);
-            player.sendSystemMessage(Component.literal("§a标记已设置: [" + (int) pos.x + ", " + (int) pos.y + ", " + (int) pos.z + "]"));
+            player.sendSystemMessage(Component.translatable("chat.academy.mark.set", (int) pos.x, (int) pos.y, (int) pos.z));
             if (!data.isDevMode()) {
                 data.addProficiency(getId(), 0.003f);
             }
@@ -45,7 +45,7 @@ public class MarkTeleportEffect implements SkillEffect {
 
         Vec3 markPos = MARKS.get(playerId);
         if (player.position().distanceTo(markPos) > maxDistance) {
-            player.sendSystemMessage(Component.literal("§c标记距离过远"));
+            player.sendSystemMessage(Component.translatable("chat.academy.mark.too_far"));
             return;
         }
 

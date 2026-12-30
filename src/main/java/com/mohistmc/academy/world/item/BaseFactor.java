@@ -38,11 +38,11 @@ public class BaseFactor extends AcademyItem {
         PlayerAbilityData data = player.getData(AcademyAttachments.PLAYER_ABILITY);
         if (data.hasAbility()) {
             if (player.isCreative()) {
-                player.sendSystemMessage(Component.literal("[测试用/临时] 已更换职业为: ")
+                player.sendSystemMessage(Component.translatable("chat.academy.factor.test_category")
                         .append(Component.translatable(category.getTranslationKey())));
                 data.reset();
             } else {
-                player.sendSystemMessage(Component.literal("你已经有能力了!"));
+                player.sendSystemMessage(Component.translatable("chat.academy.factor.has_ability"));
                 return InteractionResultHolder.fail(stack);
             }
         }
@@ -51,7 +51,7 @@ public class BaseFactor extends AcademyItem {
         data.setPlayerLevel(1);
         data.syncTo(player);
         if (!player.isCreative()) {
-            player.sendSystemMessage(Component.literal("成功学习: ").append(Component.translatable(category.getTranslationKey())));
+            player.sendSystemMessage(Component.translatable("chat.academy.factor.learned").append(Component.translatable(category.getTranslationKey())));
         }
 
         if (!player.isCreative()) {

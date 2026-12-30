@@ -17,6 +17,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
+import com.mojang.blaze3d.systems.RenderSystem;
 
 /**
  * 云终端教程 GUI —— 布局对齐 Return GuiTutorial（左列表 + 右 Logo + 内容区 + 预览窗口 + 简介窗口）。
@@ -96,14 +97,14 @@ public class TutorialAppGui extends AcademyScreen {
         g.pose().scale(fscale, fscale, 1);
 
         // 纹理带透明度,必须开启混合
-        com.mojang.blaze3d.systems.RenderSystem.enableBlend();
-        com.mojang.blaze3d.systems.RenderSystem.defaultBlendFunc();
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
 
         drawBackButton(g, mx, my);
         drawLeftList(g, mx, my);
         drawRightPart(g, mx, my);
 
-        com.mojang.blaze3d.systems.RenderSystem.disableBlend();
+        RenderSystem.disableBlend();
         g.pose().popPose();
         popZ(g);
 
@@ -132,8 +133,8 @@ public class TutorialAppGui extends AcademyScreen {
     // ==================== 左侧列表 ====================
 
     private void drawLeftList(GuiGraphics g, int mx, int my) {
-        com.mojang.blaze3d.systems.RenderSystem.enableBlend();
-        com.mojang.blaze3d.systems.RenderSystem.defaultBlendFunc();
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
         GuiRenderHelper.blitTranslucent(g, TEX_WINDOW, 0, 0, (int) LIST_W, (int) LIST_H);
 
         // 已学在上、未学在下,顺序排列不重叠
@@ -225,15 +226,15 @@ public class TutorialAppGui extends AcademyScreen {
 
     private void drawContentScrollbar(GuiGraphics g) {
         // 常驻显示(Return: scroll_1 轨道 + scroll_2 拖动块,DragBar 范围 2~165)
-        com.mojang.blaze3d.systems.RenderSystem.enableBlend();
-        com.mojang.blaze3d.systems.RenderSystem.defaultBlendFunc();
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
         float trackX = CENTER_W - 9.5f;
         GuiRenderHelper.blitTranslucent(g, tex("guis/button/widget_scroll_1"), (int) trackX, 0, 9, (int) CENTER_H);
         float progress = maxContentScroll > 0 ? Math.min(1f, smoothScroll / maxContentScroll) : 0;
         // 拖动块贴轨道:上边缘从 0 到 (轨道高 - 块高)
         float thumbY = (CENTER_H - 53) * progress;
         GuiRenderHelper.blitTranslucent(g, tex("guis/button/widget_scroll_2"), (int) trackX, (int) thumbY, 9, 53);
-        com.mojang.blaze3d.systems.RenderSystem.disableBlend();
+        RenderSystem.disableBlend();
     }
 
     private int renderContentLine(GuiGraphics g, TutorialMdParser.TutorialLine line, float y) {
@@ -321,10 +322,10 @@ public class TutorialAppGui extends AcademyScreen {
     // ==================== 预览窗口 ====================
 
     private void drawShowWindow(GuiGraphics g, int mx, int my) {
-        com.mojang.blaze3d.systems.RenderSystem.enableBlend();
-        com.mojang.blaze3d.systems.RenderSystem.defaultBlendFunc();
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
         // 右部分内右对齐(Return: setAlign(RIGHT, TOP))
-        com.mojang.blaze3d.systems.RenderSystem.defaultBlendFunc();
+        RenderSystem.defaultBlendFunc();
         float sx = RIGHT_W - SHOW_W, sy = 0;
         float areaW = 134, areaH = 134;
         float ax = sx + (SHOW_W - areaW) / 2, ay = sy - 2;
@@ -343,8 +344,8 @@ public class TutorialAppGui extends AcademyScreen {
             currentViews.get(idx).render(g, areaW, areaH, localMx, localMy, true, areaScreenX, areaScreenY, fscale);
             g.pose().popPose();
             // renderItem 可能重置 blend,重新开启
-            com.mojang.blaze3d.systems.RenderSystem.enableBlend();
-            com.mojang.blaze3d.systems.RenderSystem.defaultBlendFunc();
+            RenderSystem.enableBlend();
+            RenderSystem.defaultBlendFunc();
         }
 
         // 标签页(showWindow 内 x=12, Return setPos(12, 120.75))
@@ -352,8 +353,8 @@ public class TutorialAppGui extends AcademyScreen {
             List<ViewGroup> pv = currentTut.getPreview();
             float step = TAG_H - 1;
             float x = sx;
-            com.mojang.blaze3d.systems.RenderSystem.enableBlend();
-            com.mojang.blaze3d.systems.RenderSystem.defaultBlendFunc();
+            RenderSystem.enableBlend();
+            RenderSystem.defaultBlendFunc();
             for (int i = 0; i < pv.size(); i++) {
                 ViewGroup vg = pv.get(i);
                 boolean sel = i == previewIndex;
@@ -386,8 +387,8 @@ public class TutorialAppGui extends AcademyScreen {
     // ==================== 简介窗口 ====================
 
     private void drawRightWindow(GuiGraphics g) {
-        com.mojang.blaze3d.systems.RenderSystem.enableBlend();
-        com.mojang.blaze3d.systems.RenderSystem.defaultBlendFunc();
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
         float wx = RIGHT_W - RIGHT_WIN_W, wy = CENTER_H - RIGHT_WIN_H;
 
         GuiRenderHelper.blitTranslucent(g, TEX_WINDOW, (int) wx, (int) wy, (int) RIGHT_WIN_W, (int) RIGHT_WIN_H);

@@ -31,6 +31,8 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.neoforge.network.PacketDistributor;
+import java.util.Optional;
+import net.minecraft.client.gui.Font.DisplayMode;
 
 public abstract class AcademyBaseUI<T extends AcademyMenu> extends AbstractContainerScreen<T> {
 
@@ -278,10 +280,10 @@ public abstract class AcademyBaseUI<T extends AcademyMenu> extends AbstractConta
         RenderUtils.renderCenterTop(-(160 / 2) + 16, 39, 11, 11, this.width, (this.height - GUI_HEIGHT) / 2, stack, IC_MATRIX);
 
         String connectedName = activeNode != -1 && activeNode < serverNodes.size()
-                ? "已连接"
-                : "未连接";
+                ? Component.translatable("gui.academy.common.connected").getString()
+                : Component.translatable("gui.academy.common.disconnected").getString();
         RenderUtils.renderText(stack, connectedName, ((this.width - GUI_WIDTH) / 2) + 13, ((this.height - GUI_HEIGHT) / 2) + 30);
-        RenderUtils.renderText(stack, "可用", ((this.width - GUI_WIDTH) / 2) + 13, ((this.height - GUI_HEIGHT) / 2) + 55);
+        RenderUtils.renderText(stack, Component.translatable("gui.academy.common.available").getString(), ((this.width - GUI_WIDTH) / 2) + 13, ((this.height - GUI_HEIGHT) / 2) + 55);
 
         // 上下翻页按钮（确保Blend开启，因为箭头纹理是alpha-mask纯白纹理）
         RenderSystem.enableBlend();
@@ -305,7 +307,7 @@ public abstract class AcademyBaseUI<T extends AcademyMenu> extends AbstractConta
         } else {
             RenderUtils.renderCenterTop((160 / 2) - 16, 39, 11, 11, this.width, (this.height - GUI_HEIGHT) / 2, stack, IC_UNCONNECTED);
             RenderSystem.disableBlend();
-            RenderUtils.renderText(stack, "未连接", ((this.width - GUI_WIDTH) / 2) + 32, ((this.height - GUI_HEIGHT) / 2) + 41);
+            RenderUtils.renderText(stack, Component.translatable("gui.academy.common.disconnected").getString(), ((this.width - GUI_WIDTH) / 2) + 32, ((this.height - GUI_HEIGHT) / 2) + 41);
         }
 
         // 可用节点列表
@@ -349,18 +351,18 @@ public abstract class AcademyBaseUI<T extends AcademyMenu> extends AbstractConta
         int panelLeft = (this.width - GUI_WIDTH) / 2;
 
         // ====== 头部 ======
-        RenderUtils.renderText(stack, "节点信息", panelLeft + 13, guiTop + 12);
+        RenderUtils.renderText(stack, Component.translatable("gui.academy.node.info").getString(), panelLeft + 13, guiTop + 12);
 
         // ====== 节点名输入框 ======
         if (!renameInitialized) {
             renameInput = new StringBuilder(getThisNodeName());
             renameInitialized = true;
         }
-        renderNodeRow(stack, 37, "节点名: " + renameInput.toString(),
+        renderNodeRow(stack, 37, Component.translatable("gui.academy.node.name", renameInput.toString()).getString(),
                 ELEMENT_BG_300_32, nodeFocusName);
 
         // ====== 密码输入框 ======
-        renderNodeRow(stack, 56, "密码: " + nodePassInput.toString(),
+        renderNodeRow(stack, 56, Component.translatable("gui.academy.common.password", nodePassInput.toString()).getString(),
                 ELEMENT_BG_300_32, !nodeFocusName);
 
         // ====== 确认按钮行（文字居中对齐） ======
@@ -370,8 +372,8 @@ public abstract class AcademyBaseUI<T extends AcademyMenu> extends AbstractConta
         RenderSystem.defaultBlendFunc();
         RenderUtils.renderCenterTop(0, 78, 96, 16, this.width, guiTop, stack, ELEMENT_BG_300_32);
         RenderSystem.disableBlend();
-        int saveTextX = this.width / 2 - this.font.width("保存节点设置") / 2;
-        RenderUtils.renderText(stack, "保存节点设置", saveTextX, guiTop + 82);
+        int saveTextX = this.width / 2 - this.font.width(Component.translatable("gui.academy.node.save").getString()) / 2;
+        RenderUtils.renderText(stack, Component.translatable("gui.academy.node.save").getString(), saveTextX, guiTop + 82);
 
         // ====== 节点信息区 ======
         BaseNodeBlockEntity nodeBe = getNodeBlockEntity();
@@ -391,7 +393,7 @@ public abstract class AcademyBaseUI<T extends AcademyMenu> extends AbstractConta
         }
         if (cap == 0 && nodeBe != null) cap = nodeBe.getCapacity();
 
-        renderNodeRow(stack, baseY - guiTop, "已连接: " + load + "/" + cap,
+        renderNodeRow(stack, baseY - guiTop, Component.translatable("gui.academy.node.connected", load, cap).getString(),
                 ELEMENT_BG_300_32, false);
 
         // 能量
@@ -408,7 +410,7 @@ public abstract class AcademyBaseUI<T extends AcademyMenu> extends AbstractConta
             int displayEnergy = (int) Math.round(smoothEnergy);
 
             renderNodeRow(stack, baseY + 16 - guiTop,
-                    "能量: ",
+                    Component.translatable("gui.academy.common.energy").getString(),
                     ELEMENT_BG_300_32, false);
 
             int barX = panelLeft + 36;
@@ -428,12 +430,12 @@ public abstract class AcademyBaseUI<T extends AcademyMenu> extends AbstractConta
                 int tw = this.font.width(barText);
                 this.font.drawInBatch(barText, (float)(-tw / 2), (float)(-3), 0xFFFFFFFF, true,
                         pose.last().pose(), this.minecraft.renderBuffers().bufferSource(),
-                        net.minecraft.client.gui.Font.DisplayMode.NORMAL, 0, 15728880);
+                        DisplayMode.NORMAL, 0, 15728880);
                 pose.popPose();
             }
 
             renderNodeRow(stack, baseY + 38 - guiTop,
-                    "带宽: " + (int) nodeBe.getBandwidth() + " IF/t  " + "范围: " + (int) nodeBe.getRange() + " 格",
+                    Component.translatable("gui.academy.node.band_range", (int) nodeBe.getBandwidth(), (int) nodeBe.getRange()).getString(),
                     ELEMENT_BG_300_32, false);
         }
     }
@@ -460,14 +462,14 @@ public abstract class AcademyBaseUI<T extends AcademyMenu> extends AbstractConta
         InfoArea info = new InfoArea();
         if (be instanceof IFEnergyStorage storage) {
             info.histogram(InfoArea.histEnergy(storage.getEnergyStored(), Math.max(1, storage.getMaxEnergyStored())));
-            info.property("速率", getEnergyRateText(be));
+            info.property(Component.translatable("gui.academy.common.rate").getString(), getEnergyRateText(be));
         } else if (be instanceof MetalFomerBlockEntity former) {
             info.histogram(InfoArea.histEnergy(former.getEnergy(), Math.max(1, former.getMaxEnergy())));
-            info.property("模式", former.getMode().name());
+            info.property(Component.translatable("gui.academy.common.mode").getString(), former.getMode().name());
         } else if (be instanceof BaseNodeBlockEntity nodeBe) {
             info.histogram(InfoArea.histEnergy(nodeBe.getEnergy(), Math.max(1, nodeBe.getMaxEnergy())));
-            info.property("带宽", (int) nodeBe.getBandwidth() + " IF/t");
-            info.property("范围", (int) nodeBe.getRange() + " 格");
+            info.property(Component.translatable("gui.academy.common.bandwidth").getString(), Component.translatable("gui.academy.node.bandwidth_val", (int) nodeBe.getBandwidth()).getString());
+            info.property(Component.translatable("gui.academy.common.range_label").getString(), Component.translatable("gui.academy.node.range_val", (int) nodeBe.getRange()).getString());
         } else {
             return;
         }
@@ -579,7 +581,7 @@ public abstract class AcademyBaseUI<T extends AcademyMenu> extends AbstractConta
                     waitPass = i;
                     inputPass = new StringBuilder();
                 } else if (this.menu.pos != null && node.pos() != null) {
-                    PacketDistributor.sendToServer(new ConnectToNodePacket(this.menu.pos, node.pos(), java.util.Optional.empty()));
+                    PacketDistributor.sendToServer(new ConnectToNodePacket(this.menu.pos, node.pos(), Optional.empty()));
                     activeNode = i;
                 }
             }
@@ -602,8 +604,8 @@ public abstract class AcademyBaseUI<T extends AcademyMenu> extends AbstractConta
             if (this.menu.pos != null && isNodeBlock()) {
                 PacketDistributor.sendToServer(new NodeConfigPacket(
                         this.menu.pos,
-                        java.util.Optional.of(renameInput.toString()),
-                        java.util.Optional.of(nodePassInput.toString())
+                        Optional.of(renameInput.toString()),
+                        Optional.of(nodePassInput.toString())
                 ));
                 for (int i = 0; i < serverNodes.size(); i++) {
                     if (serverNodes.get(i).pos() != null && serverNodes.get(i).pos().equals(this.menu.pos)) {
@@ -661,8 +663,8 @@ public abstract class AcademyBaseUI<T extends AcademyMenu> extends AbstractConta
                 if (this.menu.pos != null && isNodeBlock()) {
                     PacketDistributor.sendToServer(new NodeConfigPacket(
                             this.menu.pos,
-                            java.util.Optional.of(renameInput.toString()),
-                            java.util.Optional.of(nodePassInput.toString())
+                            Optional.of(renameInput.toString()),
+                            Optional.of(nodePassInput.toString())
                     ));
                     for (int i = 0; i < serverNodes.size(); i++) {
                         if (serverNodes.get(i).pos() != null && serverNodes.get(i).pos().equals(this.menu.pos)) {
@@ -707,7 +709,7 @@ public abstract class AcademyBaseUI<T extends AcademyMenu> extends AbstractConta
                     if (this.menu.pos != null && targetNode.pos() != null) {
                         PacketDistributor.sendToServer(new ConnectToNodePacket(
                                 this.menu.pos, targetNode.pos(),
-                                java.util.Optional.of(inputPass.toString())
+                                Optional.of(inputPass.toString())
                         ));
                         activeNode = waitPass;
                     }

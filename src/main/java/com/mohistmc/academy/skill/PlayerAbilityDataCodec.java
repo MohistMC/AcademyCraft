@@ -7,6 +7,7 @@ import net.minecraft.nbt.Tag;
 import net.neoforged.neoforge.attachment.IAttachmentHolder;
 import net.neoforged.neoforge.attachment.IAttachmentSerializer;
 import org.jetbrains.annotations.NotNull;
+import net.minecraft.nbt.StringTag;
 
 public class PlayerAbilityDataCodec implements IAttachmentSerializer<CompoundTag, PlayerAbilityData> {
 
@@ -126,13 +127,13 @@ public class PlayerAbilityDataCodec implements IAttachmentSerializer<CompoundTag
 
         ListTag learnedList = new ListTag();
         for (String skillId : data.getLearnedSkills()) {
-            learnedList.add(net.minecraft.nbt.StringTag.valueOf(skillId));
+            learnedList.add(StringTag.valueOf(skillId));
         }
         tag.put("learned", learnedList);
 
         ListTag obtainedList = new ListTag();
         for (String itemId : data.getObtainedItems()) {
-            obtainedList.add(net.minecraft.nbt.StringTag.valueOf(itemId));
+            obtainedList.add(StringTag.valueOf(itemId));
         }
         tag.put("obtained", obtainedList);
 
@@ -162,13 +163,13 @@ public class PlayerAbilityDataCodec implements IAttachmentSerializer<CompoundTag
         tag.putBoolean("terminal_installed", data.isTerminalInstalled());
         ListTag appList = new ListTag();
         for (String appId : data.getInstalledApps()) {
-            appList.add(net.minecraft.nbt.StringTag.valueOf(appId));
+            appList.add(StringTag.valueOf(appId));
         }
         tag.put("installed_apps", appList);
 
         ListTag mediaList = new ListTag();
         for (String mediaId : data.getLoadedMedia()) {
-            mediaList.add(net.minecraft.nbt.StringTag.valueOf(mediaId));
+            mediaList.add(StringTag.valueOf(mediaId));
         }
         tag.put("loaded_media", mediaList);
 

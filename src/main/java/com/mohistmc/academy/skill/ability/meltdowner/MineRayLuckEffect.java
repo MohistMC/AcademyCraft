@@ -15,6 +15,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
 import static com.mohistmc.academy.utils.MathUtils.lerpf;
+import net.minecraft.world.entity.item.ItemEntity;
 
 /**
  * 矿物射线(幸运) —— 矿物射线幸运版，有概率获得额外掉落
@@ -48,7 +49,7 @@ public class MineRayLuckEffect implements SkillEffect {
                 level.destroyBlock(bp, true, player);
 
                 if (level.random.nextFloat() < extraDropChance) {
-                    net.minecraft.world.entity.item.ItemEntity drop = new net.minecraft.world.entity.item.ItemEntity(
+                    ItemEntity drop = new ItemEntity(
                             level, bp.getX() + 0.5, bp.getY() + 0.5, bp.getZ() + 0.5,
                             new ItemStack(Items.DIAMOND));
                     level.addFreshEntity(drop);

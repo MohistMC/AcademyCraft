@@ -80,7 +80,7 @@ public record RequestNodesPacket(BlockPos machinePos) implements CustomPacketPay
                         existingConn = data.getNodeConnection(rec);
                     }
                     if (existingConn != null) {
-                        com.mohistmc.academy.energy.api.block.IWirelessNode node = existingConn.getNode();
+                        IWirelessNode node = existingConn.getNode();
                         if (node instanceof BlockEntity nodeBe) {
                             connectedPos = nodeBe.getBlockPos().asLong();
                         }

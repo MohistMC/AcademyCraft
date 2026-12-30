@@ -14,6 +14,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
+import com.mohistmc.academy.energy.api.block.IWirelessUser;
+import net.minecraft.network.chat.Component;
 
 /**
  * 客户端→服务端：断开机器与节点的连接。
@@ -47,13 +49,13 @@ public record DisconnectFromNodePacket(BlockPos machinePos) implements CustomPac
                 if (be instanceof IWirelessGenerator || be instanceof IWirelessReceiver) {
                     var conn = data.getNodeConnection(
                             be instanceof IWirelessGenerator gen ? gen
-                                    : (com.mohistmc.academy.energy.api.block.IWirelessUser) be
+                                    : (IWirelessUser) be
                     );
                     if (conn != null) {
                         conn.dispose();
-                        player.sendSystemMessage(net.minecraft.network.chat.Component.literal("§a已断开连接"));
+                        player.sendSystemMessage(Component.translatable("chat.academy.node.disconnected"));
                     } else {
-                        player.sendSystemMessage(net.minecraft.network.chat.Component.literal("§c该机器未连接到任何节点"));
+                        player.sendSystemMessage(Component.translatable("chat.academy.node.not_connected"));
                     }
                 }
             }

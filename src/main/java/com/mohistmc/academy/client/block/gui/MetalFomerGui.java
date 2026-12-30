@@ -92,7 +92,7 @@ public class MetalFomerGui extends AcademyBaseUI<MetalFomerMenu> {
         InfoArea info = new InfoArea();
         info.histogram(InfoArea.histEnergy(menu.getEnergy(), (int) MetalFomerBlockEntity.MAX_ENERGY));
         Mode mode = menu.getMode();
-        info.property("模式", Component.translatable(
+        info.property(Component.translatable("gui.academy.common.mode").getString(), Component.translatable(
                 "gui.academy.metal_former.mode." + mode.name().toLowerCase(Locale.ROOT)).getString());
         info.draw(graphics, this.leftPos, this.topPos);
     }

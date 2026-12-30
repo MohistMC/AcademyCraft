@@ -15,6 +15,7 @@ public class AppRegistry {
     public static final BuiltinApp MEDIA_PLAYER = new BuiltinApp("media_player", "item.academy.app_media_player");
     public static final BuiltinApp TUTORIAL = new BuiltinApp("tutorial", "item.academy.app_tutorial");
     public static final BuiltinApp SETTINGS = new BuiltinApp("settings", "item.academy.app_settings");
+    public static final BuiltinApp ABOUT = new BuiltinApp("about", "item.academy.app_about");
 
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final Map<String, TerminalApp> APPS = new LinkedHashMap<>();
@@ -53,5 +54,6 @@ public class AppRegistry {
         register(MEDIA_PLAYER);
         register(TUTORIAL);
         register(SETTINGS);
+        register(ABOUT);
     }
 }

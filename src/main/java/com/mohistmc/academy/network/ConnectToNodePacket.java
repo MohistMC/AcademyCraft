@@ -18,6 +18,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
+import net.minecraft.network.chat.Component;
 
 /**
  * 客户端→服务端：连接机器到指定节点。
@@ -47,15 +48,15 @@ public record ConnectToNodePacket(BlockPos machinePos, BlockPos nodePos, Optiona
 
                 // 获取节点
                 BlockEntity nodeBe = level.getBlockEntity(packet.nodePos());
-                if (!(nodeBe instanceof com.mohistmc.academy.energy.api.block.IWirelessNode iNode)) {
-                    player.sendSystemMessage(net.minecraft.network.chat.Component.literal("§c未找到无线节点"));
+                if (!(nodeBe instanceof IWirelessNode iNode)) {
+                    player.sendSystemMessage(Component.translatable("chat.academy.node.not_found"));
                     return;
                 }
 
                 // 获取机器
                 BlockEntity machineBe = level.getBlockEntity(packet.machinePos());
                 if (machineBe == null) {
-                    player.sendSystemMessage(net.minecraft.network.chat.Component.literal("§c未找到机器"));
+                    player.sendSystemMessage(Component.translatable("chat.academy.node.machine_not_found"));
                     return;
                 }
 
@@ -65,19 +66,19 @@ public record ConnectToNodePacket(BlockPos machinePos, BlockPos nodePos, Optiona
                 if (machineBe instanceof IWirelessGenerator gen) {
                     boolean ok = WirelessSystem.linkGenerator(level, iNode, gen, needAuth, pass);
                     if (ok) {
-                        player.sendSystemMessage(net.minecraft.network.chat.Component.literal("§a发电机已连接到节点"));
+                        player.sendSystemMessage(Component.translatable("chat.academy.node.gen_connected"));
                     } else {
-                        player.sendSystemMessage(net.minecraft.network.chat.Component.literal("§c连接失败，请检查密码和距离"));
+                        player.sendSystemMessage(Component.translatable("chat.academy.node.connect_fail"));
                     }
                 } else if (machineBe instanceof IWirelessReceiver rec) {
                     boolean ok = WirelessSystem.linkReceiver(level, iNode, rec, needAuth, pass);
                     if (ok) {
-                        player.sendSystemMessage(net.minecraft.network.chat.Component.literal("§a机器已连接到节点"));
+                        player.sendSystemMessage(Component.translatable("chat.academy.node.machine_connected"));
                     } else {
-                        player.sendSystemMessage(net.minecraft.network.chat.Component.literal("§c连接失败，请检查密码和距离"));
+                        player.sendSystemMessage(Component.translatable("chat.academy.node.connect_fail"));
                     }
                 } else {
-                    player.sendSystemMessage(net.minecraft.network.chat.Component.literal("§c该机器不支持无线连接"));
+                    player.sendSystemMessage(Component.translatable("chat.academy.node.unsupported"));
                 }
             }
         });

@@ -13,6 +13,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
+import net.minecraft.network.chat.Component;
 
 /**
  * 客户端→服务端：初始化矩阵网络。
@@ -43,11 +44,11 @@ public record InitMatrixPacket(BlockPos pos, String ssid, String password) imple
                 if (be instanceof MatrixBlockEntity matrix) {
                     // 检查所有者权限
                     if (!matrix.isOwner(player)) {
-                        player.sendSystemMessage(net.minecraft.network.chat.Component.literal("§c只有矩阵所有者才能初始化！"));
+                        player.sendSystemMessage(Component.translatable("chat.academy.matrix.owner_only"));
                         return;
                     }
                     if (matrix.isInitialized()) {
-                        player.sendSystemMessage(net.minecraft.network.chat.Component.literal("§c该矩阵已经初始化过了！"));
+                        player.sendSystemMessage(Component.translatable("chat.academy.matrix.already_init"));
                         return;
                     }
 
@@ -58,9 +59,9 @@ public record InitMatrixPacket(BlockPos pos, String ssid, String password) imple
 
                     boolean created = WirelessSystem.createNetwork(level, matrix, packet.ssid(), packet.password());
                     if (created) {
-                        player.sendSystemMessage(net.minecraft.network.chat.Component.literal("§a矩阵初始化成功！网络: " + packet.ssid()));
+                        player.sendSystemMessage(Component.translatable("chat.academy.matrix.init_ok", packet.ssid()));
                     } else {
-                        player.sendSystemMessage(net.minecraft.network.chat.Component.literal("§e矩阵标记为已初始化，但网络创建可能存在冲突"));
+                        player.sendSystemMessage(Component.translatable("chat.academy.matrix.conflict"));
                     }
                 }
             }

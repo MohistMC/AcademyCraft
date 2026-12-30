@@ -12,6 +12,7 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.nbt.Tag;
 
 public class PlayerAbilityData {
 
@@ -481,14 +482,14 @@ public class PlayerAbilityData {
         if (tag.contains("cp_regen")) data.addCpRegenRate(tag.getFloat("cp_regen") / BASE_CP_REGEN - 1.0f);
 
         if (tag.contains("learned")) {
-            ListTag list = tag.getList("learned", net.minecraft.nbt.Tag.TAG_STRING);
+            ListTag list = tag.getList("learned", Tag.TAG_STRING);
             for (int i = 0; i < list.size(); i++) {
                 data.learnSkill(list.getString(i));
             }
         }
 
         if (tag.contains("obtained")) {
-            ListTag list = tag.getList("obtained", net.minecraft.nbt.Tag.TAG_STRING);
+            ListTag list = tag.getList("obtained", Tag.TAG_STRING);
             for (int i = 0; i < list.size(); i++) {
                 data.markObtained(list.getString(i));
             }
@@ -532,14 +533,14 @@ public class PlayerAbilityData {
         }
 
         if (tag.contains("installed_apps")) {
-            ListTag appList = tag.getList("installed_apps", net.minecraft.nbt.Tag.TAG_STRING);
+            ListTag appList = tag.getList("installed_apps", Tag.TAG_STRING);
             for (int i = 0; i < appList.size(); i++) {
                 data.installApp(appList.getString(i));
             }
         }
 
         if (tag.contains("loaded_media")) {
-            ListTag mediaList = tag.getList("loaded_media", net.minecraft.nbt.Tag.TAG_STRING);
+            ListTag mediaList = tag.getList("loaded_media", Tag.TAG_STRING);
             for (int i = 0; i < mediaList.size(); i++) {
                 data.addLoadedMedia(mediaList.getString(i));
             }

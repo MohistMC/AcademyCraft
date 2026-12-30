@@ -7,6 +7,8 @@ import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.gui.Font;
+import net.minecraft.network.chat.Component;
 
 /**
  * GUI 右侧能量信息面板 —— 直方图 / 图例 / 分隔线 / 属性。
@@ -35,22 +37,22 @@ public final class InfoArea {
     public record HistElement(String label, int color, double frac, String desc) {}
 
     public static HistElement histEnergy(double energy, double max) {
-        return new HistElement("能量", 0xFF25C4FF, energy / max,
+        return new HistElement(Component.translatable("gui.academy.info.energy").getString(), 0xFF25C4FF, energy / max,
                 String.format("%.0f IF", energy));
     }
 
     public static HistElement histBuffer(double energy, double max) {
-        return new HistElement("缓存", 0xFF25F7FF, energy / max,
+        return new HistElement(Component.translatable("gui.academy.info.buffer").getString(), 0xFF25F7FF, energy / max,
                 String.format("%.0f IF", energy));
     }
 
     public static HistElement histPhaseLiquid(double amt, double max) {
-        return new HistElement("液体", 0xFF7680DE, amt / max,
+        return new HistElement(Component.translatable("gui.academy.info.fluid").getString(), 0xFF7680DE, amt / max,
                 String.format("%.0f mB", amt));
     }
 
     public static HistElement histCapacity(int amt, int max) {
-        return new HistElement("容量", 0xFFFF6C00,
+        return new HistElement(Component.translatable("gui.academy.info.capacity").getString(), 0xFFFF6C00,
                 max == 0 ? 0 : (double) amt / max, amt + "/" + max);
     }
 
@@ -144,7 +146,7 @@ public final class InfoArea {
     }
 
     public InfoArea seplineInfo() {
-        return sepline("信息");
+        return sepline(Component.translatable("gui.academy.common.info").getString());
     }
 
     public InfoArea property(String key, String value) {
@@ -225,7 +227,7 @@ public final class InfoArea {
         drawSized(gg, l.e.desc(), px + 6 + KEY_LENGTH, y, VALUE, SIZE_PROP);
     }
 
-    private static net.minecraft.client.gui.Font font() {
+    private static Font font() {
         return Minecraft.getInstance().font;
     }
 }

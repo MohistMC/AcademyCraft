@@ -12,6 +12,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
+import com.mojang.blaze3d.systems.RenderSystem;
 
 /**
  * CP 和 Overload 栏 HUD —— 坐标与渲染方式对齐 Return CPBar。
@@ -91,8 +92,8 @@ public class CPBarOverlay {
 
     /** 正常模式：背景 + OL 条（背景 alpha 0.8，与 Return setColor(1,1,1,.8) 一致） */
     private static void drawNormal(GuiGraphics g, PlayerAbilityData data) {
-        com.mojang.blaze3d.systems.RenderSystem.enableBlend();
-        com.mojang.blaze3d.systems.RenderSystem.defaultBlendFunc();
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
         g.setColor(1, 1, 1, 0.8f);
         g.blit(TEX_BACK_NORMAL, 0, 0, 0, 0, (int) WIDTH, (int) HEIGHT, (int) WIDTH, (int) HEIGHT);
         g.setColor(1, 1, 1, 1);
@@ -106,7 +107,7 @@ public class CPBarOverlay {
             g.fill((int) x, (int) OL_Y0, (int) (x + len), (int) (OL_Y0 + OL_H),
                     colorOf(col[1], col[2], col[3], 0.8f));
         }
-        com.mojang.blaze3d.systems.RenderSystem.disableBlend();
+        RenderSystem.disableBlend();
     }
 
     /** CP 条：右对齐填充，0.16~0.96 比例 */
@@ -121,8 +122,8 @@ public class CPBarOverlay {
         float x = CP_X0 + (CP_W - len);
 
         // 用 cp.png 纹理按比例右对齐绘制,叠加渐变着色
-        com.mojang.blaze3d.systems.RenderSystem.enableBlend();
-        com.mojang.blaze3d.systems.RenderSystem.defaultBlendFunc();
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
         g.setColor(col[1], col[2], col[3], 1.0f);
         g.blit(TEX_CP, (int) x, (int) CP_Y0, (int) x, (int) CP_Y0,
                 (int) len, (int) CP_H, (int) WIDTH, (int) HEIGHT);
@@ -130,7 +131,7 @@ public class CPBarOverlay {
 
         // 职业图标：CP 条右侧正方形
         var ability = Minecraft.getInstance().player.getData(
-                com.mohistmc.academy.skill.AcademyAttachments.PLAYER_ABILITY).getCurrentAbility();
+                AcademyAttachments.PLAYER_ABILITY).getCurrentAbility();
         if (ability != null) {
             float iconSize = 64;
             float iconX = CP_X0 + CP_W - iconSize;
@@ -140,13 +141,13 @@ public class CPBarOverlay {
                     0, 0, (int) iconSize, (int) iconSize, 64, 64);
             g.setColor(1, 1, 1, 1);
         }
-        com.mojang.blaze3d.systems.RenderSystem.disableBlend();
+        RenderSystem.disableBlend();
     }
 
     /** 过载模式：背景 + 前景 + 高亮呼吸 */
     private static void drawOverload(GuiGraphics g) {
-        com.mojang.blaze3d.systems.RenderSystem.enableBlend();
-        com.mojang.blaze3d.systems.RenderSystem.defaultBlendFunc();
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
         g.setColor(1, 1, 1, 0.8f);
         g.blit(TEX_BACK_OVERLOAD, 0, 0, 0, 0, (int) WIDTH, (int) HEIGHT, (int) WIDTH, (int) HEIGHT);
         g.setColor(1, 1, 1, 1);
@@ -155,7 +156,7 @@ public class CPBarOverlay {
         g.setColor(1, 1, 1, breathe);
         g.blit(TEX_OVERLOAD_HIGHLIGHT, 0, 0, 0, 0, (int) WIDTH, (int) HEIGHT, (int) WIDTH, (int) HEIGHT);
         g.setColor(1, 1, 1, 1);
-        com.mojang.blaze3d.systems.RenderSystem.disableBlend();
+        RenderSystem.disableBlend();
     }
 
     /** 渐变颜色插值 */

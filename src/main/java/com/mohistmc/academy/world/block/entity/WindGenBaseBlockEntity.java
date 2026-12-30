@@ -10,6 +10,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.core.NonNullList;
 
 public class WindGenBaseBlockEntity extends AcademyContainerBlockEntity
         implements IFEnergyStorage, IWirelessGenerator {
@@ -22,7 +23,7 @@ public class WindGenBaseBlockEntity extends AcademyContainerBlockEntity
 
     public WindGenBaseBlockEntity(BlockPos p_155229_, BlockState p_155230_) {
         super(AcademyBlockEntities.WINDGEN_BASE.get(), p_155229_, p_155230_);
-        setItems(net.minecraft.core.NonNullList.withSize(getContainerSize(), ItemStack.EMPTY));
+        setItems(NonNullList.withSize(getContainerSize(), ItemStack.EMPTY));
     }
 
     public void tick(boolean validBlock, boolean validMiddle, int mainHeight) {

@@ -30,6 +30,8 @@ import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.phys.BlockHitResult;
 import org.jetbrains.annotations.Nullable;
+import com.mohistmc.academy.world.block.entity.BaseNodeBlockEntity;
+import net.minecraft.world.item.ItemStack;
 
 public class NodeBasic extends BaseEntityBlock {
     public static final MapCodec<NodeBasic> CODEC = simpleCodec(NodeBasic::new);
@@ -65,9 +67,9 @@ public class NodeBasic extends BaseEntityBlock {
     }
 
     @Override
-    public void setPlacedBy(Level level, BlockPos pos, BlockState state, @org.jetbrains.annotations.Nullable LivingEntity placer, net.minecraft.world.item.ItemStack stack) {
+    public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
         super.setPlacedBy(level, pos, state, placer, stack);
-        if (placer != null && level.getBlockEntity(pos) instanceof com.mohistmc.academy.world.block.entity.BaseNodeBlockEntity be) {
+        if (placer != null && level.getBlockEntity(pos) instanceof BaseNodeBlockEntity be) {
             be.setOwnerUUID(placer.getUUID());
         }
     }

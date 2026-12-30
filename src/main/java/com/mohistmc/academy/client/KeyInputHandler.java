@@ -6,6 +6,7 @@ import com.mohistmc.academy.client.gui.SkillSlotGui;
 import com.mohistmc.academy.client.sound.ClientSoundUtils;
 import com.mohistmc.academy.network.SkillKeyDownPacket;
 import com.mohistmc.academy.network.SkillKeyUpPacket;
+import com.mohistmc.academy.network.SwitchPresetPacket;
 import com.mohistmc.academy.network.ToggleAbilityPacket;
 import com.mohistmc.academy.network.UseSkillPacket;
 import com.mohistmc.academy.skill.AcademyAttachments;
@@ -26,6 +27,7 @@ import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.settings.KeyConflictContext;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.lwjgl.glfw.GLFW;
+import net.neoforged.neoforge.client.event.InputEvent.Key;
 
 @EventBusSubscriber(modid = AcademyCraft.MODID, value = Dist.CLIENT)
 public class KeyInputHandler {
@@ -132,7 +134,7 @@ public class KeyInputHandler {
      * 避免 consumeClick() 在长按期间因 GLFW_REPEAT 累积导致状态不同步。
      */
     @SubscribeEvent
-    public static void onKeyInput(net.neoforged.neoforge.client.event.InputEvent.Key event) {
+    public static void onKeyInput(Key event) {
         if (event.getAction() != GLFW.GLFW_PRESS) return;
 
         Minecraft mc = Minecraft.getInstance();
@@ -144,7 +146,7 @@ public class KeyInputHandler {
                 if (data.isTerminalInstalled()) {
                     mc.setScreen(new DataTerminalGui());
                 } else {
-                    mc.player.displayClientMessage(Component.literal("§7[数据终端] §c尚未安装数据终端，请使用数据终端安装。"), true);
+                    mc.player.displayClientMessage(Component.translatable("chat.academy.terminal.need_installer"), true);
                 }
             }
             return;
@@ -171,12 +173,12 @@ public class KeyInputHandler {
         if (!data.isAbilityActive()) {
             for (KeyMapping key : SKILL_KEYS) {
                 if (key.consumeClick()) {
-                    mc.player.displayClientMessage(Component.literal("§c能力未激活，按 " + TOGGLE_ABILITY.getTranslatedKeyMessage().getString() + " 开启"), true);
+                    mc.player.displayClientMessage(Component.translatable("chat.academy.skill.inactive_press", TOGGLE_ABILITY.getTranslatedKeyMessage().getString()), true);
                     return;
                 }
             }
             if (SWITCH_PRESET.consumeClick()) {
-                mc.player.displayClientMessage(Component.literal("§c能力未激活"), true);
+                mc.player.displayClientMessage(Component.translatable("chat.academy.skill.inactive"), true);
                 return;
             }
             return;
@@ -194,9 +196,9 @@ public class KeyInputHandler {
                 if (skillId != null && skill != null && data.canUseSkill(skill)) {
                     PacketDistributor.sendToServer(new UseSkillPacket(i));
                 } else if (skillId == null) {
-                    mc.player.displayClientMessage(Component.literal("§7槽位 " + (i + 1) + " 未装备技能"), true);
+                    mc.player.displayClientMessage(Component.translatable("chat.academy.slot.not_equipped", i + 1), true);
                 } else {
-                    mc.player.displayClientMessage(Component.literal("§c技能无法使用"), true);
+                    mc.player.displayClientMessage(Component.translatable("gui.academy.skill.cannot_use"), true);
                     ClientSoundUtils.playClient(AcademySounds.ABILITY_DENY, SoundSource.MASTER, 0.4f, 1.0f);
                 }
                 return;
@@ -205,9 +207,8 @@ public class KeyInputHandler {
 
         if (SWITCH_PRESET.consumeClick()) {
             int next = (data.getCurrentPresetIndex() + 1) % PlayerAbilityData.PRESET_COUNT;
-            data.setCurrentPreset(next);
-            data.syncTo(mc.player);
-            mc.player.displayClientMessage(Component.literal("§a切换预设: " + (next + 1)), true);
+            PacketDistributor.sendToServer(new SwitchPresetPacket(next));
+            mc.player.displayClientMessage(Component.translatable("chat.academy.preset.switched", next + 1), true);
             ClientSoundUtils.playClient(AcademySounds.ABILITY_PRESET_SWITCH, SoundSource.MASTER, 0.5f, 1.0f);
         }
     }

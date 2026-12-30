@@ -28,14 +28,14 @@ public abstract class BaseApp extends AcademyItem {
 
         if (!data.isTerminalInstalled()) {
             if (level.isClientSide()) {
-                player.displayClientMessage(Component.literal("§7[数据终端] §c尚未安装数据终端，请先使用数据终端安装器。"), true);
+                player.displayClientMessage(Component.translatable("chat.academy.terminal.install_first"), true);
             }
             return InteractionResultHolder.fail(stack);
         }
 
         if (data.hasApp(getAppId())) {
             if (level.isClientSide()) {
-                player.displayClientMessage(Component.literal("§7[数据终端] §c该APP已安装，无需重复安装。"), true);
+                player.displayClientMessage(Component.translatable("chat.academy.terminal.app_installed"), true);
             }
             return InteractionResultHolder.fail(stack);
         }
@@ -49,7 +49,7 @@ public abstract class BaseApp extends AcademyItem {
 
         if (level.isClientSide()) {
             String appName = Component.translatable(getDescriptionId()).getString();
-            player.displayClientMessage(Component.literal("§7[数据终端] §aAPP \"" + appName + "\" 安装成功！"), false);
+            player.displayClientMessage(Component.translatable("chat.academy.terminal.app_installed_ok", appName), false);
         }
 
         return InteractionResultHolder.consume(stack);
@@ -57,7 +57,7 @@ public abstract class BaseApp extends AcademyItem {
 
     @Override
     public void appendHoverText(ItemStack itemStack, Item.TooltipContext p_333372_, List<Component> components, TooltipFlag tooltipFlag) {
-        components.add(Component.literal("§7右键安装至数据终端").withStyle(ChatFormatting.GRAY));
+        components.add(Component.translatable("chat.academy.terminal.right_click_install").withStyle(ChatFormatting.GRAY));
     }
 
     @Override

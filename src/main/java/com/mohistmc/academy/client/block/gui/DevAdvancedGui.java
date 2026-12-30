@@ -51,7 +51,7 @@ public class DevAdvancedGui extends AcademyBaseUI<DevAdvancedMenu> {
         int guiTop = (this.height - 187) / 2;
 
         // 标题
-        graphics.drawString(this.font, "§l高级能力开发机", guiLeft + 8, guiTop + 5, 0xFF00bcd4);
+        graphics.drawString(this.font, Component.translatable("gui.academy.dev.title").getString(), guiLeft + 8, guiTop + 5, 0xFF00bcd4);
 
         // 控制台区域
         int consoleX = guiLeft + 8;
@@ -63,13 +63,13 @@ public class DevAdvancedGui extends AcademyBaseUI<DevAdvancedMenu> {
         // 控制台内容
         BlockEntity be = this.inv.player.level().getBlockEntity(this.menu.pos);
         if (be instanceof DevAdvancedBlockEntity dev) {
-            String status = dev.isReadyForReset() ? "§a[就绪] 可以重置" : "§e[待机] 放入线圈和因子";
+            String status = dev.isReadyForReset() ? Component.translatable("gui.academy.dev.ready").getString() : Component.translatable("gui.academy.dev.standby").getString();
             graphics.drawString(this.font, status, consoleX + 4, consoleY + 4, 0xFFcccccc);
 
             boolean hasCoil = dev.hasCoil();
             boolean hasFactor = dev.hasFactor();
-            String coilStatus = hasCoil ? "§a✓ 线圈" : "§c✗ 线圈";
-            String factorStatus = hasFactor ? "§a✓ 因子" : "§c✗ 因子";
+            String coilStatus = hasCoil ? Component.translatable("gui.academy.dev.coil_ok").getString() : Component.translatable("gui.academy.dev.coil_missing").getString();
+            String factorStatus = hasFactor ? Component.translatable("gui.academy.dev.factor_ok").getString() : Component.translatable("gui.academy.dev.factor_missing").getString();
             graphics.drawString(this.font, coilStatus, consoleX + 4, consoleY + 16, 0xFFcccccc);
             graphics.drawString(this.font, factorStatus, consoleX + 60, consoleY + 16, 0xFFcccccc);
         }
@@ -80,7 +80,7 @@ public class DevAdvancedGui extends AcademyBaseUI<DevAdvancedMenu> {
         graphics.drawString(this.font, prompt, consoleX + 4, inputY, 0xFF00ff00);
 
         // 提示文字
-        graphics.drawString(this.font, "§7输入 'learn' 学习技能 | 'reset' 重置能力", consoleX + 4, inputY + 14, 0xFF888888);
+        graphics.drawString(this.font, Component.translatable("gui.academy.dev.console_hint").getString(), consoleX + 4, inputY + 14, 0xFF888888);
 
         RenderSystem.disableBlend();
 

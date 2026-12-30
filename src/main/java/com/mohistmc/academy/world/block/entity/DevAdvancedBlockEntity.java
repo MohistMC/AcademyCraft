@@ -12,6 +12,7 @@ import net.minecraft.core.NonNullList;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
+import com.mohistmc.academy.world.item.BaseFactor;
 
 /**
  * 高级能力开发机方块实体 —— 支持物品槽(线圈+因子)和 IF 能量接收。
@@ -20,7 +21,7 @@ import net.minecraft.world.level.block.state.BlockState;
 public class DevAdvancedBlockEntity extends AcademyContainerBlockEntity
         implements IFEnergyStorage, IDevStructure, IWirelessReceiver {
 
-    public static final int MAX_ENERGY = 10000;
+    public static final int MAX_ENERGY = 200000;
     private static final double MAX_BANDWIDTH = 50;
 
     private int energy = 0;
@@ -47,7 +48,7 @@ public class DevAdvancedBlockEntity extends AcademyContainerBlockEntity
     /** 是否有能力诱导因子 */
     public boolean hasFactor() {
         ItemStack factor = getItems().get(1);
-        return !factor.isEmpty() && factor.getItem() instanceof com.mohistmc.academy.world.item.BaseFactor;
+        return !factor.isEmpty() && factor.getItem() instanceof BaseFactor;
     }
 
     /** 是否满足重置条件 */

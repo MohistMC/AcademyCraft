@@ -19,6 +19,7 @@ import com.mohistmc.academy.network.SetSkillSlotPacket;
 import com.mohistmc.academy.network.SkillKeyDownPacket;
 import com.mohistmc.academy.network.SkillKeyUpPacket;
 import com.mohistmc.academy.network.StartTerminalInstallPacket;
+import com.mohistmc.academy.network.SwitchPresetPacket;
 import com.mohistmc.academy.network.SyncAbilityDataPacket;
 import com.mohistmc.academy.network.SyncChargingStatePacket;
 import com.mohistmc.academy.network.ToggleAbilityPacket;
@@ -191,6 +192,11 @@ public class AcademyCraft {
                 MetalFormerActionMessage.TYPE,
                 MetalFormerActionMessage.STREAM_CODEC,
                 MetalFormerActionMessage::handle
+        );
+        registrar.playToServer(
+                SwitchPresetPacket.TYPE,
+                SwitchPresetPacket.STREAM_CODEC,
+                SwitchPresetPacket::handle
         );
     }
 }

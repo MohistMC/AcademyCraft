@@ -1,11 +1,9 @@
 package com.mohistmc.academy.network;
 
 import com.mohistmc.academy.AcademyCraft;
-import com.mohistmc.academy.client.gui.SkillTreeGui;
-import com.mohistmc.academy.world.block.DevMachineType;
+import com.mohistmc.academy.client.ClientPacketHandlers;
 import io.netty.buffer.ByteBuf;
 import java.util.Optional;
-import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -38,9 +36,7 @@ public record OpenDevGuiPacket(int typeOrdinal, int energy, int maxEnergy, Optio
     public static void handle(OpenDevGuiPacket packet, IPayloadContext context) {
         context.enqueueWork(() -> {
             if (context.player().level().isClientSide()) {
-                DevMachineType devType = DevMachineType.fromOrdinal(packet.typeOrdinal());
-                BlockPos pos = packet.mainPos().orElse(null);
-                Minecraft.getInstance().setScreen(new SkillTreeGui(false, false, devType, packet.energy(), packet.maxEnergy(), pos));
+                ClientPacketHandlers.openDevGui(packet);
             }
         });
     }

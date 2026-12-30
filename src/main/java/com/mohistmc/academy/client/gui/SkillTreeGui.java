@@ -20,6 +20,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 import net.neoforged.neoforge.network.PacketDistributor;
+import net.minecraft.network.chat.Style;
 
 @OnlyIn(Dist.CLIENT)
 public class SkillTreeGui extends AcademyScreen {
@@ -182,7 +183,7 @@ public class SkillTreeGui extends AcademyScreen {
         Minecraft mc = Minecraft.getInstance();
         PlayerAbilityData data = mc.player != null ? mc.player.getData(AcademyAttachments.PLAYER_ABILITY) : null;
         if (data != null && !data.hasAbility()) {
-            String msg = "尚未获得能力，请先使用能力诱导因子。";
+            String msg = Component.translatable("gui.academy.tree.no_ability").getString();
             graphics.drawString(this.font, msg, this.guiLeft + (guiWidth - this.font.width(msg)) / 2,
                     this.guiTop + guiHeight / 2 - 4, AcademyColors.TEXT_SECONDARY);
         }
@@ -225,14 +226,14 @@ public class SkillTreeGui extends AcademyScreen {
         if (!fromTerminal && devType != null) {
             int minY = panelTop + panelHeight - 54 - 4;
             if (y < minY) y = minY;
-            Component title = Component.literal(devType.displayName + "开发机").withStyle(
-                    net.minecraft.network.chat.Style.EMPTY.withBold(true));
+            Component title = Component.literal(Component.translatable("gui.academy.tree.title_suffix", devType.displayName().getString()).getString()).withStyle(
+                    Style.EMPTY.withBold(true));
             graphics.drawString(this.font, title, panelLeft + 5, y - 2, AcademyColors.TEXT);
             y += 10;
-            y = GuiUtils.drawProgressBar(graphics, this.font, panelLeft + 5, y, panelWidth - 10, "IF能量",
+            y = GuiUtils.drawProgressBar(graphics, this.font, panelLeft + 5, y, panelWidth - 10, Component.translatable("gui.academy.tree.if_energy").getString(),
                     energy, maxEnergy, 0xFFf1c40f, AcademyColors.PROGRESS_BG);
             y += 4;
-            y = GuiUtils.drawProgressBar(graphics, this.font, panelLeft + 5, y, panelWidth - 10, "同步率",
+            y = GuiUtils.drawProgressBar(graphics, this.font, panelLeft + 5, y, panelWidth - 10, Component.translatable("gui.academy.tree.sync_rate").getString(),
                     devType.syncRate, 100, AcademyColors.INFO, AcademyColors.PROGRESS_BG);
         }
     }
@@ -337,43 +338,43 @@ public class SkillTreeGui extends AcademyScreen {
         }
 
         tooltip.add(Component.empty());
-        tooltip.add(Component.literal("§f等级: " + skill.getLevel() + "  类型: " + (skill.getType() == SkillType.PASSIVE ? "被动" : "主动")));
+        tooltip.add(Component.translatable("gui.academy.skill.level_type", skill.getLevel(), skill.getType() == SkillType.PASSIVE ? Component.translatable("gui.academy.skill.passive") : Component.translatable("gui.academy.skill.active")));
         if (skill.getBaseCpCost() > 0) {
-            tooltip.add(Component.literal("§b计算力: " + (int) skill.getBaseCpCost() + "  §c过载: " + (int) skill.getBaseOverload()));
+            tooltip.add(Component.translatable("gui.academy.skill.cp_overload", (int) skill.getBaseCpCost(), (int) skill.getBaseOverload()));
         }
 
         if (hoveredNode.learned) {
             // 已学习状态
-            tooltip.add(Component.literal("§a[已学习]"));
+            tooltip.add(Component.translatable("gui.academy.skill.learned"));
             if (!hoveredNode.isPassive) {
                 float prof = data.getProficiency(skill.getId());
-                tooltip.add(Component.literal("§e熟练度: " + String.format("%.1f%%", prof * 100)));
+                tooltip.add(Component.translatable("gui.academy.skill.proficiency", String.format("%.1f%%", prof * 100)));
             }
             // 开发机能量不足时追加提示
             if (!fromTerminal && devType != null && energy <= 0) {
-                tooltip.add(Component.literal("§c[开发机能量不足] 该技能暂不可用"));
+                tooltip.add(Component.translatable("gui.academy.skill.low_energy_use"));
             }
         } else if (hoveredNode.canLearn) {
             // 可学习状态
             if (readOnly) {
-                tooltip.add(Component.literal("§7[仅查看] 请使用开发机学习"));
+                tooltip.add(Component.translatable("gui.academy.skill.view_only"));
             } else if (skill.getLevel() > devType.maxLevel) {
-                tooltip.add(Component.literal("§c[同步率不足] 该开发机无法支持此等级技能"));
+                tooltip.add(Component.translatable("gui.academy.skill.low_sync"));
             } else if (!fromTerminal && devType != null && energy <= 0) {
                 // 能量不足时优先提示
-                tooltip.add(Component.literal("§c[开发机能量不足] 暂无法学习该技能"));
+                tooltip.add(Component.translatable("gui.academy.skill.low_energy_learn"));
             } else {
-                int cost = devType.applySyncRate(100 + skill.getLevel() * 50);
-                tooltip.add(Component.literal("§b[点击学习] 消耗: " + cost + " IF"));
+                int cost = devType.getLearnCost(skill.getLevel());
+                tooltip.add(Component.translatable("gui.academy.skill.click_learn", cost));
             }
         } else {
             // 未解锁状态
-            tooltip.add(Component.literal("§c[未解锁]"));
+            tooltip.add(Component.translatable("gui.academy.skill.locked"));
             for (Skill.Prerequisite prereq : skill.getPrerequisites()) {
                 String prereqId = prereq.skillId();
                 if (prereqId.startsWith("any_level_")) {
                     int reqLv = Integer.parseInt(prereqId.substring("any_level_".length()));
-                    tooltip.add(Component.literal("§7  需要任意 Lv." + reqLv + " 技能"));
+                    tooltip.add(Component.translatable("gui.academy.skill.req_any_level", reqLv));
                 } else {
                     String prereqName = Component.translatable("item.academy.factor_" + skill.getCategory().id() + "." + prereqId).getString();
                     boolean met = data.hasLearnedSkill(prereqId) && data.getProficiency(prereqId) >= prereq.proficiencyRequired();
@@ -404,7 +405,7 @@ public class SkillTreeGui extends AcademyScreen {
             if (!fromTerminal && devType != null && energy <= 0) {
                 return true;
             }
-            PacketDistributor.sendToServer(new LearnSkillPacket(hoveredNode.skill.getId(), devType.ordinal(), java.util.Optional.ofNullable(devPos)));
+            PacketDistributor.sendToServer(new LearnSkillPacket(hoveredNode.skill.getId(), devType.ordinal(), Optional.ofNullable(devPos)));
             return true;
         }
         if (maxScroll > 0) {

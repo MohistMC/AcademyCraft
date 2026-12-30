@@ -9,6 +9,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import com.mohistmc.academy.energy.api.block.IWirelessMatrix;
+import com.mohistmc.academy.energy.api.block.IWirelessNode;
 
 /**
  * 无线能源系统入口 —— 监听服务端 tick，驱动所有网络和节点连接的更新。
@@ -33,7 +35,7 @@ public class WirelessSystem {
 
     /** 创建无线网络 */
     public static boolean createNetwork(ServerLevel level,
-                                         com.mohistmc.academy.energy.api.block.IWirelessMatrix matrix,
+                                         IWirelessMatrix matrix,
                                          String ssid, String password) {
         WiWorldData data = WiWorldData.get(level);
         return data.createNetwork(matrix, ssid, password);
@@ -41,8 +43,8 @@ public class WirelessSystem {
 
     /** 节点加入网络 */
     public static boolean linkNode(ServerLevel level,
-                                    com.mohistmc.academy.energy.api.block.IWirelessMatrix matrix,
-                                    com.mohistmc.academy.energy.api.block.IWirelessNode node,
+                                    IWirelessMatrix matrix,
+                                    IWirelessNode node,
                                     String password) {
         WiWorldData data = WiWorldData.get(level);
         WirelessNet net = data.getNetwork(matrix);
@@ -52,7 +54,7 @@ public class WirelessSystem {
 
     /** 发电机加入节点 */
     public static boolean linkGenerator(ServerLevel level,
-                                         com.mohistmc.academy.energy.api.block.IWirelessNode node,
+                                         IWirelessNode node,
                                          IWirelessGenerator gen,
                                          boolean needAuth, String password) {
         WiWorldData data = WiWorldData.get(level);
@@ -65,7 +67,7 @@ public class WirelessSystem {
 
     /** 接收器加入节点 */
     public static boolean linkReceiver(ServerLevel level,
-                                        com.mohistmc.academy.energy.api.block.IWirelessNode node,
+                                        IWirelessNode node,
                                         IWirelessReceiver rec,
                                         boolean needAuth, String password) {
         WiWorldData data = WiWorldData.get(level);
@@ -78,7 +80,7 @@ public class WirelessSystem {
 
     /** 获取节点连接信息 */
     public static NodeConn getNodeConnection(ServerLevel level,
-                                               com.mohistmc.academy.energy.api.block.IWirelessNode node) {
+                                               IWirelessNode node) {
         WiWorldData data = WiWorldData.getNonCreate(level);
         if (data == null) return null;
         return data.getNodeConnection(node);
@@ -86,7 +88,7 @@ public class WirelessSystem {
 
     /** 获取节点所属网络 */
     public static WirelessNet getNetwork(ServerLevel level,
-                                           com.mohistmc.academy.energy.api.block.IWirelessNode node) {
+                                           IWirelessNode node) {
         WiWorldData data = WiWorldData.getNonCreate(level);
         if (data == null) return null;
         return data.getNetwork(node);

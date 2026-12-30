@@ -85,7 +85,7 @@ public abstract class AcademyMenu extends AbstractContainerMenu {
             }
 
             @Override
-            public boolean mayPickup(net.minecraft.world.entity.player.Player player) {
+            public boolean mayPickup(Player player) {
                 return slot.mayPickup(player);
             }
         };

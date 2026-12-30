@@ -27,7 +27,7 @@ public class TerminalInstaller extends AcademyItem {
 
         if (data.isTerminalInstalled()) {
             if (level.isClientSide()) {
-                player.displayClientMessage(Component.literal("§7[数据终端] §c你已经安装过数据终端了。"), true);
+                player.displayClientMessage(Component.translatable("chat.academy.terminal.already_installed"), true);
             }
             return InteractionResultHolder.fail(stack);
         }
@@ -47,7 +47,7 @@ public class TerminalInstaller extends AcademyItem {
 
     @Override
     public void appendHoverText(ItemStack stack, Item.TooltipContext context, List<Component> components, TooltipFlag flag) {
-        components.add(Component.literal("§7右键安装数据终端"));
-        components.add(Component.literal("§7安装后可按 Alt 打开终端界面"));
+        components.add(Component.translatable("chat.academy.terminal.right_click"));
+        components.add(Component.translatable("chat.academy.terminal.hint_alt"));
     }
 }

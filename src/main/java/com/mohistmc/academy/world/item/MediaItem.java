@@ -30,7 +30,7 @@ public abstract class MediaItem extends AcademyItem {
 
         if (!MediaTrackRegistry.isRegistered(getMediaId())) {
             if (level.isClientSide()) {
-                player.displayClientMessage(Component.literal("§7[媒体播放器] §c曲目未注册: " + getMediaId()), true);
+                player.displayClientMessage(Component.translatable("chat.academy.media.unregistered_full", getMediaId()), true);
             }
             return InteractionResultHolder.fail(stack);
         }
@@ -39,21 +39,21 @@ public abstract class MediaItem extends AcademyItem {
 
         if (!data.isTerminalInstalled()) {
             if (level.isClientSide()) {
-                player.displayClientMessage(Component.literal("§7[数据终端] §c尚未安装数据终端。"), true);
+                player.displayClientMessage(Component.translatable("chat.academy.media.terminal_missing"), true);
             }
             return InteractionResultHolder.fail(stack);
         }
 
         if (!data.hasApp(AppRegistry.MEDIA_PLAYER)) {
             if (level.isClientSide()) {
-                player.displayClientMessage(Component.literal("§7[数据终端] §c尚未安装媒体播放器APP。"), true);
+                player.displayClientMessage(Component.translatable("chat.academy.media.app_missing"), true);
             }
             return InteractionResultHolder.fail(stack);
         }
 
         if (data.hasLoadedMedia(getMediaId())) {
             if (level.isClientSide()) {
-                player.displayClientMessage(Component.literal("§7[媒体播放器] §c该曲目已加载，无需重复加载。"), true);
+                player.displayClientMessage(Component.translatable("chat.academy.media.already_loaded"), true);
             }
             return InteractionResultHolder.fail(stack);
         }
@@ -63,7 +63,7 @@ public abstract class MediaItem extends AcademyItem {
 
         if (level.isClientSide()) {
             String name = Component.translatable(getDescriptionId()).getString();
-            player.displayClientMessage(Component.literal("§7[媒体播放器] §a已加载: " + name), false);
+            player.displayClientMessage(Component.translatable("chat.academy.media.loaded_full", name), false);
         }
 
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
@@ -72,6 +72,6 @@ public abstract class MediaItem extends AcademyItem {
     @Override
     public void appendHoverText(ItemStack stack, Item.TooltipContext context, List<Component> components, TooltipFlag flag) {
         super.appendHoverText(stack, context, components, flag);
-        components.add(Component.literal("§7右键加载至媒体播放器").withStyle(ChatFormatting.GRAY));
+        components.add(Component.translatable("chat.academy.media.right_click").withStyle(ChatFormatting.GRAY));
     }
 }

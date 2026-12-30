@@ -13,6 +13,8 @@ import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.Level;
+import com.mojang.serialization.Codec;
+import java.util.Locale;
 
 /**
  * 金属成型机配方 —— 数据驱动（JSON 配方文件），按模式匹配输入输出。
@@ -95,12 +97,12 @@ public class MetalFormingRecipe implements Recipe<MetalFormingRecipeInput> {
     public static class Serializer implements RecipeSerializer<MetalFormingRecipe> {
 
         private static final MapCodec<MetalFormingRecipe> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
-                com.mojang.serialization.Codec.STRING.fieldOf("mode").forGetter(r -> r.mode.name().toLowerCase(java.util.Locale.ROOT)),
+                Codec.STRING.fieldOf("mode").forGetter(r -> r.mode.name().toLowerCase(Locale.ROOT)),
                 Ingredient.CODEC.fieldOf("input").forGetter(r -> r.input),
-                com.mojang.serialization.Codec.INT.optionalFieldOf("count", 1).forGetter(r -> r.inputCount),
+                Codec.INT.optionalFieldOf("count", 1).forGetter(r -> r.inputCount),
                 ItemStack.CODEC.fieldOf("output").forGetter(r -> r.output)
         ).apply(instance, (mode, input, count, output) ->
-                new MetalFormingRecipe(MetalFormerRecipes.Mode.valueOf(mode.toUpperCase(java.util.Locale.ROOT)), input, count, output)));
+                new MetalFormingRecipe(MetalFormerRecipes.Mode.valueOf(mode.toUpperCase(Locale.ROOT)), input, count, output)));
 
         private static final StreamCodec<RegistryFriendlyByteBuf, MetalFormingRecipe> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.STRING_UTF8, r -> r.mode.name(),

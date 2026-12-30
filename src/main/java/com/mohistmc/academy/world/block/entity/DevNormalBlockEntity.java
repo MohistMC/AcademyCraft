@@ -11,7 +11,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
 public class DevNormalBlockEntity extends BlockEntity implements IFEnergyStorage, IDevStructure {
-    public static final int MAX_ENERGY = 5000;
+    public static final int MAX_ENERGY = 50000;
     private int energy = 0;
     private UUID structureId;
 

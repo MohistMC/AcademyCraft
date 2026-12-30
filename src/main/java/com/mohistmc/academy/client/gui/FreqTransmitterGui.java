@@ -48,18 +48,18 @@ public class FreqTransmitterGui extends Screen {
         graphics.fill(guiLeft, guiTop + GUI_HEIGHT - 1, guiLeft + GUI_WIDTH, guiTop + GUI_HEIGHT, COLOR_ACCENT);
 
         // 标题
-        String title = "§l频率变送器";
+        String title = Component.translatable("gui.academy.freq.title").getString();
         graphics.drawString(this.font, title, guiLeft + 8, guiTop + 8, COLOR_TITLE);
 
         // 使用说明
         int y = guiTop + 32;
-        graphics.drawString(this.font, "§b使用说明:", guiLeft + 8, y, COLOR_TEXT);
+        graphics.drawString(this.font, Component.translatable("gui.academy.freq.help").getString(), guiLeft + 8, y, COLOR_TEXT);
         y += 14;
-        graphics.drawString(this.font, "§71. 右击无线节点以选择", guiLeft + 12, y, COLOR_TEXT);
+        graphics.drawString(this.font, Component.translatable("gui.academy.freq.step1").getString(), guiLeft + 12, y, COLOR_TEXT);
         y += 12;
-        graphics.drawString(this.font, "§72. 右击机器以完成连接", guiLeft + 12, y, COLOR_TEXT);
+        graphics.drawString(this.font, Component.translatable("gui.academy.freq.step2").getString(), guiLeft + 12, y, COLOR_TEXT);
         y += 12;
-        graphics.drawString(this.font, "§73. 节点名称和密码可在节点GUI中设置", guiLeft + 12, y, COLOR_TEXT);
+        graphics.drawString(this.font, Component.translatable("gui.academy.freq.step3").getString(), guiLeft + 12, y, COLOR_TEXT);
         y += 16;
 
         // 当前状态

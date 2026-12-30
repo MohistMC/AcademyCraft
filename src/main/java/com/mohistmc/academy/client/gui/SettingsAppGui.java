@@ -38,35 +38,35 @@ public class SettingsAppGui extends AcademyScreen {
 
     private void buildRows() {
         rows.clear();
-        rows.add(new SettingRow("快捷键设置", "", RowType.HEADER));
-        rows.add(new SettingRow("技能槽界面",
+        rows.add(new SettingRow(Component.translatable("gui.academy.settings.keys").getString(), "", RowType.HEADER));
+        rows.add(new SettingRow(Component.translatable("gui.academy.settings.slot_gui").getString(),
                 KeyInputHandler.OPEN_SKILL_SLOT.getTranslatedKeyMessage().getString(), RowType.INFO));
-        rows.add(new SettingRow("激活/关闭能力",
+        rows.add(new SettingRow(Component.translatable("gui.academy.settings.toggle_ability").getString(),
                 KeyInputHandler.TOGGLE_ABILITY.getTranslatedKeyMessage().getString(), RowType.INFO));
-        rows.add(new SettingRow("切换预设组",
+        rows.add(new SettingRow(Component.translatable("gui.academy.settings.switch_preset").getString(),
                 KeyInputHandler.SWITCH_PRESET.getTranslatedKeyMessage().getString(), RowType.INFO));
 
         for (int i = 0; i < KeyInputHandler.getSkillKeys().length; i++) {
-            rows.add(new SettingRow("技能槽 " + (i + 1),
+            rows.add(new SettingRow(Component.translatable("gui.academy.settings.slot", i + 1).getString(),
                     KeyInputHandler.getSkillKeys()[i].getTranslatedKeyMessage().getString(), RowType.INFO));
         }
 
         rows.add(new SettingRow("", "", RowType.SEPARATOR));
-        rows.add(new SettingRow("能力信息", "", RowType.HEADER));
+        rows.add(new SettingRow(Component.translatable("gui.academy.settings.ability_info").getString(), "", RowType.HEADER));
 
         Minecraft mc = Minecraft.getInstance();
         if (mc.player != null) {
             PlayerAbilityData data = mc.player.getData(AcademyAttachments.PLAYER_ABILITY);
             if (data.hasAbility()) {
                 String abilityName = Component.translatable("item.academy.factor_" + data.getCurrentAbility().id()).getString();
-                rows.add(new SettingRow("当前能力", abilityName, RowType.INFO));
-                rows.add(new SettingRow("能力等级", "Lv." + data.getPlayerLevel(), RowType.INFO));
-                rows.add(new SettingRow("计算力", String.format("%.0f / %.0f", data.getCurrentCp(), data.getMaxCp()), RowType.INFO));
-                rows.add(new SettingRow("过载值", String.format("%.0f / %.0f", data.getCurrentOverload(), data.getMaxOverload()), RowType.INFO));
-                rows.add(new SettingRow("已学技能", data.getLearnedSkills().size() + " 个", RowType.INFO));
-                rows.add(new SettingRow("能力状态", data.isAbilityActive() ? "已激活" : "未激活", RowType.STATUS));
+                rows.add(new SettingRow(Component.translatable("gui.academy.settings.current_ability").getString(), abilityName, RowType.INFO));
+                rows.add(new SettingRow(Component.translatable("gui.academy.settings.ability_level").getString(), "Lv." + data.getPlayerLevel(), RowType.INFO));
+                rows.add(new SettingRow(Component.translatable("gui.academy.settings.cp").getString(), String.format("%.0f / %.0f", data.getCurrentCp(), data.getMaxCp()), RowType.INFO));
+                rows.add(new SettingRow(Component.translatable("gui.academy.settings.overload").getString(), String.format("%.0f / %.0f", data.getCurrentOverload(), data.getMaxOverload()), RowType.INFO));
+                rows.add(new SettingRow(Component.translatable("gui.academy.settings.learned").getString(), Component.translatable("gui.academy.settings.count", data.getLearnedSkills().size()).getString(), RowType.INFO));
+                rows.add(new SettingRow(Component.translatable("gui.academy.settings.status").getString(), data.isAbilityActive() ? Component.translatable("gui.academy.settings.active").getString() : Component.translatable("gui.academy.settings.inactive").getString(), RowType.STATUS));
             } else {
-                rows.add(new SettingRow("当前能力", "尚未获得能力", RowType.INFO));
+                rows.add(new SettingRow(Component.translatable("gui.academy.settings.current_ability").getString(), Component.translatable("gui.academy.settings.no_ability").getString(), RowType.INFO));
             }
         }
     }
@@ -123,7 +123,7 @@ public class SettingsAppGui extends AcademyScreen {
                 graphics.drawString(this.font, row.label, guiLeft + 10, rowY + 6, AcademyColors.TEXT);
                 int valW = this.font.width(row.value);
                 int valColor = row.type == RowType.STATUS
-                        ? (row.value.contains("已激活") ? AcademyColors.SUCCESS : AcademyColors.ERROR)
+                        ? (row.value.equals(Component.translatable("gui.academy.settings.active").getString()) ? AcademyColors.SUCCESS : AcademyColors.ERROR)
                         : AcademyColors.TEXT_SECONDARY;
                 graphics.drawString(this.font, row.value, guiLeft + GUI_WIDTH - valW - 10, rowY + 6, valColor);
             }

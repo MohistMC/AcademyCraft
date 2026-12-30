@@ -51,38 +51,37 @@ public record LearnSkillPacket(String skillId, int typeOrdinal, Optional<BlockPo
 
             AbilityCategory cat = data.getCurrentAbility();
             if (cat == null) {
-                player.sendSystemMessage(Component.literal("§c请先选择能力职业"));
+                player.sendSystemMessage(Component.translatable("chat.academy.learn.no_category"));
                 return;
             }
 
             Skill skill = SkillRegistry.getSkill(cat, packet.skillId());
             if (skill == null) {
-                player.sendSystemMessage(Component.literal("§c未知技能: " + packet.skillId()));
+                player.sendSystemMessage(Component.translatable("chat.academy.learn.unknown_skill", packet.skillId()));
                 return;
             }
 
             if (data.hasLearnedSkill(skill.getId())) {
-                player.sendSystemMessage(Component.literal("§c已学习: ").append(Component.translatable(skill.getTranslationKey())));
+                player.sendSystemMessage(Component.translatable("chat.academy.learn.already_learned").append(Component.translatable(skill.getTranslationKey())));
                 return;
             }
 
             if (!data.canLearnSkill(skill)) {
-                player.sendSystemMessage(Component.literal("§c前置条件未满足: ").append(Component.translatable(skill.getTranslationKey())));
+                player.sendSystemMessage(Component.translatable("chat.academy.learn.prereq").append(Component.translatable(skill.getTranslationKey())));
                 return;
             }
 
             if (skill.getLevel() > devType.maxLevel) {
-                player.sendSystemMessage(Component.literal("§c同步率不足，该开发机无法支持 Lv." + skill.getLevel() + " 技能"));
+                player.sendSystemMessage(Component.translatable("chat.academy.learn.low_sync_full", skill.getLevel()));
                 return;
             }
 
-            int baseCost = getSkillCost(skill);
-            int actualCost = devType.applySyncRate(baseCost);
+            int actualCost = devType.getLearnCost(skill.getLevel());
 
             BlockPos devPos = packet.devPos().orElse(null);
             boolean success = consumeEnergy(player, devType, actualCost, devPos);
             if (!success) {
-                player.sendSystemMessage(Component.literal("§c能量不足! 需要 " + actualCost + " IF"));
+                player.sendSystemMessage(Component.translatable("chat.academy.learn.low_energy_full", actualCost));
                 return;
             }
 
@@ -100,12 +99,12 @@ public record LearnSkillPacket(String skillId, int typeOrdinal, Optional<BlockPo
             int newLevel = data.computeEffectiveLevel();
             if (newLevel > data.getPlayerLevel()) {
                 data.setPlayerLevel(newLevel);
-                player.sendSystemMessage(Component.literal("§a等级提升! 当前等级 " + newLevel));
+                player.sendSystemMessage(Component.translatable("chat.academy.learn.level_up_full", newLevel));
             }
 
             data.syncTo(player);
-            player.sendSystemMessage(Component.literal("§a已学习: ").append(Component.translatable(skill.getTranslationKey())));
-            player.sendSystemMessage(Component.literal("§7消耗能量: " + actualCost + " IF (" + devType.displayName + " 同步率 " + devType.syncRate + "%)"));
+            player.sendSystemMessage(Component.translatable("gui.academy.skill.learned_prefix").append(Component.translatable(skill.getTranslationKey())));
+            player.sendSystemMessage(Component.translatable("chat.academy.learn.energy_cost_full", actualCost, devType.displayName(), devType.syncRate));
         });
     }
 
@@ -134,10 +133,6 @@ public record LearnSkillPacket(String skillId, int typeOrdinal, Optional<BlockPo
             storage.extractEnergy(cost, false);
             return true;
         }
-    }
-
-    private static int getSkillCost(Skill skill) {
-        return 100 + skill.getLevel() * 50;
     }
 
     public static void syncToClient(ServerPlayer player) {
