@@ -1,11 +1,6 @@
 package com.mohistmc.academy.world;
 
 import com.mohistmc.academy.AcademyCraft;
-import com.mohistmc.academy.world.block.DevAdvancedSubBlock;
-import com.mohistmc.academy.world.block.DevNormalSubBlock;
-import com.mohistmc.academy.world.block.MatrixSubBlock;
-import com.mohistmc.academy.world.block.WindGenBaseSubBlock;
-import com.mohistmc.academy.world.block.WindGenFan;
 import com.mohistmc.academy.world.item.AppFreqTransmitter;
 import com.mohistmc.academy.world.item.AppMediaPlayer;
 import com.mohistmc.academy.world.item.AppSettings;
@@ -55,7 +50,6 @@ import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.block.LiquidBlock;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
@@ -134,7 +128,6 @@ public class AcademyItems {
     public static final DeferredItem<Item> WINDGEN_BASE = ITEMS.register("windgen_base", () -> new BlockItem(AcademyBlocks.WINDGEN_BASE.get(), new Item.Properties()));
     public static final DeferredItem<Item> WINDGEN_MAIN = ITEMS.register("windgen_main", () -> new BlockItem(AcademyBlocks.WINDGEN_MAIN.get(), new Item.Properties()));
     public static final DeferredItem<Item> WINDGEN_PILLAR = ITEMS.register("windgen_pillar", () -> new BlockItem(AcademyBlocks.WINDGEN_PILLAR.get(), new Item.Properties()));
-    public static final DeferredItem<Item> WINDGEN_FAN_BLOCK = ITEMS.register("windgen_fan_block", () -> new BlockItem(AcademyBlocks.WINDGEN_FAN.get(), new Item.Properties()));
 
     public static final DeferredItem<Item> LOGO = ITEMS.register("logo", Logo::new);
 
@@ -151,8 +144,7 @@ public class AcademyItems {
                                 || (item.get() instanceof AppSettings)
                                 || item.get().getDescriptionId().contains("dev_normal_sub")
                                 || item.get().getDescriptionId().contains("dev_advanced_sub")
-                                || item.get().getDescriptionId().contains("windgen_fan_block")
-                                || item.get().getDescriptionId().contains("wingen_base_sub")
+                                || item.get().getDescriptionId().contains("windgen_main_sub")
                                 || item.get().getDescriptionId().contains("matrix_sub"))
                 ).forEach(item -> {
                     if (item.get() == ENERGY_UNIT.get()) {
@@ -167,14 +159,6 @@ public class AcademyItems {
                     }
                     output.accept(item.get());
                 });
-                AcademyBlocks.BLOCKS.getEntries().stream().filter(block ->
-                        !(block.get() instanceof DevNormalSubBlock)
-                                && !(block.get() instanceof DevAdvancedSubBlock)
-                                && !(block.get() instanceof MatrixSubBlock)
-                                && !(block.get() instanceof WindGenBaseSubBlock)
-                                && !(block.get() instanceof WindGenFan)
-                                && !(block.get() instanceof LiquidBlock)
-                ).forEach(block -> output.accept(block.get()));
             })
             .build()
     );

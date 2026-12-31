@@ -8,5 +8,6 @@
     "east": "academy:block/metal_former_right",
     "south": "academy:block/metal_former_back",
     "north": "academy:block/metal_former_front"
-  }
+  },
+  "render_type": "minecraft:translucent"
 }

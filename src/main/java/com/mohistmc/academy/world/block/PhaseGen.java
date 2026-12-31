@@ -23,21 +23,18 @@ import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
-import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.phys.BlockHitResult;
 import org.jetbrains.annotations.Nullable;
 
 public class PhaseGen extends BaseEntityBlock {
     public static final MapCodec<PhaseGen> CODEC = simpleCodec(PhaseGen::new);
-    private static final IntegerProperty WORKING = IntegerProperty.create("working", 0, 4);
-    private static final BooleanProperty LIT = BooleanProperty.create("lit");
+    public static final IntegerProperty WORKING = IntegerProperty.create("working", 0, 4);
 
     public PhaseGen(Properties properties) {
         super(properties);
         this.registerDefaultState(this.getStateDefinition().any()
-                .setValue(WORKING, 0)
-                .setValue(LIT, false));
+                .setValue(WORKING, 0));
     }
 
     @Override
@@ -47,12 +44,13 @@ public class PhaseGen extends BaseEntityBlock {
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(WORKING, LIT);
+        builder.add(WORKING);
         super.createBlockStateDefinition(builder);
     }
 
     @Override
     public InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hitResult) {
+        if (player.isShiftKeyDown()) return InteractionResult.PASS;
         if (!level.isClientSide()) {
             player.openMenu(getMenuProvider(state, level, pos), pos);
             return InteractionResult.CONSUME;
@@ -97,12 +95,7 @@ public class PhaseGen extends BaseEntityBlock {
         if (level.isClientSide) return null;
         return createTickerHelper(type, AcademyBlockEntities.PHASE_GEN.get(), (lvl, pos, st, be) -> {
             if (be instanceof PhaseGenBlockEntity pgbe) {
-                pgbe.tick();
-                boolean working = pgbe.isWorking();
-                BlockState current = lvl.getBlockState(pos);
-                if (current.getValue(LIT) != working) {
-                    lvl.setBlock(pos, current.setValue(LIT, working), 3);
-                }
+                pgbe.tick(lvl, pos, st);
             }
         });
     }

@@ -88,6 +88,16 @@ public abstract class AcademyMenu extends AbstractContainerMenu {
             public boolean mayPickup(Player player) {
                 return slot.mayPickup(player);
             }
+
+            @Override
+            public int getMaxStackSize() {
+                return slot.getMaxStackSize();
+            }
+
+            @Override
+            public int getMaxStackSize(ItemStack stack) {
+                return Math.min(slot.getMaxStackSize(), stack.getMaxStackSize());
+            }
         };
         addSlot(paged);
         container.addSlot(paged);

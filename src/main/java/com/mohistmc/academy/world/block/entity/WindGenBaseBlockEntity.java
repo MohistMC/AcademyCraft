@@ -2,67 +2,51 @@ package com.mohistmc.academy.world.block.entity;
 
 import com.mohistmc.academy.capability.EnergyItemHelper;
 import com.mohistmc.academy.capability.IFEnergyStorage;
+import com.mohistmc.academy.capability.SidedItemHandler;
 import com.mohistmc.academy.energy.api.block.IWirelessGenerator;
 import com.mohistmc.academy.world.AcademyBlockEntities;
+import com.mohistmc.academy.world.AcademyBlocks;
+import com.mohistmc.academy.world.block.WindGenBase;
+import com.mohistmc.academy.world.block.WindGenMain;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.core.NonNullList;
+import net.neoforged.neoforge.items.IItemHandler;
+import org.jetbrains.annotations.Nullable;
 
+/**
+ * 风力发电机基座 —— 对齐 1.12.2 TileWindGenBase：
+ * 1 槽能源物品, 储能 20000, 带宽 MK3=300, 发电 = lerp(0.5,1,clamp((mainY-70)/90))*15,
+ * 每 10 tick 扫描塔结构(BASE_ONLY / NO_TOP / COMPLETE / COMPLETE_NOT_WORKING)。
+ */
 public class WindGenBaseBlockEntity extends AcademyContainerBlockEntity
         implements IFEnergyStorage, IWirelessGenerator {
-    private boolean validBlock = false;
-    private boolean validMiddle = false;
 
-    private static final int GENERATION_RATE = 1;
-    private static final int MAX_STORAGE = 20000;
-    private float storedEnergy = 0.0f;
+    public static final int MIN_PILLARS = 8;
+    public static final int MAX_PILLARS = 40;
+    public static final double MAX_GENERATION_SPEED = 15.0;
+    public static final double MAX_STORAGE = 20000;
+    public static final double BANDWIDTH = 300;
 
-    public WindGenBaseBlockEntity(BlockPos p_155229_, BlockState p_155230_) {
-        super(AcademyBlockEntities.WINDGEN_BASE.get(), p_155229_, p_155230_);
-        setItems(NonNullList.withSize(getContainerSize(), ItemStack.EMPTY));
+    public enum Completeness {
+        BASE_ONLY, NO_TOP, COMPLETE, COMPLETE_NOT_WORKING
     }
 
-    public void tick(boolean validBlock, boolean validMiddle, int mainHeight) {
-        this.validBlock = validBlock;
-        this.validMiddle = validMiddle;
+    private double storedEnergy = 0.0;
+    private Completeness completeness = Completeness.BASE_ONLY;
+    @Nullable
+    private BlockPos mainPos;
+    private int scanTicker;
+    private int syncTicker;
 
-        float oldEnergy = storedEnergy;
-
-        if (validBlock) {
-            // 所处海拔越高，产生能量越多：每超出基础高度1格，发电速率+1
-            int generationRate = GENERATION_RATE + Math.max(0, mainHeight - 5);
-
-            storedEnergy = Math.min(MAX_STORAGE, storedEnergy + generationRate);
-        }
-
-        // 无论结构是否有效，都尝试用存储池中的整数能量给能源单元充能
-        int chargeAmount = (int) storedEnergy;
-        if (chargeAmount > 0) {
-            int charged = chargeEnergyUnit(chargeAmount);
-            storedEnergy -= charged;
-        }
-
-        if (oldEnergy != storedEnergy) {
-            setChanged();
-            if (level != null) {
-                level.sendBlockUpdated(getBlockPos(), getBlockState(), getBlockState(), Block.UPDATE_ALL);
-            }
-        }
-    }
-
-    /**
-     * 给槽位中的能源单元充能
-     * @param amount 充能数量
-     * @return 实际充能数量
-     */
-    private int chargeEnergyUnit(int amount) {
-        ItemStack stack = getItems().getFirst();
-        if (stack.isEmpty() || !EnergyItemHelper.isEnergyItem(stack)) return 0;
-        return EnergyItemHelper.receiveEnergy(stack, amount, false);
+    public WindGenBaseBlockEntity(BlockPos pos, BlockState state) {
+        super(AcademyBlockEntities.WINDGEN_BASE.get(), pos, state);
     }
 
     @Override
@@ -70,12 +54,144 @@ public class WindGenBaseBlockEntity extends AcademyContainerBlockEntity
         return 1;
     }
 
-    public boolean isValidMiddle() {
-        return validMiddle;
+    public static void tick(Level level, BlockPos pos, BlockState state, WindGenBaseBlockEntity be) {
+        if (level.isClientSide()) return;
+
+        double required = MAX_STORAGE - be.storedEnergy;
+        be.storedEnergy += be.getGeneration(required);
+        if (be.storedEnergy > MAX_STORAGE) be.storedEnergy = MAX_STORAGE;
+
+        if (++be.scanTicker >= 10) {
+            be.scanTicker = 0;
+            be.updateMainTile(level, pos);
+        }
+
+        be.updateChargeOut();
+
+        if (++be.syncTicker >= 20) {
+            be.syncTicker = 0;
+            level.sendBlockUpdated(pos, state, state, Block.UPDATE_ALL);
+        }
     }
 
-    public boolean isValidMain() {
-        return validBlock;
+    /** Old TileWindGenBase.updateMainTile. */
+    private void updateMainTile(Level level, BlockPos pos) {
+        int pillars = 0;
+        BlockPos foundMain = null;
+        Completeness comp = Completeness.BASE_ONLY;
+        boolean finished = false;
+
+        int top = level.getMaxBuildHeight();
+        for (int y = pos.getY() + 2; y < top; y++) {
+            BlockPos p = new BlockPos(pos.getX(), y, pos.getZ());
+            BlockState st = level.getBlockState(p);
+            if (st.is(AcademyBlocks.WINDGEN_PILLAR.get())) {
+                pillars++;
+                if (pillars > MAX_PILLARS) {
+                    comp = Completeness.NO_TOP;
+                    finished = true;
+                    break;
+                }
+            } else if (st.getBlock() instanceof WindGenMain) {
+                BlockEntity be = level.getBlockEntity(p);
+                if (be instanceof WindGenMainBlockEntity && pillars >= MIN_PILLARS) {
+                    foundMain = p;
+                    comp = Completeness.COMPLETE;
+                } else {
+                    comp = Completeness.NO_TOP;
+                }
+                finished = true;
+                break;
+            } else {
+                comp = pillars < MIN_PILLARS ? Completeness.BASE_ONLY : Completeness.NO_TOP;
+                finished = true;
+                break;
+            }
+        }
+        if (!finished) {
+            comp = pillars < MIN_PILLARS ? Completeness.BASE_ONLY : Completeness.NO_TOP;
+        }
+
+        this.mainPos = foundMain;
+        if (this.completeness != comp) {
+            this.completeness = comp;
+            BlockState state = getBlockState();
+            if (state.getBlock() instanceof WindGenBase && state.hasProperty(WindGenBase.ENABLE)) {
+                level.setBlock(worldPosition, state.setValue(WindGenBase.ENABLE, comp == Completeness.COMPLETE), Block.UPDATE_CLIENTS);
+            }
+        }
+    }
+
+    /** Old TileWindGenBase.getSimulatedGeneration. */
+    public double getSimulatedGeneration() {
+        return shouldGenerate() && mainPos != null ? simulatedGenerationForHeight(mainPos.getY()) : 0.0;
+    }
+
+    /** Old: lerp(0.5, 1, clamp01((mainY - 70) / 90)) * 15. */
+    public static double simulatedGenerationForHeight(int mainY) {
+        double heightFactor = lerp(0.5, 1.0, clampd(0.0, 1.0, (mainY - 70.0) / 90.0));
+        return heightFactor * MAX_GENERATION_SPEED;
+    }
+
+    private static double lerp(double a, double b, double t) {
+        return a + (b - a) * t;
+    }
+
+    private static double clampd(double min, double max, double v) {
+        return Math.max(min, Math.min(max, v));
+    }
+
+    private boolean shouldGenerate() {
+        if (completeness != Completeness.COMPLETE || mainPos == null) return false;
+        if (level == null) return false;
+        BlockEntity be = level.getBlockEntity(mainPos);
+        if (!(be instanceof WindGenMainBlockEntity main)) return false;
+        return main.noObstacle && main.isFanInstalled();
+    }
+
+    public double getGeneration(double required) {
+        return Math.min(required, getSimulatedGeneration());
+    }
+
+    /** Old TileGeneratorBase.tryChargeStack. */
+    private void updateChargeOut() {
+        ItemStack stack = getItems().get(0);
+        if (!EnergyItemHelper.isEnergyItem(stack)) return;
+        double cangive = Math.min(storedEnergy, getBandwidth());
+        int amount = (int) cangive;
+        if (amount <= 0) return;
+        int accepted = EnergyItemHelper.receiveEnergy(stack, amount, false);
+        if (accepted > 0) {
+            storedEnergy -= accepted;
+            setChanged();
+        }
+    }
+
+    public boolean isComplete() {
+        return completeness == Completeness.COMPLETE;
+    }
+
+    /** Old TileWindGenBase.getCompleteness: COMPLETE degrades to COMPLETE_NOT_WORKING. */
+    public Completeness getCompleteness() {
+        if (level != null && level.isClientSide()) {
+            return completeness;
+        }
+        if (completeness == Completeness.COMPLETE) {
+            return shouldGenerate() ? Completeness.COMPLETE : Completeness.COMPLETE_NOT_WORKING;
+        }
+        return completeness;
+    }
+
+    // ==================== Side automation ====================
+
+    private boolean slotFilter(int slot, ItemStack stack) {
+        return EnergyItemHelper.isEnergyItem(stack);
+    }
+
+    private final IItemHandler handler = new SidedItemHandler(this, new int[]{0}, true, true, this::slotFilter);
+
+    public IItemHandler getHandlerForSide(Direction side) {
+        return handler;
     }
 
     // ==================== IWirelessGenerator ====================
@@ -83,14 +199,14 @@ public class WindGenBaseBlockEntity extends AcademyContainerBlockEntity
     @Override
     public double getProvidedEnergy(double req) {
         double give = Math.min(req, storedEnergy);
-        storedEnergy -= (float) give;
+        storedEnergy -= give;
         if (give > 0) setChanged();
         return give;
     }
 
     @Override
     public double getBandwidth() {
-        return 50; // 风力发电机每 tick 最大输出
+        return BANDWIDTH;
     }
 
     // ==================== IFEnergyStorage ====================
@@ -102,7 +218,7 @@ public class WindGenBaseBlockEntity extends AcademyContainerBlockEntity
 
     @Override
     public int getMaxEnergyStored() {
-        return MAX_STORAGE;
+        return (int) MAX_STORAGE;
     }
 
     @Override
@@ -111,24 +227,31 @@ public class WindGenBaseBlockEntity extends AcademyContainerBlockEntity
         setChanged();
     }
 
-    @Override
-    public CompoundTag getUpdateTag(HolderLookup.Provider provider) {
-        CompoundTag tag = super.getUpdateTag(provider);
-        tag.putFloat("storedEnergy", storedEnergy);
-        return tag;
-    }
+    // ==================== NBT ====================
 
     @Override
-    public void loadAdditional(CompoundTag p_331149_, HolderLookup.Provider p_333170_) {
-        super.loadAdditional(p_331149_, p_333170_);
-        if (p_331149_.contains("storedEnergy")) {
-            this.storedEnergy = p_331149_.getFloat("storedEnergy");
+    public void loadAdditional(CompoundTag tag, HolderLookup.Provider provider) {
+        super.loadAdditional(tag, provider);
+        if (tag.contains("energy")) storedEnergy = tag.getDouble("energy");
+        if (tag.contains("completeness")) {
+            int ordinal = tag.getInt("completeness");
+            Completeness[] values = Completeness.values();
+            completeness = ordinal >= 0 && ordinal < values.length ? values[ordinal] : Completeness.BASE_ONLY;
         }
     }
 
     @Override
-    public void saveAdditional(CompoundTag p_187471_, HolderLookup.Provider p_327783_) {
-        super.saveAdditional(p_187471_, p_327783_);
-        p_187471_.putFloat("storedEnergy", storedEnergy);
+    public void saveAdditional(CompoundTag tag, HolderLookup.Provider provider) {
+        super.saveAdditional(tag, provider);
+        tag.putDouble("energy", storedEnergy);
+        tag.putInt("completeness", getCompleteness().ordinal());
+    }
+
+    @Override
+    public CompoundTag getUpdateTag(HolderLookup.Provider provider) {
+        CompoundTag tag = super.getUpdateTag(provider);
+        tag.putDouble("energy", storedEnergy);
+        tag.putInt("completeness", getCompleteness().ordinal());
+        return tag;
     }
 }

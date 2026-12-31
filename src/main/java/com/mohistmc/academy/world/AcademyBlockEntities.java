@@ -19,7 +19,6 @@ import com.mohistmc.academy.world.block.entity.PhaseLiquidBlockEntity;
 import com.mohistmc.academy.world.block.entity.SolarGenBlockEntity;
 import com.mohistmc.academy.world.block.entity.WindGenBaseBlockEntity;
 import com.mohistmc.academy.world.block.entity.WindGenBaseSubBlockEntity;
-import com.mohistmc.academy.world.block.entity.WindGenFanBlockEntity;
 import com.mohistmc.academy.world.block.entity.WindGenMainBlockEntity;
 import com.mohistmc.academy.world.block.entity.WindGenPillarBlockEntity;
 import java.util.function.Supplier;
@@ -42,7 +41,6 @@ public class AcademyBlockEntities {
     public static final Supplier<BlockEntityType<PhaseGenBlockEntity>> PHASE_GEN = BLOCK_ENTITIES.register("phase_gen", () -> BlockEntityType.Builder.of(PhaseGenBlockEntity::new, AcademyBlocks.PHASE_GEN.get()).build(null));
     public static final Supplier<BlockEntityType<SolarGenBlockEntity>> SOLAR_GEN = BLOCK_ENTITIES.register("solar_gen", () -> BlockEntityType.Builder.of(SolarGenBlockEntity::new, AcademyBlocks.SOLAR_GEN.get()).build(null));
     public static final Supplier<BlockEntityType<WindGenBaseBlockEntity>> WINDGEN_BASE = BLOCK_ENTITIES.register("windgen_base", () -> BlockEntityType.Builder.of(WindGenBaseBlockEntity::new, AcademyBlocks.WINDGEN_BASE.get()).build(null));
-    public static final Supplier<BlockEntityType<WindGenFanBlockEntity>> WINDGEN_FAN = BLOCK_ENTITIES.register("windgen_fan", () -> BlockEntityType.Builder.of(WindGenFanBlockEntity::new, AcademyBlocks.WINDGEN_FAN.get()).build(null));
     public static final Supplier<BlockEntityType<WindGenMainBlockEntity>> WINDGEN_MAIN = BLOCK_ENTITIES.register("windgen_main", () -> BlockEntityType.Builder.of(WindGenMainBlockEntity::new, AcademyBlocks.WINDGEN_MAIN.get()).build(null));
     public static final Supplier<BlockEntityType<WindGenPillarBlockEntity>> WINDGEN_PILLAR = BLOCK_ENTITIES.register("windgen_pillar", () -> BlockEntityType.Builder.of(WindGenPillarBlockEntity::new, AcademyBlocks.WINDGEN_PILLAR.get()).build(null));
     public static final Supplier<BlockEntityType<PhaseLiquidBlockEntity>> PHASE_LIQUID = BLOCK_ENTITIES.register("phase_liquid", () -> BlockEntityType.Builder.of(PhaseLiquidBlockEntity::new, AcademyBlocks.PHASE_LIQUID.get()).build(null));

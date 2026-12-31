@@ -5,5 +5,6 @@
   "textures": {
     "texture0": "academy:block/phase_gen_2",
     "particle": "academy:block/phase_gen_2"
-  }
+  },
+  "render_type": "minecraft:translucent"
 }

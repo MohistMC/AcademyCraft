@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "academy:block/windgen_fan_block"
+    }
+  }
+}

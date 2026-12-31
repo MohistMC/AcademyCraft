@@ -9,14 +9,14 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.MenuProvider;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
-import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.AirBlock;
@@ -30,13 +30,22 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
+import net.minecraft.world.phys.BlockHitResult;
 import org.jetbrains.annotations.Nullable;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.item.ItemStack;
 
+/**
+ * 无线矩阵 —— 1.12.2 BlockMatrix：2x2x2 多方块(原点 + 7 子块), 硬度 3.0, 发光 15。
+ * 右键任意部件打开矩阵 GUI(潜行不打开)。
+ */
 public class Matrix extends BaseEntityBlock {
     public static final MapCodec<Matrix> CODEC = simpleCodec(Matrix::new);
     public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
+
+    /** Old BlockMatrix.addSubBlock offsets (full 2x2x2 cube minus origin). */
+    public static final int[][] SUB_OFFSETS = {
+            {0, 0, 1}, {1, 0, 1}, {1, 0, 0},
+            {0, 1, 0}, {0, 1, 1}, {1, 1, 1}, {1, 1, 0}
+    };
 
     public Matrix(Properties properties) {
         super(properties);
@@ -48,22 +57,22 @@ public class Matrix extends BaseEntityBlock {
         return CODEC;
     }
 
-
     @Override
     public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
         super.setPlacedBy(level, pos, state, placer, stack);
-        if (placer != null && level.getBlockEntity(pos) instanceof MatrixBlockEntity be) {
-            be.setOwnerUUID(placer.getUUID());
+        if (placer instanceof Player player && level.getBlockEntity(pos) instanceof MatrixBlockEntity be) {
+            be.setPlacer(player);
         }
     }
 
     @Override
     public InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hitResult) {
+        if (player.isShiftKeyDown()) return InteractionResult.PASS;
         if (!level.isClientSide()) {
             player.openMenu(getMenuProvider(state, level, pos), pos);
             return InteractionResult.CONSUME;
         }
-        return InteractionResult.CONSUME;
+        return InteractionResult.SUCCESS;
     }
 
     @Nullable
@@ -82,103 +91,84 @@ public class Matrix extends BaseEntityBlock {
         };
     }
 
-    @Override
-    public void animateTick(BlockState p_220827_, Level p_220828_, BlockPos p_220829_, RandomSource p_220830_) {
+    /** Old ACBlockMulti.getOrigin: find the matrix origin owning the given part. */
+    @Nullable
+    public static BlockPos findOrigin(Level level, BlockPos partPos) {
+        for (int dx = -1; dx <= 0; dx++) {
+            for (int dy = -1; dy <= 0; dy++) {
+                for (int dz = -1; dz <= 0; dz++) {
+                    BlockPos candidate = partPos.offset(dx, dy, dz);
+                    if (level.getBlockState(candidate).getBlock() instanceof Matrix) {
+                        return candidate;
+                    }
+                }
+            }
+        }
+        return null;
     }
 
     @Override
-    public void onPlace(BlockState state, Level level, BlockPos pos, BlockState p_60569_, boolean p_60570_) {
-        Direction direction = state.getValue(HorizontalDirectionalBlock.FACING).getOpposite();
-        Block subBlock = AcademyBlocks.MATRIX_SUB.get();
-        switch (direction) {
-            case NORTH -> {
-                level.setBlock(pos.south(1), subBlock.defaultBlockState(), 19);
-                level.setBlock(pos.east(1), subBlock.defaultBlockState(), 19);
-                level.setBlock(pos.east(1).south(1), subBlock.defaultBlockState(), 19);
-            }
-            case SOUTH -> {
-                level.setBlock(pos.north(1), subBlock.defaultBlockState(), 19);
-                level.setBlock(pos.west(1), subBlock.defaultBlockState(), 19);
-                level.setBlock(pos.west(1).north(1), subBlock.defaultBlockState(), 19);
-            }
-            case WEST -> {
-                level.setBlock(pos.east(1), subBlock.defaultBlockState(), 19);
-                level.setBlock(pos.north(1), subBlock.defaultBlockState(), 19);
-                level.setBlock(pos.north(1).east(1), subBlock.defaultBlockState(), 19);
-            }
-            case EAST -> {
-                level.setBlock(pos.west(1), subBlock.defaultBlockState(), 19);
-                level.setBlock(pos.south(1), subBlock.defaultBlockState(), 19);
-                level.setBlock(pos.south(1).west(1), subBlock.defaultBlockState(), 19);
+    public void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean moving) {
+        if (!level.isClientSide() && !(oldState.getBlock() instanceof Matrix)) {
+            BlockState sub = AcademyBlocks.MATRIX_SUB.get().defaultBlockState();
+            for (int[] o : SUB_OFFSETS) {
+                BlockPos sp = pos.offset(o[0], o[1], o[2]);
+                if (level.getBlockState(sp).canBeReplaced()) {
+                    level.setBlock(sp, sub, Block.UPDATE_ALL);
+                }
             }
         }
     }
 
     @Override
     public void destroy(LevelAccessor level, BlockPos pos, BlockState state) {
-        Direction direction = state.getValue(HorizontalDirectionalBlock.FACING).getOpposite();
-        switch (direction) {
-            case NORTH -> {
-                level.destroyBlock(pos.south(1), false);
-                level.destroyBlock(pos.east(1), false);
-                level.destroyBlock(pos.east(1).south(1), false);
-            }
-            case SOUTH -> {
-                level.destroyBlock(pos.north(1), false);
-                level.destroyBlock(pos.west(1), false);
-                level.destroyBlock(pos.west(1).north(1), false);
-            }
-            case WEST -> {
-                level.destroyBlock(pos.east(1), false);
-                level.destroyBlock(pos.north(1), false);
-                level.destroyBlock(pos.north(1).east(1), false);
-            }
-            case EAST -> {
-                level.destroyBlock(pos.west(1), false);
-                level.destroyBlock(pos.south(1), false);
-                level.destroyBlock(pos.south(1).west(1), false);
+        Block sub = AcademyBlocks.MATRIX_SUB.get();
+        for (int[] o : SUB_OFFSETS) {
+            BlockPos sp = pos.offset(o[0], o[1], o[2]);
+            if (level.getBlockState(sp).is(sub)) {
+                level.destroyBlock(sp, false);
             }
         }
     }
 
     @Override
-    public void neighborChanged(BlockState state, Level level, BlockPos pos, Block block, BlockPos neighbor, boolean p_60514_) {
+    public void neighborChanged(BlockState state, Level level, BlockPos pos, Block block, BlockPos neighbor, boolean moving) {
         if ((block instanceof MatrixSubBlock) && level.getBlockState(neighbor).getBlock() instanceof AirBlock) {
             level.destroyBlock(pos, false);
         }
-        super.neighborChanged(state, level, pos, block, neighbor, p_60514_);
+        super.neighborChanged(state, level, pos, block, neighbor, moving);
     }
+
     @Override
-    public RenderShape getRenderShape(BlockState p_49232_) {
+    public RenderShape getRenderShape(BlockState state) {
         return RenderShape.MODEL;
     }
 
     @Nullable
     @Override
-    public BlockEntity newBlockEntity(BlockPos p_153215_, BlockState p_153216_) {
-        return new MatrixBlockEntity(p_153215_, p_153216_);
+    public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
+        return new MatrixBlockEntity(pos, state);
     }
 
     @Override
-    public BlockState rotate(BlockState p_48722_, Rotation p_48723_) {
-        return p_48722_.setValue(FACING, p_48723_.rotate(p_48722_.getValue(FACING)));
+    public BlockState rotate(BlockState state, Rotation rotation) {
+        return state.setValue(FACING, rotation.rotate(state.getValue(FACING)));
     }
 
     @Override
-    public BlockState mirror(BlockState p_48719_, Mirror p_48720_) {
-        return p_48719_.rotate(p_48720_.getRotation(p_48719_.getValue(FACING)));
+    public BlockState mirror(BlockState state, Mirror mirror) {
+        return state.rotate(mirror.getRotation(state.getValue(FACING)));
     }
 
     @Override
-    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> p_49915_) {
-        p_49915_.add(FACING);
-        super.createBlockStateDefinition(p_49915_);
+    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        builder.add(FACING);
+        super.createBlockStateDefinition(builder);
     }
 
     @Nullable
     @Override
-    public BlockState getStateForPlacement(BlockPlaceContext p_49820_) {
-        return this.defaultBlockState().setValue(FACING, p_49820_.getHorizontalDirection().getOpposite());
+    public BlockState getStateForPlacement(BlockPlaceContext context) {
+        return this.defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());
     }
-
 }

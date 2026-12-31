@@ -10,14 +10,14 @@ import net.minecraft.world.item.ItemStack;
 public abstract class BaseNodeMenu extends AcademyMenu {
     public BaseNodeMenu(MenuType<?> menuType, int windowId, Inventory inv, FriendlyByteBuf data, boolean hasInventory) {
         super(menuType, windowId, inv, data, hasInventory);
-        addAcademySlot(new Slot(container, 0, 44, 10) {
+        addAcademySlot(new Slot(container, 0, 42, 10) {
             @Override
             public boolean mayPlace(ItemStack item) {
                 return EnergyItemHelper.isEnergyItem(item);
             }
         });
 
-        addAcademySlot(new Slot(container, 1, 44, 80) {
+        addAcademySlot(new Slot(container, 1, 42, 80) {
             @Override
             public boolean mayPlace(ItemStack item) {
                 return EnergyItemHelper.isEnergyItem(item);

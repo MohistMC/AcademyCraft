@@ -50,21 +50,19 @@ public class WindBaseGui extends AcademyCGuiContainerScreen<WindGenBaseMenu> {
 
     private void refresh() {
         WindGenBaseBlockEntity be = windBase();
-        boolean main = be != null && be.isValidMain();
-        boolean middle = be != null && be.isValidMiddle();
+        WindGenBaseBlockEntity.Completeness comp = be == null
+                ? WindGenBaseBlockEntity.Completeness.BASE_ONLY : be.getCompleteness();
 
-        // 1.12.2 TileWindGenBase.Completeness -> alpha (0.2, 0.6, 1.0).
+        // 1.12.2 GuiWindGenBase: Completeness -> alpha (0.2, 0.6, 1.0).
+        float a0 = 0.2f, a1 = 0.6f, a2 = 1.0f;
         float mainAlpha, middleAlpha;
-        if (main && middle) {
-            mainAlpha = 1.0f; middleAlpha = 1.0f; // COMPLETE
-        } else if (!main && middle) {
-            mainAlpha = 0.2f; middleAlpha = 1.0f; // NO_TOP
-        } else if (!main) {
-            mainAlpha = 0.2f; middleAlpha = 0.2f; // BASE_ONLY
-        } else {
-            mainAlpha = 0.6f; middleAlpha = 1.0f; // COMPLETE_NOT_WORKING
+        switch (comp) {
+            case COMPLETE -> { mainAlpha = a2; middleAlpha = a2; }
+            case COMPLETE_NOT_WORKING -> { mainAlpha = a1; middleAlpha = a2; }
+            case NO_TOP -> { mainAlpha = a0; middleAlpha = a2; }
+            default -> { mainAlpha = a0; middleAlpha = a0; }
         }
-        setIconAlpha("main/ui_block/icon_base", 1.0f);
+        setIconAlpha("main/ui_block/icon_base", a2);
         setIconAlpha("main/ui_block/icon_middle", middleAlpha);
         setIconAlpha("main/ui_block/icon_main", mainAlpha);
 

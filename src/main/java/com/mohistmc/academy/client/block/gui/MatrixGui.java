@@ -84,9 +84,9 @@ public class MatrixGui extends AcademyCGuiContainerScreen<MatrixMenu> {
         var player = Minecraft.getInstance().player;
         boolean owner = player != null && matrix.isOwner(player);
 
-        infoArea.setProperty(0, matrix.getOwnerUUID() == null
+        infoArea.setProperty(0, matrix.getPlacerName() == null || matrix.getPlacerName().isEmpty()
                 ? Component.translatable("gui.academy.common.none").getString()
-                : matrix.getOwnerUUID().toString().substring(0, 8));
+                : matrix.getPlacerName());
         infoArea.setProperty(1, String.format("%.0f", matrix.getRange()));
         infoArea.setProperty(2, MachineInfoArea.formatRate(matrix.getBandwidth()));
 

@@ -14,6 +14,7 @@ import com.mohistmc.academy.skill.Skill;
 import com.mohistmc.academy.skill.SkillRegistry;
 import com.mohistmc.academy.skill.develop.DevelopProgress;
 import com.mohistmc.academy.world.AcademyItems;
+import com.mohistmc.academy.network.DevelopCommandPacket;
 import com.mohistmc.academy.world.block.DevMachineType;
 import com.mohistmc.academy.world.item.DeveloperPortable;
 import java.util.ArrayList;
@@ -87,6 +88,15 @@ public class SkillTreeGui extends AcademyCGuiScreen {
         String p = path.startsWith("textures/") ? path : "textures/" + path;
         if (!p.endsWith(".png")) p += ".png";
         return ResourceLocation.fromNamespaceAndPath(AcademyCraft.MODID, p);
+    }
+
+
+    @Override
+    public void onClose() {
+        if (devPos != null && devType != DevMachineType.PORTABLE) {
+            PacketDistributor.sendToServer(new DevelopCommandPacket("unuse", devType.ordinal(), Optional.of(devPos)));
+        }
+        super.onClose();
     }
 
     @Override

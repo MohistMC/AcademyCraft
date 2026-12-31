@@ -7,6 +7,7 @@ import com.mohistmc.academy.skill.develop.DevelopActionLevel;
 import com.mohistmc.academy.skill.develop.DevelopActionReset;
 import com.mohistmc.academy.skill.develop.DevelopManager;
 import com.mohistmc.academy.world.block.DevMachineType;
+import com.mohistmc.academy.world.block.entity.DevMachineBlockEntity;
 import io.netty.buffer.ByteBuf;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
@@ -45,7 +46,19 @@ public record DevelopCommandPacket(String command, int typeOrdinal, Optional<Blo
             DevMachineType devType = DevMachineType.fromOrdinal(packet.typeOrdinal());
             BlockPos pos = packet.devPos().orElse(null);
 
+            // Old isValidDeveloper: tile developer must be occupied by the requesting player.
+            if (devType != DevMachineType.PORTABLE) {
+                if (pos == null) return;
+                if (!(player.level().getBlockEntity(pos) instanceof DevMachineBlockEntity dev)) return;
+                if (dev.getMachineType() != devType || !dev.isUser(player)) return;
+            }
+
             switch (packet.command()) {
+                case "unuse" -> {
+                    if (pos != null && player.level().getBlockEntity(pos) instanceof DevMachineBlockEntity dev) {
+                        dev.unuse(player);
+                    }
+                }
                 case "learn" -> {
                     if (data.hasAbility()) return;
                     if (!DevelopManager.startDevelop(player, new DevelopActionLevel(), devType, pos)) {

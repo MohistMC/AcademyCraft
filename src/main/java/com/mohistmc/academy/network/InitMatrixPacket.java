@@ -55,7 +55,6 @@ public record InitMatrixPacket(BlockPos pos, String ssid, String password) imple
 
                     matrix.setSSID(packet.ssid());
                     matrix.setPassword(packet.password());
-                    matrix.applyCoreLevel(0); // 默认基础核心
                     matrix.setInitialized(true);
 
                     boolean created = WirelessSystem.createNetwork(level, matrix, packet.ssid(), packet.password());

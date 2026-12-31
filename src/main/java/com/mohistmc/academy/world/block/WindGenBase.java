@@ -1,6 +1,8 @@
 package com.mohistmc.academy.world.block;
 
+import com.mohistmc.academy.world.AcademyBlockEntities;
 import com.mohistmc.academy.world.AcademyBlocks;
+import com.mohistmc.academy.world.AcademyItems;
 import com.mohistmc.academy.world.block.entity.AcademyContainerBlockEntity;
 import com.mohistmc.academy.world.block.entity.WindGenBaseBlockEntity;
 import com.mohistmc.academy.world.menu.WindGenBaseMenu;
@@ -36,18 +38,18 @@ import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.phys.BlockHitResult;
 import org.jetbrains.annotations.Nullable;
 
+/**
+ * 风力发电机基座 —— 对齐 1.12.2 BlockWindGenBase：硬度 4.0/镐 2，基座上方 1 格为结构子块，
+ * 手持 windgen_pillar 时右键让路，潜行不打开，ENABLE 随结构完整状态更新。
+ */
 public class WindGenBase extends BaseEntityBlock {
     public static final MapCodec<WindGenBase> CODEC = simpleCodec(WindGenBase::new);
-    private static final BooleanProperty ENABLE = BooleanProperty.create("enable");
+    public static final BooleanProperty ENABLE = BooleanProperty.create("enable");
     public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
-    private boolean validBlock = false;
-    private int mainHeight = 0;
-
 
     public WindGenBase(Properties properties) {
         super(properties);
         this.registerDefaultState(this.getStateDefinition().any().setValue(ENABLE, false).setValue(FACING, Direction.NORTH));
-
     }
 
     @Override
@@ -56,58 +58,47 @@ public class WindGenBase extends BaseEntityBlock {
     }
 
     @Override
-    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> p_49915_) {
-        p_49915_.add(ENABLE, FACING);
-        super.createBlockStateDefinition(p_49915_);
+    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        builder.add(ENABLE, FACING);
+        super.createBlockStateDefinition(builder);
     }
 
     @Nullable
     @Override
-    public BlockState getStateForPlacement(BlockPlaceContext p_49820_) {
-        return this.defaultBlockState().setValue(FACING, p_49820_.getHorizontalDirection().getOpposite());
+    public BlockState getStateForPlacement(BlockPlaceContext context) {
+        return this.defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());
     }
 
     @Override
-    public void onPlace(BlockState state, Level level, BlockPos pos, BlockState p_60569_, boolean p_60570_) {
-        Block subBlock = AcademyBlocks.WIND_GEN_BASE_SUB.get();
-        level.setBlock(pos.above(1), subBlock.defaultBlockState(), 19);
+    public void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean moving) {
+        if (!level.isClientSide() && !(oldState.getBlock() instanceof WindGenBase)) {
+            BlockPos subPos = pos.above(1);
+            if (level.getBlockState(subPos).canBeReplaced()) {
+                level.setBlock(subPos, AcademyBlocks.WIND_GEN_BASE_SUB.get().defaultBlockState(), Block.UPDATE_ALL);
+            }
+        }
     }
 
     @Nullable
     @Override
-    public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level p_153212_, BlockState p_153213_, BlockEntityType<T> p_153214_) {
-        return (level, pos, p_155255_, p_155256_) -> {
-            mainHeight = 0;
-            boolean valid = false;
-            for (int i = 2; i < 200; i++) {
-                Block block = level.getBlockState(pos.above(i)).getBlock();
-                if (block instanceof WindGenPillar) {
-                    mainHeight++;
-                    continue;
-                } else if (block instanceof WindGenMain mainBlock) {
-                    if (mainHeight >= 5 && mainHeight <= 37) {
-                        valid = mainBlock.hasFan();
-                    }
-                    break;
-                }
-                break;
-            }
-            this.validBlock = valid;
-
-            BlockEntity entity = level.getBlockEntity(pos);
-            if (entity instanceof WindGenBaseBlockEntity blockEntity) {
-                blockEntity.tick(this.validBlock, mainHeight > 0, mainHeight);
-            }
-        };
+    public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
+        return createTickerHelper(type, AcademyBlockEntities.WINDGEN_BASE.get(), WindGenBaseBlockEntity::tick);
     }
 
     @Override
     public void destroy(LevelAccessor level, BlockPos pos, BlockState state) {
-        level.destroyBlock(pos.above(1), false);
+        BlockPos subPos = pos.above(1);
+        if (level.getBlockState(subPos).is(AcademyBlocks.WIND_GEN_BASE_SUB.get())) {
+            level.destroyBlock(subPos, false);
+        }
     }
 
     @Override
-    public InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult p_60508_) {
+    public InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hitResult) {
+        if (player.getMainHandItem().is(AcademyItems.WINDGEN_PILLAR.get())) {
+            return InteractionResult.PASS;
+        }
+        if (player.isShiftKeyDown()) return InteractionResult.PASS;
         if (!level.isClientSide()) {
             player.openMenu(getMenuProvider(state, level, pos), pos);
             return InteractionResult.CONSUME;
@@ -117,7 +108,6 @@ public class WindGenBase extends BaseEntityBlock {
 
     @Override
     public MenuProvider getMenuProvider(BlockState state, Level level, BlockPos pos) {
-
         return new MenuProvider() {
             @Override
             public Component getDisplayName() {
@@ -125,56 +115,54 @@ public class WindGenBase extends BaseEntityBlock {
             }
 
             @Override
-            public AbstractContainerMenu createMenu(int p_39954_, Inventory inv, Player p_39956_) {
-                return new WindGenBaseMenu(p_39954_, inv, new FriendlyByteBuf(Unpooled.buffer()).writeBlockPos(pos));
+            public AbstractContainerMenu createMenu(int windowId, Inventory inv, Player player) {
+                return new WindGenBaseMenu(windowId, inv, new FriendlyByteBuf(Unpooled.buffer()).writeBlockPos(pos));
             }
         };
     }
 
-
     @Override
-    public void neighborChanged(BlockState state, Level level, BlockPos pos, Block block, BlockPos neighbor, boolean p_60514_) {
+    public void neighborChanged(BlockState state, Level level, BlockPos pos, Block block, BlockPos neighbor, boolean moving) {
         if (block instanceof WindGenBaseSubBlock && level.getBlockState(neighbor).getBlock() instanceof AirBlock) {
             level.destroyBlock(pos, false);
         }
-        super.neighborChanged(state, level, pos, block, neighbor, p_60514_);
-    }
-
-
-    @Override
-    public BlockState rotate(BlockState p_48722_, Rotation p_48723_) {
-        return p_48722_.setValue(FACING, p_48723_.rotate(p_48722_.getValue(FACING)));
+        super.neighborChanged(state, level, pos, block, neighbor, moving);
     }
 
     @Override
-    public BlockState mirror(BlockState p_48719_, Mirror p_48720_) {
-        return p_48719_.rotate(p_48720_.getRotation(p_48719_.getValue(FACING)));
+    public BlockState rotate(BlockState state, Rotation rotation) {
+        return state.setValue(FACING, rotation.rotate(state.getValue(FACING)));
+    }
+
+    @Override
+    public BlockState mirror(BlockState state, Mirror mirror) {
+        return state.rotate(mirror.getRotation(state.getValue(FACING)));
     }
 
     @Nullable
     @Override
-    public BlockEntity newBlockEntity(BlockPos p_153215_, BlockState p_153216_) {
-        return new WindGenBaseBlockEntity(p_153215_, p_153216_);
+    public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
+        return new WindGenBaseBlockEntity(pos, state);
     }
 
     @Override
-    public RenderShape getRenderShape(BlockState p_49232_) {
+    public RenderShape getRenderShape(BlockState state) {
         return RenderShape.MODEL;
     }
 
     @Override
-    public void onRemove(BlockState p_60515_, Level world, BlockPos pos, BlockState p_60518_, boolean p_60519_) {
-        if (!p_60515_.is(p_60518_.getBlock())) {
+    public void onRemove(BlockState oldState, Level world, BlockPos pos, BlockState newState, boolean moving) {
+        if (!oldState.is(newState.getBlock())) {
             BlockEntity entity = world.getBlockEntity(pos);
             if (entity instanceof AcademyContainerBlockEntity blockEntity) {
-                blockEntity
-                        .getItems()
-                        .forEach(item -> {
-                            world.addFreshEntity(new ItemEntity(world, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, item));
-                        });
+                blockEntity.getItems().forEach(item -> {
+                    if (!item.isEmpty()) {
+                        world.addFreshEntity(new ItemEntity(world, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, item));
+                    }
+                });
+                blockEntity.getItems().clear();
             }
-            super.onRemove(p_60515_, world, pos, p_60518_, p_60519_);
+            super.onRemove(oldState, world, pos, newState, moving);
         }
-
     }
 }

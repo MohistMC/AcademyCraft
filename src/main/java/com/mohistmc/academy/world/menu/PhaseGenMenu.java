@@ -17,10 +17,11 @@ public class PhaseGenMenu extends AcademyMenu {
                 return item.is(AcademyItems.MATTER_UNIT_PHASE_LIQUID.get());
             }
         });
+        // 1.12.2 SlotMatterUnit(MAT_PHASE_LIQUID): output slot only accepts phase liquid units.
         addAcademySlot(new Slot(container, 1, 114, 51) {
             @Override
             public boolean mayPlace(ItemStack item) {
-                return false;
+                return item.is(AcademyItems.MATTER_UNIT_PHASE_LIQUID.get());
             }
         });
         // 1.12.2 ContainerPhaseGen.SLOT_OUTPUT at (42, 80), +2 for CGUI alignment.

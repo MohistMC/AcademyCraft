@@ -5,5 +5,6 @@
   "textures": {
     "texture0": "academy:block/dev_normal",
     "particle": "academy:block/dev_normal"
-  }
+  },
+  "render_type": "minecraft:translucent"
 }

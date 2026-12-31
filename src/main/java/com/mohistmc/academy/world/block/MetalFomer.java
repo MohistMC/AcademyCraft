@@ -37,8 +37,7 @@ public class MetalFomer extends Block implements EntityBlock {
     public MetalFomer() {
         super(Properties.of()
                 .sound(SoundType.STONE)
-                .noOcclusion()
-                .strength(4.0f)
+                .strength(3.0f)
                 .requiresCorrectToolForDrops()
         );
         this.registerDefaultState(this.getStateDefinition().any().setValue(FACING, Direction.NORTH));
@@ -68,16 +67,17 @@ public class MetalFomer extends Block implements EntityBlock {
     @Nullable
     @Override
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
-        if (level.isClientSide) return null;
         return (lvl, pos, st, be) -> {
             if (be instanceof MetalFomerBlockEntity mfbe) {
-                mfbe.serverTick();
+                if (lvl.isClientSide) mfbe.clientTick(lvl, pos);
+                else mfbe.serverTick();
             }
         };
     }
 
     @Override
     public InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+        if (player.isShiftKeyDown()) return InteractionResult.PASS;
         if (!level.isClientSide) {
             // 必须带 pos 重载，否则客户端 Menu 收到的 buf 为空，menu.pos 为 null
             player.openMenu(getMenuProvider(state, level, pos), pos);

@@ -8,6 +8,7 @@ import io.netty.buffer.Unpooled;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.Containers;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.MenuProvider;
@@ -31,17 +32,19 @@ import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.phys.BlockHitResult;
 import org.jetbrains.annotations.Nullable;
-import net.minecraft.network.chat.Component;
 
+/**
+ * 虚能融合机方块 —— 1.12.2 BlockImagFusor: FACING + FRAME(0..4)，工作时 FRAME 1..4 并发光 6。
+ */
 public class ImagFusor extends BaseEntityBlock {
 
     public static final MapCodec<ImagFusor> CODEC = simpleCodec(ImagFusor::new);
-    private static final IntegerProperty WORKING = IntegerProperty.create("working", 1, 4);
+    public static final IntegerProperty FRAME = IntegerProperty.create("frame", 0, 4);
     public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
 
     public ImagFusor(Properties properties) {
         super(properties);
-        this.registerDefaultState(this.getStateDefinition().any().setValue(WORKING, 1).setValue(FACING, Direction.NORTH));
+        this.registerDefaultState(this.getStateDefinition().any().setValue(FRAME, 0).setValue(FACING, Direction.NORTH));
     }
 
     @Override
@@ -51,7 +54,7 @@ public class ImagFusor extends BaseEntityBlock {
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> p_49915_) {
-        p_49915_.add(WORKING, FACING);
+        p_49915_.add(FRAME, FACING);
         super.createBlockStateDefinition(p_49915_);
     }
 
@@ -73,6 +76,7 @@ public class ImagFusor extends BaseEntityBlock {
 
     @Override
     public InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+        if (player.isShiftKeyDown()) return InteractionResult.PASS;
         if (!level.isClientSide()) {
             // 必须带 pos 重载，否则客户端 Menu 收到的 buf 为空，menu.pos 为 null
             player.openMenu(getMenuProvider(state, level, pos), pos);
@@ -106,7 +110,7 @@ public class ImagFusor extends BaseEntityBlock {
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
         return createTickerHelper(type, AcademyBlockEntities.IMAG_FUSOR.get(), (lvl, pos, st, be) -> {
             if (be instanceof ImagFusorBlockEntity fusor) {
-                fusor.tick();
+                fusor.tick(lvl, pos, st);
             }
         });
     }

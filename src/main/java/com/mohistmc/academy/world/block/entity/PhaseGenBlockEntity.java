@@ -1,35 +1,49 @@
 package com.mohistmc.academy.world.block.entity;
 
 import com.mohistmc.academy.capability.EnergyItemHelper;
+import com.mohistmc.academy.capability.SidedItemHandler;
 import com.mohistmc.academy.energy.api.block.IWirelessGenerator;
 import com.mohistmc.academy.world.AcademyBlockEntities;
+import com.mohistmc.academy.world.AcademyFluids;
 import com.mohistmc.academy.world.AcademyItems;
+import com.mohistmc.academy.world.block.PhaseGen;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.capability.IFluidHandler;
+import net.neoforged.neoforge.items.IItemHandler;
 
 /**
- * 虚相位能量发生机 —— 消耗 PhaseLiquid 单元产生 IF 能量,实现 IWirelessGenerator 向无线能源网络供电。
+ * 虚相位能量发生机 —— 1.12.2 TilePhaseGen extends TileGeneratorBase("phase_gen", 3, 6000, LATENCY_MK1=50)：
+ * 每 tick 最多消耗 100mB 液体、按 0.5 IF/mB 发电（1000mB -> 500 IF，发电速率上限 50 IF/t）；
+ * 槽 0 相位单元入、槽 1 空单元出、槽 2 能量物品输出；8000mB 液体罐（仅相位液）。
+ *
  * @author Mgazul
  */
-public class PhaseGenBlockEntity extends AcademyContainerBlockEntity implements IWirelessGenerator {
+public class PhaseGenBlockEntity extends AcademyContainerBlockEntity implements IWirelessGenerator, IFluidHandler {
 
-    private static final int PROCESS_TICKS = 40;       // 2秒处理一个单元
-    private static final int ENERGY_PER_LIQUID = 200;  // 每个液相单元产生 200 IF
-    private static final double MAX_BANDWIDTH = 30;
-    private static final int MAX_STORAGE = 5000;
-    /** 1.12.2 TilePhaseGen.TANK_SIZE / PER_UNIT. */
+    public static final double MAX_STORAGE = 6000;
+    /** 1.12.2 IFConstants.LATENCY_MK1. */
+    public static final double BANDWIDTH = 50;
+    public static final int CONSUME_PER_TICK = 100;
+    public static final double GEN_PER_MB = 0.5;
     public static final int TANK_SIZE = 8000;
     public static final int PER_UNIT = 1000;
-    /** 1.12.2 ContainerPhaseGen.SLOT_OUTPUT, GUI position (42, 80): charges an IF energy unit. */
+    public static final int LIQUID_IN_SLOT = 0;
+    public static final int LIQUID_OUT_SLOT = 1;
     public static final int ENERGY_OUTPUT_SLOT = 2;
+    public static final int SYNC_TICKS = 10;
 
-    private int progress = 0;
-    private float storedEnergy = 0;
+    private double storedEnergy = 0;
     private int liquidAmount = 0;
+    private int syncCooldown = SYNC_TICKS;
 
     public PhaseGenBlockEntity(BlockPos pos, BlockState state) {
         super(AcademyBlockEntities.PHASE_GEN.get(), pos, state);
@@ -38,59 +52,78 @@ public class PhaseGenBlockEntity extends AcademyContainerBlockEntity implements 
 
     @Override
     public int getContainerSize() {
-        return 3; // 0=输入(PhaseLiquid单元), 1=输出(空单元), 2=能量单元输出
+        return 3;
     }
 
-    // ==================== Tick Logic ====================
+    // ==================== Tick ====================
 
-    public void tick() {
-        if (level == null || level.isClientSide) return;
+    public void tick(Level level, BlockPos pos, BlockState state) {
+        if (level.isClientSide) return;
 
-        // 1.12.2 TilePhaseGen: fill the phase-liquid tank from input units.
-        ItemStack input = getItems().get(0);
-        ItemStack output = getItems().get(1);
-        if (!input.isEmpty() && input.is(AcademyItems.MATTER_UNIT_PHASE_LIQUID.get())
-                && liquidAmount + PER_UNIT <= TANK_SIZE) {
-            boolean canOutput = output.isEmpty()
-                    || (output.is(AcademyItems.MATTER_UNIT_NONE.get())
-                    && output.getCount() < output.getMaxStackSize());
-            if (canOutput) {
-                liquidAmount += PER_UNIT;
-                input.shrink(1);
-                if (output.isEmpty()) {
-                    getItems().set(1, new ItemStack(AcademyItems.MATTER_UNIT_NONE.get()));
-                } else {
-                    output.grow(1);
-                }
-                setChanged();
+        // 1.12.2 TileGeneratorBase.update.
+        double required = MAX_STORAGE - storedEnergy;
+        storedEnergy += getGeneration(required);
+        if (storedEnergy > MAX_STORAGE) storedEnergy = MAX_STORAGE;
+
+        // 1.12.2 TilePhaseGen: sink phase unit into tank (old check: tankSize - liquidAmount > PER_UNIT).
+        ItemStack stack = getItems().get(LIQUID_IN_SLOT);
+        if (!stack.isEmpty() && stack.is(AcademyItems.MATTER_UNIT_PHASE_LIQUID.get())
+                && isOutputSlotAvailable()
+                && (TANK_SIZE - liquidAmount > PER_UNIT)) {
+            liquidAmount += PER_UNIT;
+            stack.shrink(1);
+            if (stack.isEmpty()) getItems().set(LIQUID_IN_SLOT, ItemStack.EMPTY);
+            ItemStack output = getItems().get(LIQUID_OUT_SLOT);
+            if (!output.isEmpty()) {
+                output.grow(1);
+            } else {
+                getItems().set(LIQUID_OUT_SLOT, new ItemStack(AcademyItems.MATTER_UNIT_NONE.get()));
             }
-        }
-
-        // 1.12.2 TilePhaseGen: convert tank liquid into IF energy over PROCESS_TICKS.
-        if (liquidAmount >= PER_UNIT && storedEnergy < MAX_STORAGE) {
-            progress++;
-            if (progress >= PROCESS_TICKS) {
-                progress = 0;
-                liquidAmount -= PER_UNIT;
-                storedEnergy = Math.min(MAX_STORAGE, storedEnergy + ENERGY_PER_LIQUID);
-                setChanged();
-            }
-        } else {
-            progress = 0;
-        }
-
-        chargeEnergyUnit();
-    }
-
-    /** 1.12.2 TilePhaseGen.tryChargeStack(SLOT_OUTPUT). */
-    private void chargeEnergyUnit() {
-        if (storedEnergy <= 0) return;
-        ItemStack energyUnit = getItems().get(ENERGY_OUTPUT_SLOT);
-        int amount = (int) Math.min(storedEnergy, MAX_BANDWIDTH);
-        int charged = EnergyItemHelper.receiveEnergy(energyUnit, amount, false);
-        if (charged > 0) {
-            storedEnergy -= charged;
             setChanged();
+        }
+
+        // 1.12.2 TilePhaseGen: charge the energy item in SLOT_OUTPUT via tryChargeStack.
+        ItemStack energyItem = getItems().get(ENERGY_OUTPUT_SLOT);
+        if (!energyItem.isEmpty() && EnergyItemHelper.isEnergyItem(energyItem)) {
+                double cangive = Math.min(storedEnergy, getBandwidth());
+            if (cangive > 0) {
+                int received = EnergyItemHelper.receiveEnergy(energyItem, (int) cangive, false);
+                storedEnergy -= received;
+                if (received > 0) setChanged();
+            }
+        }
+
+        updateWorkingState(level, pos, state);
+        if (--syncCooldown <= 0) {
+            syncCooldown = SYNC_TICKS;
+            setChanged();
+            level.sendBlockUpdated(pos, state, state, Block.UPDATE_ALL);
+        }
+    }
+
+    /** 1.12.2 TilePhaseGen.getGeneration(required): maxDrain = min(100, required / 0.5) mB -> * 0.5 IF. */
+    public double getGeneration(double required) {
+        int maxDrain = (int) Math.min(CONSUME_PER_TICK, required / GEN_PER_MB);
+        int drained = Math.min(maxDrain, liquidAmount);
+        if (drained <= 0) return 0;
+        liquidAmount -= drained;
+        return drained * GEN_PER_MB;
+    }
+
+    private boolean isOutputSlotAvailable() {
+        ItemStack output = getItems().get(LIQUID_OUT_SLOT);
+        return output.isEmpty()
+                || (output.is(AcademyItems.MATTER_UNIT_NONE.get()) && output.getCount() < output.getMaxStackSize());
+    }
+
+    /** Old TESR animation: idle=0, working frames 1..4. */
+    private void updateWorkingState(Level level, BlockPos pos, BlockState state) {
+        if (!(state.getBlock() instanceof PhaseGen)) return;
+        int working = liquidAmount > 0 && storedEnergy < MAX_STORAGE
+                ? 1 + (int) ((level.getGameTime() / 4) % 4)
+                : 0;
+        if (state.getValue(PhaseGen.WORKING) != working) {
+            level.setBlock(pos, state.setValue(PhaseGen.WORKING, working), Block.UPDATE_CLIENTS);
         }
     }
 
@@ -99,30 +132,88 @@ public class PhaseGenBlockEntity extends AcademyContainerBlockEntity implements 
     @Override
     public double getProvidedEnergy(double req) {
         double give = Math.min(req, storedEnergy);
-        storedEnergy -= (float) give;
+        storedEnergy -= give;
         if (give > 0) setChanged();
         return give;
     }
 
     @Override
     public double getBandwidth() {
-        return MAX_BANDWIDTH;
+        return BANDWIDTH;
     }
 
     // ==================== Accessors ====================
 
-    public float getStoredEnergy() { return storedEnergy; }
-    public int getMaxEnergy() { return MAX_STORAGE; }
+    public double getStoredEnergy() { return storedEnergy; }
+    public int getMaxEnergy() { return (int) MAX_STORAGE; }
     public int getLiquidAmount() { return liquidAmount; }
     public int getTankSize() { return TANK_SIZE; }
-    public int getProgress() { return progress; }
-    public int getProcessTicks() { return PROCESS_TICKS; }
+    public int getProgress() { return 0; }
+    public int getProcessTicks() { return 0; }
 
-    /** 是否正在工作中 */
+    /** 1.12.2 TilePhaseGen: generator is "working" while tank has liquid. */
     public boolean isWorking() {
-        if (getItems().isEmpty()) return false;
-        ItemStack input = getItems().get(0);
-        return !input.isEmpty() && input.is(AcademyItems.MATTER_UNIT_PHASE_LIQUID.get());
+        return liquidAmount > 0;
+    }
+
+    // ==================== Items ====================
+
+    private final IItemHandler handler = new SidedItemHandler(this, new int[]{0, 1, 2}, true, true, null);
+
+    public IItemHandler getHandlerForSide(Direction side) {
+        return handler;
+    }
+
+    // ==================== IFluidHandler (old tank: only fluidImagProj) ====================
+
+    @Override
+    public int getTanks() {
+        return 1;
+    }
+
+    @Override
+    public FluidStack getFluidInTank(int tank) {
+        return liquidAmount > 0
+                ? new FluidStack(AcademyFluids.PHASE_LIQUID.get(), liquidAmount)
+                : FluidStack.EMPTY;
+    }
+
+    @Override
+    public int getTankCapacity(int tank) {
+        return TANK_SIZE;
+    }
+
+    @Override
+    public boolean isFluidValid(int tank, FluidStack stack) {
+        return stack.is(AcademyFluids.PHASE_LIQUID.get());
+    }
+
+    @Override
+    public int fill(FluidStack resource, FluidAction action) {
+        if (resource.isEmpty() || !resource.is(AcademyFluids.PHASE_LIQUID.get())) return 0;
+        int filled = Math.min(resource.getAmount(), TANK_SIZE - liquidAmount);
+        if (filled > 0 && action.execute()) {
+            liquidAmount += filled;
+            setChanged();
+        }
+        return filled;
+    }
+
+    @Override
+    public FluidStack drain(FluidStack resource, FluidAction action) {
+        if (resource.isEmpty() || !resource.is(AcademyFluids.PHASE_LIQUID.get())) return FluidStack.EMPTY;
+        return drain(resource.getAmount(), action);
+    }
+
+    @Override
+    public FluidStack drain(int maxDrain, FluidAction action) {
+        int drained = Math.min(maxDrain, liquidAmount);
+        if (drained <= 0) return FluidStack.EMPTY;
+        if (action.execute()) {
+            liquidAmount -= drained;
+            setChanged();
+        }
+        return new FluidStack(AcademyFluids.PHASE_LIQUID.get(), drained);
     }
 
     // ==================== NBT ====================
@@ -130,16 +221,22 @@ public class PhaseGenBlockEntity extends AcademyContainerBlockEntity implements 
     @Override
     public void loadAdditional(CompoundTag tag, HolderLookup.Provider provider) {
         super.loadAdditional(tag, provider);
-        if (tag.contains("progress")) progress = tag.getInt("progress");
-        if (tag.contains("storedEnergy")) storedEnergy = tag.getFloat("storedEnergy");
+        if (tag.contains("storedEnergy")) storedEnergy = tag.getDouble("storedEnergy");
         if (tag.contains("liquidAmount")) liquidAmount = tag.getInt("liquidAmount");
     }
 
     @Override
     public void saveAdditional(CompoundTag tag, HolderLookup.Provider provider) {
         super.saveAdditional(tag, provider);
-        tag.putInt("progress", progress);
-        tag.putFloat("storedEnergy", storedEnergy);
+        tag.putDouble("storedEnergy", storedEnergy);
         tag.putInt("liquidAmount", liquidAmount);
+    }
+
+    @Override
+    public CompoundTag getUpdateTag(HolderLookup.Provider provider) {
+        CompoundTag tag = super.getUpdateTag(provider);
+        tag.putDouble("storedEnergy", storedEnergy);
+        tag.putInt("liquidAmount", liquidAmount);
+        return tag;
     }
 }

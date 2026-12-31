@@ -9,7 +9,9 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseEntityBlock;
@@ -37,9 +39,7 @@ public class AbilityInterferer extends BaseEntityBlock {
     public AbilityInterferer() {
         this(Properties.of()
                 .sound(SoundType.STONE)
-                .noOcclusion()
-                .strength(3.0f)
-                .requiresCorrectToolForDrops());
+                .strength(0.0f));
     }
 
     public AbilityInterferer(Properties properties) {
@@ -68,12 +68,20 @@ public class AbilityInterferer extends BaseEntityBlock {
     }
 
     @Override
+    public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
+        super.setPlacedBy(level, pos, state, placer, stack);
+        if (placer instanceof Player player && level.getBlockEntity(pos) instanceof AbilityInterfererBlockEntity be) {
+            be.setPlacer(player);
+        }
+    }
+
+    @Override
     public InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
                                             Player player, BlockHitResult hit) {
+        if (player.isShiftKeyDown()) return InteractionResult.PASS;
         if (!level.isClientSide()) {
             BlockEntity be = level.getBlockEntity(pos);
             if (be instanceof AbilityInterfererBlockEntity interferer) {
-                interferer.setPlacer(player);
                 player.openMenu(new MenuProvider() {
                     @Override
                     public Component getDisplayName() {

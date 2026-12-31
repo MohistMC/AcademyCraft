@@ -1,8 +1,7 @@
 package com.mohistmc.academy.world.block;
 
-import com.mohistmc.academy.capability.IFEnergyStorage;
 import com.mohistmc.academy.network.LearnSkillPacket;
-import com.mohistmc.academy.network.OpenDevGuiPacket;
+import com.mohistmc.academy.world.block.entity.DevMachineBlockEntity;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -24,9 +23,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.phys.BlockHitResult;
-import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
-import java.util.Optional;
 import net.minecraft.util.RandomSource;
 
 public abstract class DevMachineBase extends BaseEntityBlock implements IDevMachine {
@@ -98,17 +95,13 @@ public abstract class DevMachineBase extends BaseEntityBlock implements IDevMach
 
     @Override
     public InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hitResult) {
+        if (player.isShiftKeyDown()) return InteractionResult.PASS;
         if (player instanceof ServerPlayer serverPlayer) {
             LearnSkillPacket.syncToClient(serverPlayer);
-            DevMachineType devType = this instanceof DevAdvanced ? DevMachineType.ADVANCED : DevMachineType.NORMAL;
-            int energy = 0;
-            int maxEnergy = 0;
             BlockEntity be = level.getBlockEntity(pos);
-            if (be instanceof IFEnergyStorage storage) {
-                energy = storage.getEnergyStored();
-                maxEnergy = storage.getMaxEnergyStored();
+            if (be instanceof DevMachineBlockEntity dev && dev.getUserName() == null) {
+                dev.use(serverPlayer);
             }
-            PacketDistributor.sendToPlayer(serverPlayer, new OpenDevGuiPacket(devType.ordinal(), energy, maxEnergy, Optional.of(pos)));
         }
         return InteractionResult.CONSUME;
     }

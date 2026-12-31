@@ -200,11 +200,11 @@ public class AbilityInterfererGui extends AcademyCGuiContainerScreen<AbilityInte
         panel.addWidget(boxWidget);
     }
 
-    private void sendConfig(boolean enabled, int range, Set<String> wl) {
+    private void sendConfig(boolean enabled, double range, Set<String> wl) {
         sendConfig(enabled, range, wl, enabled);
     }
 
-    private void sendConfig(boolean enabled, int range, Set<String> wl, boolean newEnabled) {
+    private void sendConfig(boolean enabled, double range, Set<String> wl, boolean newEnabled) {
         if (menu.pos == null) return;
         PacketDistributor.sendToServer(new InterfererConfigPacket(menu.pos, newEnabled, range,
                 String.join(",", new LinkedHashSet<>(wl))));

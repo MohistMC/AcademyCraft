@@ -6,7 +6,6 @@ import com.mohistmc.academy.crafting.AcademyRecipeTypes;
 import com.mohistmc.academy.listener.ServerListener;
 import com.mohistmc.academy.network.CoinQtePacket;
 import com.mohistmc.academy.network.ConnectToNodePacket;
-import com.mohistmc.academy.network.ConsoleCommandPacket;
 import com.mohistmc.academy.network.DisconnectFromNodePacket;
 import com.mohistmc.academy.network.FreqTransmitterRequestPacket;
 import com.mohistmc.academy.network.FreqTransmitterResponsePacket;
@@ -43,7 +42,16 @@ import com.mohistmc.academy.world.AcademyFluids;
 import com.mohistmc.academy.world.AcademyItems;
 import com.mohistmc.academy.world.AcademyMenus;
 import com.mohistmc.academy.world.AcademySounds;
+import com.mohistmc.academy.world.block.entity.AbilityInterfererBlockEntity;
+import com.mohistmc.academy.world.block.entity.BaseNodeBlockEntity;
+import com.mohistmc.academy.world.block.entity.DevMachineBlockEntity;
+import com.mohistmc.academy.world.block.entity.ImagFusorBlockEntity;
+import com.mohistmc.academy.world.block.entity.MatrixBlockEntity;
 import com.mohistmc.academy.world.block.entity.MetalFomerBlockEntity;
+import com.mohistmc.academy.world.block.entity.PhaseGenBlockEntity;
+import com.mohistmc.academy.world.block.entity.SolarGenBlockEntity;
+import com.mohistmc.academy.world.block.entity.WindGenBaseBlockEntity;
+import com.mohistmc.academy.world.block.entity.WindGenMainBlockEntity;
 import com.mojang.logging.LogUtils;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
@@ -89,12 +97,24 @@ public class AcademyCraft {
     }
 
     private void registerCapabilities(final RegisterCapabilitiesEvent event) {
-        // 金属成型机：侧面自动输入输出
-        event.registerBlockEntity(
-                Capabilities.ItemHandler.BLOCK,
-                AcademyBlockEntities.METAL_FORMER.get(),
-                MetalFomerBlockEntity::getHandlerForSide
-        );
+        // 物品自动化：与 1.12.2 IInventory / ISidedInventory 对齐
+        event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, AcademyBlockEntities.METAL_FORMER.get(), MetalFomerBlockEntity::getHandlerForSide);
+        event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, AcademyBlockEntities.IMAG_FUSOR.get(), ImagFusorBlockEntity::getHandlerForSide);
+        event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, AcademyBlockEntities.PHASE_GEN.get(), PhaseGenBlockEntity::getHandlerForSide);
+        event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, AcademyBlockEntities.SOLAR_GEN.get(), SolarGenBlockEntity::getHandlerForSide);
+        event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, AcademyBlockEntities.MATRIX.get(), MatrixBlockEntity::getHandlerForSide);
+        event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, AcademyBlockEntities.NODE_BASIC.get(), BaseNodeBlockEntity::getHandlerForSide);
+        event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, AcademyBlockEntities.NODE_STANDARD.get(), BaseNodeBlockEntity::getHandlerForSide);
+        event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, AcademyBlockEntities.NODE_ADVANCED.get(), BaseNodeBlockEntity::getHandlerForSide);
+        event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, AcademyBlockEntities.WINDGEN_BASE.get(), WindGenBaseBlockEntity::getHandlerForSide);
+        event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, AcademyBlockEntities.WINDGEN_MAIN.get(), WindGenMainBlockEntity::getHandlerForSide);
+        event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, AcademyBlockEntities.ABILITY_INTERFERER.get(), AbilityInterfererBlockEntity::getHandlerForSide);
+        event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, AcademyBlockEntities.DEV_NORMAL.get(), DevMachineBlockEntity::getHandlerForSide);
+        event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, AcademyBlockEntities.DEV_ADVANCED.get(), DevMachineBlockEntity::getHandlerForSide);
+
+        // 流体自动化：与 1.12.2 IFluidHandler 水罐对齐（仅相位液）
+        event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, AcademyBlockEntities.IMAG_FUSOR.get(), (be, side) -> be);
+        event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, AcademyBlockEntities.PHASE_GEN.get(), (be, side) -> be);
     }
 
     private void commonSetup(final FMLCommonSetupEvent event) {
@@ -185,11 +205,6 @@ public class AcademyCraft {
                 DisconnectFromNodePacket.TYPE,
                 DisconnectFromNodePacket.STREAM_CODEC,
                 DisconnectFromNodePacket::handle
-        );
-        registrar.playToServer(
-                ConsoleCommandPacket.TYPE,
-                ConsoleCommandPacket.STREAM_CODEC,
-                ConsoleCommandPacket::handle
         );
         registrar.playToServer(
                 NodeConfigPacket.TYPE,

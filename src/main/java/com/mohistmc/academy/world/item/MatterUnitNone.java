@@ -13,7 +13,7 @@ import net.minecraft.world.level.block.state.BlockState;
 
 public class MatterUnitNone extends AcademyItem {
     public MatterUnitNone() {
-        super(new Properties());
+        super(new Properties().stacksTo(16));
     }
 
     @Override
@@ -47,7 +47,10 @@ public class MatterUnitNone extends AcademyItem {
 
             Player player = context.getPlayer();
             ItemStack stack = context.getItemInHand();
-            stack.shrink(1);
+            boolean creative = player != null && player.isCreative();
+            if (!creative) {
+                stack.shrink(1);
+            }
 
             ItemStack result = new ItemStack(AcademyItems.MATTER_UNIT_PHASE_LIQUID.get());
             if (player != null && !player.addItem(result)) {

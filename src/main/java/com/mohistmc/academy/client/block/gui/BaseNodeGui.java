@@ -174,9 +174,9 @@ public abstract class BaseNodeGui<T extends BaseNodeMenu> extends AcademyCGuiCon
         BaseNodeBlockEntity node = node();
         if (node == null || infoArea == null) return;
         infoArea.setProperty(0, String.format("%.0f", node.getRange()));
-        infoArea.setProperty(1, node.getOwnerUUID() == null
+        infoArea.setProperty(1, node.getPlacerName() == null || node.getPlacerName().isEmpty()
                 ? Component.translatable("gui.academy.common.none").getString()
-                : node.getOwnerUUID().toString().substring(0, 8));
+                : node.getPlacerName());
         Widget nameWidget = infoArea.root.child("val_gui.academy.common.prop.node_name");
         TextBox nameBox = nameWidget == null ? null : nameWidget.getComponent(TextBox.class);
         if (nameBox != null && !nameBox.allowEdit) nameBox.setContent(node.getNodeName());

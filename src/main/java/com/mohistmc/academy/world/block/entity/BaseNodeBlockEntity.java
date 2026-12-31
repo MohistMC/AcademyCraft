@@ -1,26 +1,27 @@
 package com.mohistmc.academy.world.block.entity;
 
 import com.mohistmc.academy.capability.EnergyItemHelper;
+import com.mohistmc.academy.capability.SidedItemHandler;
 import com.mohistmc.academy.energy.api.block.IWirelessNode;
 import com.mohistmc.academy.energy.impl.WirelessSystem;
 import com.mohistmc.academy.world.block.NodeVisualBlock;
-import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.HolderLookup;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientGamePacketListener;
-import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.entity.player.Player;
+import net.neoforged.neoforge.items.IItemHandler;
 
 /**
  * 无线节点基类 —— 实现 IWirelessNode 接口以参与 IF 能源系统。
+ * 对齐 1.12.2 TileNode：2 槽(0 充入 / 1 充出), 每 10 tick 向周围广播状态, placerName 作为所有者。
+ *
  * @author Mgazul
  */
 public abstract class BaseNodeBlockEntity extends AcademyContainerBlockEntity implements IWirelessNode {
@@ -33,8 +34,13 @@ public abstract class BaseNodeBlockEntity extends AcademyContainerBlockEntity im
     private double bandwidth = DEFAULT_BANDWIDTH;
     private String nodeName = "Unnamed";
     private String password = "";
-    private UUID ownerUUID = null;
+    private String placerName = "";
     private int updateTicker;
+
+    /** Client-visible render flags (old TileNode.enabled/chargingIn/chargingOut). */
+    public boolean enabled = false;
+    public boolean chargingIn = false;
+    public boolean chargingOut = false;
 
     public BaseNodeBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
         super(type, pos, state);
@@ -60,27 +66,41 @@ public abstract class BaseNodeBlockEntity extends AcademyContainerBlockEntity im
         return false;
     }
 
-    /** Old 1.12.2 TileNode.updateChargeIn / updateChargeOut: charge energy items in slots 0/1. */
+    /** Old 1.12.2 TileNode.update: every 10 ticks sync to nearby clients + rebuild blockstate. */
     public static void tick(Level level, BlockPos pos, BlockState state, BaseNodeBlockEntity be) {
         if (level.isClientSide()) return;
         if (++be.updateTicker >= 10) {
             be.updateTicker = 0;
+            be.enabled = blockConnected(level, be);
+            be.syncToClients();
             be.updateVisualState();
         }
         be.updateChargeIn();
         be.updateChargeOut();
     }
 
-    /** Old 1.12.2 TileNode.rebuildBlockState: energy 0..4 -> working, network membership -> connected. */
+    private static boolean blockConnected(Level level, BaseNodeBlockEntity be) {
+        if (level instanceof ServerLevel serverLevel) {
+            return WirelessSystem.getNetwork(serverLevel, be) != null;
+        }
+        return false;
+    }
+
+    /** Old TileNode: NetworkMessage.sendToAllAround(convert(this, 20), MSG_SYNC, ...). */
+    private void syncToClients() {
+        if (level != null && !level.isClientSide()) {
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_ALL);
+        }
+    }
+
+    /** Old 1.12.2 TileNode.rebuildBlockState: energy 0..4 -> energy, network membership -> connected. */
     private void updateVisualState() {
-        if (!(level instanceof ServerLevel serverLevel)) return;
         BlockState state = getBlockState();
         if (!(state.getBlock() instanceof NodeVisualBlock visual)) return;
-        boolean connected = WirelessSystem.getNetwork(serverLevel, this) != null;
         int pct = energyBucket(energy, maxEnergy);
         BlockState updated = state
-                .setValue(visual.workingProperty(), pct)
-                .setValue(visual.connectedProperty(), connected);
+                .setValue(visual.energyProperty(), pct)
+                .setValue(visual.connectedProperty(), enabled);
         if (updated != state) {
             level.setBlock(worldPosition, updated, Block.UPDATE_CLIENTS);
         }
@@ -93,20 +113,48 @@ public abstract class BaseNodeBlockEntity extends AcademyContainerBlockEntity im
 
     private void updateChargeIn() {
         ItemStack stack = getItems().get(0);
-        if (!EnergyItemHelper.isEnergyItem(stack)) return;
+        if (!EnergyItemHelper.isEnergyItem(stack)) {
+            chargingIn = false;
+            return;
+        }
         double req = Math.min(getBandwidth(), getMaxEnergy() - energy);
-        if (req <= 0) return;
-        int pulled = EnergyItemHelper.extractEnergy(stack, (int) Math.ceil(req), false);
-        if (pulled > 0) setEnergy(energy + pulled);
+        if (req <= 0) {
+            chargingIn = false;
+            return;
+        }
+        int pulled = EnergyItemHelper.extractEnergy(stack, (int) req, false);
+        chargingIn = pulled != 0;
+        setEnergy(energy + pulled);
     }
 
     private void updateChargeOut() {
         ItemStack stack = getItems().get(1);
-        if (!EnergyItemHelper.isEnergyItem(stack)) return;
-        double cur = Math.min(getBandwidth(), energy);
-        if (cur <= 0) return;
-        int transferred = EnergyItemHelper.receiveEnergy(stack, (int) Math.floor(cur), false);
-        if (transferred > 0) setEnergy(energy - transferred);
+        if (!EnergyItemHelper.isEnergyItem(stack)) {
+            chargingOut = false;
+            return;
+        }
+        double cur = Math.min(getBandwidth(), getEnergy());
+        if (cur <= 0) {
+            chargingOut = false;
+            return;
+        }
+        int amount = (int) cur;
+        int transferred = EnergyItemHelper.receiveEnergy(stack, amount, false);
+        chargingOut = transferred != 0;
+        setEnergy(energy - transferred);
+    }
+
+    // ==================== Side automation ====================
+
+    private boolean slotFilter(int slot, ItemStack stack) {
+        return slot == 0 || slot == 1 ? EnergyItemHelper.isEnergyItem(stack) : false;
+    }
+
+    private final IItemHandler handlerAll = new SidedItemHandler(this,
+            new int[]{0, 1}, true, true, this::slotFilter);
+
+    public IItemHandler getHandlerForSide(Direction side) {
+        return handlerAll;
     }
 
     // ==================== IWirelessNode ====================
@@ -119,15 +167,9 @@ public abstract class BaseNodeBlockEntity extends AcademyContainerBlockEntity im
 
     @Override
     public void setEnergy(double value) {
-        this.energy = Math.max(0, Math.min(value, maxEnergy));
+        this.energy = value;
+        updateVisualState();
         setChanged();
-        // Old TileNode.setEnergy -> rebuildBlockState, throttled block-entity sync for the GUI
-        if (level != null && !level.isClientSide()) {
-            updateVisualState();
-            if (level.getGameTime() % 20 == 0) {
-                level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
-            }
-        }
     }
 
     @Override
@@ -157,21 +199,22 @@ public abstract class BaseNodeBlockEntity extends AcademyContainerBlockEntity im
     public void setPassword(String password) {
         this.password = password;
         setChanged();
-        if (level != null && !level.isClientSide()) {
-            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
-        }
     }
     public void setMaxEnergy(double maxEnergy) { this.maxEnergy = maxEnergy; setChanged(); }
     public void setBandwidth(double bandwidth) { this.bandwidth = bandwidth; setChanged(); }
 
-    // ==================== Owner ====================
+    // ==================== Owner (1.12.2 placerName) ====================
 
-    public UUID getOwnerUUID() { return ownerUUID; }
-    public void setOwnerUUID(UUID uuid) { this.ownerUUID = uuid; setChanged(); }
+    public void setPlacer(Player player) {
+        this.placerName = player.getScoreboardName();
+        setChanged();
+    }
+
+    public String getPlacerName() { return placerName; }
 
     /** 检查玩家是否为所有者 */
     public boolean isOwner(Player player) {
-        return ownerUUID == null || player.getUUID().equals(ownerUUID);
+        return player != null && placerName != null && placerName.equals(player.getScoreboardName());
     }
 
     // ==================== NBT ====================
@@ -179,23 +222,22 @@ public abstract class BaseNodeBlockEntity extends AcademyContainerBlockEntity im
     @Override
     public void loadAdditional(CompoundTag tag, HolderLookup.Provider provider) {
         super.loadAdditional(tag, provider);
-        if (tag.contains("node_energy")) energy = tag.getDouble("node_energy");
-        if (tag.contains("node_maxEnergy")) maxEnergy = tag.getDouble("node_maxEnergy");
-        if (tag.contains("node_bandwidth")) bandwidth = tag.getDouble("node_bandwidth");
-        if (tag.contains("node_name")) nodeName = tag.getString("node_name");
-        if (tag.contains("node_pass")) password = tag.getString("node_pass");
-        if (tag.contains("ownerUUID")) ownerUUID = UUID.fromString(tag.getString("ownerUUID"));
+        if (tag.contains("energy")) energy = tag.getDouble("energy");
+        if (tag.contains("nodeName")) nodeName = tag.getString("nodeName");
+        if (tag.contains("password")) password = tag.getString("password");
+        if (tag.contains("placer")) placerName = tag.getString("placer");
+        if (tag.contains("enabled")) enabled = tag.getBoolean("enabled");
+        if (tag.contains("chargingIn")) chargingIn = tag.getBoolean("chargingIn");
+        if (tag.contains("chargingOut")) chargingOut = tag.getBoolean("chargingOut");
     }
 
     @Override
     public void saveAdditional(CompoundTag tag, HolderLookup.Provider provider) {
         super.saveAdditional(tag, provider);
-        tag.putDouble("node_energy", energy);
-        tag.putDouble("node_maxEnergy", maxEnergy);
-        tag.putDouble("node_bandwidth", bandwidth);
-        tag.putString("node_name", nodeName);
-        tag.putString("node_pass", password);
-        if (ownerUUID != null) tag.putString("ownerUUID", ownerUUID.toString());
+        tag.putDouble("energy", energy);
+        tag.putString("nodeName", nodeName);
+        tag.putString("password", password);
+        tag.putString("placer", placerName);
     }
 
     // ==================== 客户端同步 ====================
@@ -203,12 +245,13 @@ public abstract class BaseNodeBlockEntity extends AcademyContainerBlockEntity im
     @Override
     public CompoundTag getUpdateTag(HolderLookup.Provider provider) {
         CompoundTag tag = super.getUpdateTag(provider);
-        saveAdditional(tag, provider);
+        tag.putBoolean("enabled", enabled);
+        tag.putBoolean("chargingIn", chargingIn);
+        tag.putBoolean("chargingOut", chargingOut);
+        tag.putDouble("energy", energy);
+        tag.putString("nodeName", nodeName);
+        tag.putString("password", password);
+        tag.putString("placer", placerName);
         return tag;
-    }
-
-    @Override
-    public Packet<ClientGamePacketListener> getUpdatePacket() {
-        return ClientboundBlockEntityDataPacket.create(this);
     }
 }
