@@ -226,6 +226,8 @@
     "key.academy.switch_preset": "プリセット切替",
     "key.academy.toggle_ability": "能力の起動／停止",
     "key.categories.academy": "アカデミークラフト",
+    "ac.gui.crafttype.shaped": "定形のレシピ",
+    "ac.gui.crafttype.shapeless": "不定形のレシピ",
     "academy.tutorial.crafting": "%s を作成",
     "app.academy.freq_transmitter": "周波数送信機",
     "container.academy.imag_fusor": "Imag Fusor",

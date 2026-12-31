@@ -226,6 +226,8 @@
     "advancements.academy.vecmanip": "Vector Manipulator",
     "advancements.academy.vecmanip.desc": "Obtain the Vector Manipulation factor to deflect the trajectory of all things.",
     "advancements.academy.full_mastery.title": "Honorary Academy Student",
+    "ac.gui.crafttype.shaped": "Shaped Crafting",
+    "ac.gui.crafttype.shapeless": "Shapeless Crafting",
     "academy.tutorial.crafting": "Craft %s",
     "app.academy.freq_transmitter": "Frequency Transmitter",
     "container.academy.imag_fusor": "Imag Fusor",

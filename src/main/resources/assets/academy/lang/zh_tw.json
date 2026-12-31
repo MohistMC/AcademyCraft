@@ -226,6 +226,8 @@
     "key.academy.switch_preset": "切換預設組",
     "key.academy.toggle_ability": "啟用/關閉能力",
     "key.categories.academy": "超能力學院",
+    "ac.gui.crafttype.shaped": "有序合成",
+    "ac.gui.crafttype.shapeless": "無序合成",
     "academy.tutorial.crafting": "合成 %s",
     "app.academy.freq_transmitter": "頻率變送器",
     "container.academy.imag_fusor": "Imag Fusor",

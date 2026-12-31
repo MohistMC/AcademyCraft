@@ -15,6 +15,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
@@ -36,7 +37,6 @@ public class TutorialAppGui extends AcademyCGuiScreen {
     private static final int LIST_ROW_HEIGHT = 16;
     private static final int LIST_VISIBLE_ROWS = 13;
 
-    private final boolean fromTerminal;
     private final List<TutorialEntry> entries = new ArrayList<>();
     private int listScroll = 0;
     private int contentScroll = 0;
@@ -49,10 +49,8 @@ public class TutorialAppGui extends AcademyCGuiScreen {
 
     private record TutorialEntry(String id, String title, String brief, List<String> content) {}
 
-    public TutorialAppGui() { this(false); }
-    public TutorialAppGui(boolean fromTerminal) {
+    public TutorialAppGui() {
         super(Component.translatable("item.academy.app_tutorial"));
-        this.fromTerminal = fromTerminal;
         this.fullscreenFit = true;
     }
 
@@ -74,10 +72,14 @@ public class TutorialAppGui extends AcademyCGuiScreen {
         }
         for (String id : ORDER) {
             ResourceLocation res = available.remove(id);
-            if (res != null) entries.add(parseTutorial(id, readResource(res)));
+            if (res != null && TutorialRegistry.hasTutorial(id)) {
+                entries.add(parseTutorial(id, readResource(res)));
+            }
         }
         for (Map.Entry<String, ResourceLocation> extra : available.entrySet()) {
-            entries.add(parseTutorial(extra.getKey(), readResource(extra.getValue())));
+            if (TutorialRegistry.hasTutorial(extra.getKey())) {
+                entries.add(parseTutorial(extra.getKey(), readResource(extra.getValue())));
+            }
         }
 
         int idx = 0;
@@ -99,10 +101,7 @@ public class TutorialAppGui extends AcademyCGuiScreen {
         }
         updateListScroll();
         showWelcome();
-        bind("frame", () -> {
-            if (fromTerminal) backToTerminal();
-            else Minecraft.getInstance().setScreen(null);
-        });
+        // 1.12.2 GuiTutorial does not close on frame clicks; ESC handles exit.
         bind("frame/rightPart/showWindow/btn_left", () -> cyclePreview(-1));
         bind("frame/rightPart/showWindow/btn_right", () -> cyclePreview(1));
     }
@@ -148,34 +147,63 @@ public class TutorialAppGui extends AcademyCGuiScreen {
             int y = 2;
             for (String line : entry.content()) {
                 if (line.startsWith("!IMG:")) {
+                    ResourceLocation imgLoc = ResourceLocation.parse(line.substring(5));
+                    int[] tex = readTextureSize(imgLoc);
+                    float imgW = 150f, imgH = 75f;
+                    if (tex != null) {
+                        float[] size = fitImageSize(tex[0], tex[1], 150f);
+                        imgW = size[0];
+                        imgH = size[1];
+                    }
                     Widget img = new Widget("img_" + y);
                     img.transform().x = 2;
                     img.transform().y = y;
-                    img.transform().width = 150;
-                    img.transform().height = 75;
+                    img.transform().width = imgW;
+                    img.transform().height = imgH;
                     DrawTexture dt = new DrawTexture();
-                    dt.setTexture(ResourceLocation.parse(line.substring(5)));
+                    dt.setTexture(imgLoc);
                     img.addComponent(dt);
                     centerText.addWidget(img);
                     lineBaseY.put(img, y);
-                    y += 79;
+                    y += (int) Math.ceil(imgH) + 4;
                 } else if (line.isEmpty()) {
                     y += 5;
                 } else {
                     boolean header = line.startsWith("## ") || line.startsWith("# ");
                     int fontSize = header ? 9 : 8;
                     String text = line.replaceFirst("^#+\\s*", "");
-                    for (String wrapped : wrap(text, 18)) {
+                    for (List<KeySpan> wrapped : wrapSpans(toSpans(text, header), 18)) {
                         Widget row = new Widget("line_" + y);
                         row.transform().x = 2;
                         row.transform().y = y;
                         row.transform().width = 150;
                         row.transform().height = 10;
-                        TextBox box = new TextBox();
-                        box.fontSize = fontSize;
-                        box.color = header ? 0xFFFFFFFF : 0xFFDDDDDD;
-                        box.setContent(wrapped);
-                        row.addComponent(box);
+                        if (wrapped.size() == 1) {
+                            KeySpan span = wrapped.get(0);
+                            TextBox box = new TextBox();
+                            box.fontSize = fontSize;
+                            box.color = span.color();
+                            box.setContent(span.text());
+                            row.addComponent(box);
+                        } else {
+                            float scale = Math.max(0.5f, fontSize / 9f);
+                            double cursor = 0;
+                            for (KeySpan span : wrapped) {
+                                Widget part = new Widget("seg_" + y + "_" + (int) cursor);
+                                part.transform().x = cursor;
+                                part.transform().y = 0;
+                                double advance = Math.max(1.0, Math.ceil(Minecraft.getInstance().font.width(span.text()) * scale));
+                                part.transform().width = advance;
+                                part.transform().height = 10;
+                                TextBox box = new TextBox();
+                                box.fontSize = fontSize;
+                                box.color = span.color();
+                                box.setContent(span.text());
+                                part.addComponent(box);
+                                row.addWidget(part);
+                                cursor += advance;
+                            }
+                        }
                         centerText.addWidget(row);
                         lineBaseY.put(row, y);
                         y += header ? 12 : 10;
@@ -247,6 +275,97 @@ public class TutorialAppGui extends AcademyCGuiScreen {
             y += fontSize + 3;
         }
         return y;
+    }
+
+    /** 1.12.2 GLMarkdownRenderer.refTextColor: key 标签文本使用暖色高亮。 */
+    private static final int KEY_TEXT_COLOR = 0xFFE1C385;
+    private static final int BODY_TEXT_COLOR = 0xFFDDDDDD;
+    private static final int HEADER_TEXT_COLOR = 0xFFFFFFFF;
+
+    private record KeySpan(String text, int color) {}
+
+    /** 按 1.12.2 ACMarkdownRenderer 把 ![key id="..."] 解析为实际按键名（未知 id 显示 "???"）。 */
+    private static List<KeySpan> toSpans(String text, boolean header) {
+        if (text.isEmpty()) return List.of();
+        int baseColor = header ? HEADER_TEXT_COLOR : BODY_TEXT_COLOR;
+        List<KeySpan> spans = new ArrayList<>();
+        Matcher m = TutorialMdParser.KEY_TAG.matcher(text);
+        int last = 0;
+        while (m.find()) {
+            if (m.start() > last) spans.add(new KeySpan(text.substring(last, m.start()), baseColor));
+            spans.add(new KeySpan(TutorialMdParser.resolveKeyName(m.group(1)), KEY_TEXT_COLOR));
+            last = m.end();
+        }
+        if (last < text.length() || spans.isEmpty()) spans.add(new KeySpan(text.substring(last), baseColor));
+        return spans;
+    }
+
+    /** 与 {@link #wrap(String, int)} 相同的逐字宽度换行，但保留分段颜色。 */
+    private static List<List<KeySpan>> wrapSpans(List<KeySpan> spans, int maxChars) {
+        List<List<KeySpan>> lines = new ArrayList<>();
+        int limit = maxChars * 2;
+        List<KeySpan> line = new ArrayList<>();
+        StringBuilder run = new StringBuilder();
+        int runColor = 0;
+        boolean hasRun = false;
+        int width = 0;
+        for (KeySpan span : spans) {
+            String text = span.text();
+            for (int i = 0; i < text.length(); i++) {
+                char c = text.charAt(i);
+                int w = c > 127 ? 2 : 1;
+                if (width + w > limit && (hasRun || !line.isEmpty())) {
+                    if (hasRun) {
+                        line.add(new KeySpan(run.toString(), runColor));
+                        run.setLength(0);
+                        hasRun = false;
+                    }
+                    lines.add(line);
+                    line = new ArrayList<>();
+                    width = 0;
+                }
+                if (!hasRun || runColor != span.color()) {
+                    if (hasRun) line.add(new KeySpan(run.toString(), runColor));
+                    run.setLength(0);
+                    runColor = span.color();
+                    hasRun = true;
+                }
+                run.append(c);
+                width += w;
+            }
+        }
+        if (hasRun) line.add(new KeySpan(run.toString(), runColor));
+        if (!line.isEmpty()) lines.add(line);
+        return lines;
+    }
+
+    /** 1.12.2 GLMarkdownRenderer.onTag("img"): 保持贴图宽高比，超宽时按 widthLimit 等比缩放。 */
+    public static float[] fitImageSize(int texWidth, int texHeight, float widthLimit) {
+        float w = texWidth;
+        float h = texHeight;
+        if (w > widthLimit && w > 0) {
+            float scale = widthLimit / w;
+            w = widthLimit;
+            h = h * scale;
+        }
+        return new float[] { w, h };
+    }
+
+    /** 从 PNG 资源头读取贴图宽高（IHDR），用于按 1.12.2 逻辑等比缩放教程截图。 */
+    private static int[] readTextureSize(ResourceLocation loc) {
+        var res = Minecraft.getInstance().getResourceManager().getResource(loc);
+        if (res.isEmpty()) return null;
+        try (InputStream in = res.get().open()) {
+            byte[] head = in.readNBytes(24);
+            if (head.length < 24) return null;
+            int w = ((head[16] & 0xFF) << 24) | ((head[17] & 0xFF) << 16)
+                    | ((head[18] & 0xFF) << 8) | (head[19] & 0xFF);
+            int h = ((head[20] & 0xFF) << 24) | ((head[21] & 0xFF) << 16)
+                    | ((head[22] & 0xFF) << 8) | (head[23] & 0xFF);
+            return w > 0 && h > 0 ? new int[] { w, h } : null;
+        } catch (IOException e) {
+            return null;
+        }
     }
 
     private static List<String> wrap(String text, int maxChars) {

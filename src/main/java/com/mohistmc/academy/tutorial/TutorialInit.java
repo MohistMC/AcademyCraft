@@ -35,7 +35,9 @@ public class TutorialInit {
                 .addCondition(itemObtained(AcademyBlocks.PHASE_GEN.get()))
                 .addPreview(recipes(AcademyBlocks.PHASE_GEN.get()));
 
-        defnTut("solar_generator");
+        defnTut("solar_generator")
+                .addCondition(itemObtained(AcademyBlocks.SOLAR_GEN.get()))
+                .addPreview(recipes(AcademyBlocks.SOLAR_GEN.get()));
 
         defnTut("wind_generator")
                 .addCondition(itemObtained(AcademyBlocks.WINDGEN_BASE.get()))
@@ -57,15 +59,21 @@ public class TutorialInit {
 
         defnTut("terminal")
                 .addCondition(itemObtained(AcademyItems.TERMINAL_INSTALLER.get()))
-                .addPreview(recipes(AcademyItems.TERMINAL_INSTALLER.get()));
+                .addPreview(recipes(AcademyItems.TERMINAL_INSTALLER.get()))
+                .addCondition(itemObtained(AcademyItems.APP_FREQ_TRANSMITTER.get()))
+                .addPreview(recipes(AcademyItems.APP_FREQ_TRANSMITTER.get()))
+                .addCondition(itemObtained(AcademyItems.APP_SKILL_TREE.get()))
+                .addPreview(recipes(AcademyItems.APP_SKILL_TREE.get()))
+                .addCondition(itemObtained(AcademyItems.APP_MEDIA_PLAYER.get()))
+                .addPreview(recipes(AcademyItems.APP_MEDIA_PLAYER.get()));
 
         defnTut("ability_developer")
                 .addCondition(itemObtained(AcademyBlocks.DEV_NORMAL.get()))
-                .addCondition(itemObtained(AcademyBlocks.DEV_ADVANCED.get()))
                 .addCondition(itemObtained(AcademyItems.DEVELOPER_PORTABLE.get()))
+                .addCondition(itemObtained(AcademyBlocks.DEV_ADVANCED.get()))
+                .addPreview(recipes(AcademyItems.DEVELOPER_PORTABLE.get()))
                 .addPreview(recipes(AcademyBlocks.DEV_NORMAL.get()))
-                .addPreview(recipes(AcademyBlocks.DEV_ADVANCED.get()))
-                .addPreview(recipes(AcademyItems.DEVELOPER_PORTABLE.get()));
+                .addPreview(recipes(AcademyBlocks.DEV_ADVANCED.get()));
 
         defnTut("ability_basis");
         defnTut("misc");

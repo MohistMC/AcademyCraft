@@ -21,6 +21,7 @@ import com.mohistmc.academy.client.renderer.MagHookProjectileRenderer;
 import com.mohistmc.academy.client.renderer.MeltdownBeamRenderer;
 import com.mohistmc.academy.client.renderer.RailgunBeamRenderer;
 import com.mohistmc.academy.client.renderer.ShieldEffectRenderer;
+import com.mohistmc.academy.tutorial.TutorialInit;
 import com.mohistmc.academy.world.AcademyBlockEntities;
 import com.mohistmc.academy.world.AcademyEntities;
 import com.mohistmc.academy.world.block.IDevMachine;
@@ -61,6 +62,8 @@ public class ClientListener {
             ChargingHudOverlay.INSTANCE.getClass();
             TerminalInstallProgress.INSTANCE.getClass();
             ClientSettings.load();
+            // 1.12.2 TutorialInit (client-only FMLPostInitializationEvent): register tutorials + preview ViewGroups.
+            TutorialInit.init();
         });
     }
 

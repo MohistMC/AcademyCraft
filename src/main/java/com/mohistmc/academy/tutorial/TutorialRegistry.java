@@ -34,6 +34,10 @@ public class TutorialRegistry {
         return tutorials.get(s);
     }
 
+    public static boolean hasTutorial(String s) {
+        return tutorials.containsKey(s);
+    }
+
     /** 已激活(已学)与未激活(未学)分组 */
     public static List<ACTutorial>[] groupByLearned(Player player) {
         List<ACTutorial> learned = new ArrayList<>();

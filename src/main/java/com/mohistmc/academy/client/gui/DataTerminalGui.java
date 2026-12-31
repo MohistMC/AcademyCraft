@@ -449,7 +449,7 @@ public class DataTerminalGui extends AcademyCGuiScreen {
                     energy, DeveloperPortable.MAX_ENERGY, null).returnToTerminalOnEsc());
         });
         AppRegistry.bindOpenAction(AppRegistry.SETTINGS, mc -> mc.setScreen(new SettingsAppGui().returnToTerminalOnEsc()));
-        AppRegistry.bindOpenAction(AppRegistry.TUTORIAL, mc -> mc.setScreen(new TutorialAppGui(true).returnToTerminalOnEsc()));
+        AppRegistry.bindOpenAction(AppRegistry.TUTORIAL, mc -> mc.setScreen(new TutorialAppGui().returnToTerminalOnEsc()));
         AppRegistry.bindOpenAction(AppRegistry.MEDIA_PLAYER, mc -> mc.setScreen(new MediaPlayerAppGui().returnToTerminalOnEsc()));
         AppRegistry.bindOpenAction(AppRegistry.FREQ_TRANSMITTER, FreqTransmitterGui::open);
         AppRegistry.bindOpenAction(AppRegistry.ABOUT, mc -> mc.setScreen(new AboutAppGui().returnToTerminalOnEsc()));

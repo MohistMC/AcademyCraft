@@ -226,6 +226,8 @@
     "advancements.academy.vecmanip": "矢量操纵者",
     "advancements.academy.vecmanip.desc": "获得矢量操纵者因子，偏转万物轨迹。",
     "advancements.academy.full_mastery.title": "学院荣誉学员",
+    "ac.gui.crafttype.shaped": "有序合成",
+    "ac.gui.crafttype.shapeless": "无序合成",
     "academy.tutorial.crafting": "合成 %s",
     "app.academy.freq_transmitter": "频率变送器",
     "container.academy.imag_fusor": "Imag Fusor",

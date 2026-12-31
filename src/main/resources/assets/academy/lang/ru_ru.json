@@ -226,6 +226,8 @@
     "key.academy.switch_preset": "Сменить пресет",
     "key.academy.toggle_ability": "Включить/Выключить способность",
     "key.categories.academy": "AcademyCraft",
+    "ac.gui.crafttype.shaped": "Shaped Crafting",
+    "ac.gui.crafttype.shapeless": "Shapeless Crafting",
     "academy.tutorial.crafting": "Создать: %s",
     "app.academy.freq_transmitter": "Передатчик частот",
     "container.academy.imag_fusor": "Imag Fusor",

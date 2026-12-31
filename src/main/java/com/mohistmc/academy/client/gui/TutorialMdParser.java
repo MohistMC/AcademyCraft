@@ -1,6 +1,7 @@
 package com.mohistmc.academy.client.gui;
 
 import com.mohistmc.academy.AcademyCraft;
+import com.mohistmc.academy.client.KeyInputHandler;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
@@ -9,6 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
 
@@ -31,6 +33,22 @@ public class TutorialMdParser {
     private static final Pattern CODE_PAT = Pattern.compile("`([^`]+)`");
     // 链接: [text](url)
     private static final Pattern LINK_PAT = Pattern.compile("\\[([^]]+)]\\(([^)]+)\\)");
+    // 按键标签: ![key id="xxx"] (1.12.2 ACMarkdownRenderer.onTag("key"))
+    public static final Pattern KEY_TAG = Pattern.compile("!\\[key\\s+id=\"([^\"]+)\"\\s*]");
+
+    /**
+     * 1.12.2 ACMarkdownRenderer: 把 key id 解析为 KeyManager 中绑定的按键名，未注册的配置项显示 "???"。
+     */
+    public static String resolveKeyName(String id) {
+        KeyMapping mapping = switch (id) {
+            case "open_data_terminal" -> KeyInputHandler.OPEN_TERMINAL;
+            case "ability_activation" -> KeyInputHandler.TOGGLE_ABILITY;
+            case "edit_preset" -> KeyInputHandler.OPEN_SKILL_SLOT;
+            case "switch_preset" -> KeyInputHandler.SWITCH_PRESET;
+            default -> null;
+        };
+        return mapping == null ? "???" : mapping.getTranslatedKeyMessage().getString();
+    }
 
     public static TutorialData parse(String fileId) {
         String lang = Minecraft.getInstance().getLanguageManager().getSelected();
@@ -191,13 +209,13 @@ public class TutorialMdParser {
             int end = result.indexOf("]", start);
             if (end == -1) break;
             String keyContent = result.substring(start + 2, end);
-            String keyName = "Key";
+            String keyName = "???";
             int idStart = keyContent.indexOf("id=\"");
             if (idStart != -1) {
                 int idEnd = keyContent.indexOf("\"", idStart + 4);
-                if (idEnd != -1) keyName = keyContent.substring(idStart + 4, idEnd);
+                if (idEnd != -1) keyName = resolveKeyName(keyContent.substring(idStart + 4, idEnd));
             }
-            result = result.substring(0, start) + "[§b" + keyName + "§r]" + result.substring(end + 1);
+            result = result.substring(0, start) + "§6" + keyName + "§r" + result.substring(end + 1);
         }
         return result;
     }

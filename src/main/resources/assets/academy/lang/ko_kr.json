@@ -226,6 +226,8 @@
     "key.academy.switch_preset": "프리셋 전환",
     "key.academy.toggle_ability": "능력 활성화/비활성화",
     "key.categories.academy": "아카데미 크래프트",
+    "ac.gui.crafttype.shaped": "모양있는 조합",
+    "ac.gui.crafttype.shapeless": "모양없는 조합",
     "academy.tutorial.crafting": "%s 제작",
     "app.academy.freq_transmitter": "주파수 송신기",
     "container.academy.imag_fusor": "Imag Fusor",
