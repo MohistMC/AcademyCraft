@@ -11,6 +11,7 @@ import com.mohistmc.academy.client.effect.RippleMarkEntity;
 import com.mohistmc.academy.client.effect.SpriteEffectEntity;
 import com.mohistmc.academy.client.effect.WaveEffectEntity;
 import com.mohistmc.academy.client.entity.CoinRenderer;
+import com.mohistmc.academy.client.renderer.MagHookProjectileRenderer;
 import com.mohistmc.academy.client.renderer.MeltdownBeamRenderer;
 import com.mohistmc.academy.client.renderer.RailgunBeamRenderer;
 import com.mohistmc.academy.client.renderer.ShieldEffectRenderer;
@@ -66,6 +67,7 @@ public class ClientListener {
         event.registerEntityRenderer(AcademyEntities.SHIELD_EFFECT.get(), ShieldEffectRenderer::new);
         event.registerEntityRenderer(AcademyEntities.TP_MARK.get(), TPMarkEntity.Renderer::new);
         event.registerEntityRenderer(AcademyEntities.MAG_HOOK.get(), MagHookEntity.Renderer::new);
+        event.registerEntityRenderer(AcademyEntities.MAG_HOOK_PROJECTILE.get(), MagHookProjectileRenderer::new);
     }
 
     @SubscribeEvent

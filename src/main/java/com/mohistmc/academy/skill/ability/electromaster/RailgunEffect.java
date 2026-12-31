@@ -49,7 +49,8 @@ public class RailgunEffect implements ChargingSkillEffect {
     }
 
     private boolean isAccepted(ItemStack stack) {
-        return !stack.isEmpty() && (stack.is(AcademyItems.COIN) || stack.is(Items.IRON_BLOCK));
+        return !stack.isEmpty() && (stack.is(AcademyItems.COIN)
+                || stack.is(Items.IRON_INGOT) || stack.is(Items.IRON_BLOCK));
     }
 
     @Override
@@ -107,7 +108,7 @@ public class RailgunEffect implements ChargingSkillEffect {
     public void execute(ServerPlayer player, PlayerAbilityData data) {
     }
 
-    private void performRailgun(ServerPlayer player, PlayerAbilityData data, float exp) {
+    public void performRailgun(ServerPlayer player, PlayerAbilityData data, float exp) {
         ServerLevel level = player.serverLevel();
         float damage = lerpf(60, 110, exp);
         double energy = lerpf(900, 2000, exp);
@@ -200,6 +201,6 @@ public class RailgunEffect implements ChargingSkillEffect {
 
     @Override
     public int getCooldownTicks(float proficiency) {
-        return (int) lerpf(100, 60, proficiency);
+        return (int) lerpf(300, 160, proficiency);
     }
 }

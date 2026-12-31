@@ -39,6 +39,5 @@ public class FreqTransmitterGui extends AcademyCGuiScreen {
             y += key.equals("gui.academy.freq.title") ? 22 : 16;
         }
         gui.addWidget(panel);
-        bind("main", this::backToTerminal);
     }
 }

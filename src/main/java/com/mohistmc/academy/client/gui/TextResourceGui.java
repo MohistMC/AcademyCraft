@@ -47,7 +47,6 @@ public class TextResourceGui extends AcademyCGuiScreen {
             }
         }
         rebuildLines();
-        bind("main", this::backToTerminal);
     }
 
     private void rebuildLines() {

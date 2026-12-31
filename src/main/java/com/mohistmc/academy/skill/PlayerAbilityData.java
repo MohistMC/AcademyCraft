@@ -424,6 +424,8 @@ public class PlayerAbilityData {
             preset.clearAll();
         }
         currentPreset = 0;
+        cooldowns.clear();
+        interferedTicks = 0;
         developProgress = null;
     }
 

@@ -5,6 +5,7 @@ import com.mohistmc.academy.client.gui.DataTerminalGui;
 import com.mohistmc.academy.client.gui.LocationTeleportGui;
 import com.mohistmc.academy.client.gui.SkillSlotGui;
 import com.mohistmc.academy.client.sound.ClientSoundUtils;
+import com.mohistmc.academy.network.CoinQtePacket;
 import com.mohistmc.academy.network.SkillKeyDownPacket;
 import com.mohistmc.academy.network.SkillKeyUpPacket;
 import com.mohistmc.academy.network.SwitchPresetPacket;
@@ -12,6 +13,7 @@ import com.mohistmc.academy.network.ToggleAbilityPacket;
 import com.mohistmc.academy.network.UseSkillPacket;
 import com.mohistmc.academy.skill.AcademyAttachments;
 import com.mohistmc.academy.skill.ChargingSkillEffect;
+import com.mohistmc.academy.skill.CoinQteState;
 import com.mohistmc.academy.skill.PlayerAbilityData;
 import com.mohistmc.academy.skill.Skill;
 import com.mohistmc.academy.world.AcademySounds;
@@ -158,6 +160,7 @@ public class KeyInputHandler {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) return;
         PlayerAbilityData data = mc.player.getData(AcademyAttachments.PLAYER_ABILITY);
+        CoinQteState.tick(mc.player);
 
         if (OPEN_TERMINAL.consumeClick()) {
             if (mc.screen == null) {
@@ -209,7 +212,14 @@ public class KeyInputHandler {
             if (down && !WAS_DOWN[i]) {
                 Skill skill = data.getSlotSkill(data.getCurrentPresetIndex(), i);
                 String skillId = data.getCurrentPreset().getSlot(i);
-                if (skillId != null && skill != null && data.hasLearnedSkill(skill.getId())) {
+                if ("railgun".equals(skillId) && data.isAbilityActive() && CoinQteState.hasCoin()) {
+                    // 1.12.2 Railgun.Delegate.onKeyDown: QTE window progress > 0.7.
+                    double coinProgress = CoinQteState.getProgress();
+                    CoinQteState.clear(); // prevent a second QTE judgement
+                    if (coinProgress > 0.7) {
+                        PacketDistributor.sendToServer(CoinQtePacket.INSTANCE);
+                    }
+                } else if (skillId != null && skill != null && data.hasLearnedSkill(skill.getId())) {
                     if ("location_teleport".equals(skillId)) {
                         mc.setScreen(new LocationTeleportGui());
                     } else if (data.canUseSkill(skill)) {

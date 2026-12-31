@@ -111,21 +111,10 @@ public class EffectHelper {
         }
     }
 
-    // ==================== Aerohand ====================
-
-    /** 气流 */
+    /** Air/gust particles shared by vecmanip GroundShock and StormWing. */
     public static void windBurst(Level level, double x, double y, double z, int count, double spread) {
         SpriteEffectEntity.spawnBurst(level, AcademyEntities.SPRITE_EFFECT.get(),
                 x, y, z, "glow_circle.png", count, 0.1f,
                 0x88CCEEFF, 10, (float) spread, -0.005f);
-    }
-
-    // ==================== Telekinesis ====================
-
-    /** 念力粒子 */
-    public static void psychoBurst(Level level, double x, double y, double z, int count, double spread) {
-        SpriteEffectEntity.spawnBurst(level, AcademyEntities.SPRITE_EFFECT.get(),
-                x, y, z, "glow_circle.png", count, 0.12f,
-                0xCCFF88FF, 12, (float) spread, 0);
     }
 }

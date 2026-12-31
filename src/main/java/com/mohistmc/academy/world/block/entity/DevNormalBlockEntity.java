@@ -1,6 +1,7 @@
 package com.mohistmc.academy.world.block.entity;
 
 import com.mohistmc.academy.capability.IFEnergyStorage;
+import com.mohistmc.academy.energy.api.block.IWirelessReceiver;
 import com.mohistmc.academy.world.AcademyBlockEntities;
 import com.mohistmc.academy.world.block.IDevStructure;
 import java.util.UUID;
@@ -10,8 +11,9 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
-public class DevNormalBlockEntity extends BlockEntity implements IFEnergyStorage, IDevStructure {
+public class DevNormalBlockEntity extends BlockEntity implements IFEnergyStorage, IDevStructure, IWirelessReceiver {
     public static final int MAX_ENERGY = 50000;
+    private static final double MAX_BANDWIDTH = 50;
     private int energy = 0;
     private UUID structureId;
 
@@ -44,6 +46,31 @@ public class DevNormalBlockEntity extends BlockEntity implements IFEnergyStorage
     public void setEnergy(int energy) {
         this.energy = Math.clamp(energy, 0, MAX_ENERGY);
         setChanged();
+    }
+
+    // ==================== IWirelessReceiver (1.12.2 TileDeveloper extends TileReceiverBase) ====================
+
+    @Override
+    public double getRequiredEnergy() {
+        return MAX_ENERGY - energy > 0 ? 100 : 0;
+    }
+
+    @Override
+    public double injectEnergy(double amt) {
+        double accepted = Math.min(amt, MAX_ENERGY - energy);
+        energy += (int) accepted;
+        setChanged();
+        return amt - accepted;
+    }
+
+    @Override
+    public double pullEnergy(double amt) {
+        return 0;
+    }
+
+    @Override
+    public double getBandwidth() {
+        return MAX_BANDWIDTH;
     }
 
     @Override

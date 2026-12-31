@@ -4,6 +4,7 @@ import com.mohistmc.academy.config.ACConfig;
 import com.mohistmc.academy.crafting.AcademyRecipeSerializers;
 import com.mohistmc.academy.crafting.AcademyRecipeTypes;
 import com.mohistmc.academy.listener.ServerListener;
+import com.mohistmc.academy.network.CoinQtePacket;
 import com.mohistmc.academy.network.ConnectToNodePacket;
 import com.mohistmc.academy.network.ConsoleCommandPacket;
 import com.mohistmc.academy.network.DisconnectFromNodePacket;
@@ -227,6 +228,11 @@ public class AcademyCraft {
                 MatrixConfigPacket.TYPE,
                 MatrixConfigPacket.STREAM_CODEC,
                 MatrixConfigPacket::handle
+        );
+        registrar.playToServer(
+                CoinQtePacket.TYPE,
+                CoinQtePacket.STREAM_CODEC,
+                CoinQtePacket::handle
         );
     }
 }

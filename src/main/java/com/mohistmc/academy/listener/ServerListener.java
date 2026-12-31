@@ -1,7 +1,9 @@
 package com.mohistmc.academy.listener;
 
+import com.mohistmc.academy.network.SyncChargingStatePacket;
 import com.mohistmc.academy.skill.AcademyAttachments;
 import com.mohistmc.academy.skill.PlayerAbilityData;
+import com.mohistmc.academy.skill.SkillChargingManager;
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.context.CommandContext;
@@ -22,6 +24,7 @@ import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.player.ItemEntityPickupEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStartingEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
 import org.slf4j.Logger;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -76,6 +79,7 @@ public class ServerListener {
                                     context.getSource().sendSuccess(() -> Component.translatable("chat.academy.cmd.help"), false);
                                     context.getSource().sendSuccess(() -> Component.translatable("chat.academy.cmd.info"), false);
                                     context.getSource().sendSuccess(() -> Component.translatable("chat.academy.cmd.devmode"), false);
+                                    context.getSource().sendSuccess(() -> Component.translatable("chat.academy.cmd.reset"), false);
                                     return Command.SINGLE_SUCCESS;
                                 })
                         )
@@ -119,6 +123,10 @@ public class ServerListener {
                     return Command.SINGLE_SUCCESS;
                 })
                         )
+                        .then(Commands.literal("reset")
+                                .executes(ctx -> resetAbility(ctx, false))
+                                .then(Commands.argument("player", EntityArgument.player())
+                                        .executes(ctx -> resetAbility(ctx, true))))
         );
 
         dispatcher.register(
@@ -129,6 +137,26 @@ public class ServerListener {
                                 .then(Commands.argument("player", EntityArgument.player())
                                         .executes(ctx -> grantAdvancement(ctx, true))))
         );
+    }
+
+    /** /aim reset [player]: initialize the player's ability data to a non-ability user (testing). */
+    private static int resetAbility(CommandContext<CommandSourceStack> ctx, boolean explicitPlayer)
+            throws CommandSyntaxException {
+        CommandSourceStack source = ctx.getSource();
+        ServerPlayer target = explicitPlayer ? EntityArgument.getPlayer(ctx, "player")
+                : (source.getEntity() instanceof ServerPlayer sp ? sp : null);
+        if (target == null) {
+            source.sendFailure(Component.translatable("chat.academy.cmd.player_only"));
+            return 0;
+        }
+        PlayerAbilityData data = target.getData(AcademyAttachments.PLAYER_ABILITY);
+        data.reset();
+        SkillChargingManager.stopCharging(target.getUUID());
+        PacketDistributor.sendToPlayer(target, new SyncChargingStatePacket(-1, 0, ""));
+        data.syncTo(target);
+        source.sendSuccess(() -> Component.translatable("chat.academy.cmd.reset_ok",
+                target.getName().getString()), false);
+        return Command.SINGLE_SUCCESS;
     }
 
     private static int grantAdvancement(CommandContext<CommandSourceStack> ctx, boolean explicitPlayer)

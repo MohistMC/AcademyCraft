@@ -81,6 +81,8 @@ public final class ObjMesh {
         if (a[0] < 0 || a[0] >= verts.size() || b[0] < 0 || b[0] >= verts.size()
                 || c[0] < 0 || c[0] >= verts.size()) return;
         float[] na = normal(a, b, c, verts, norms);
+        float[] nb = normal(b, c, a, verts, norms);
+        float[] nc = normal(c, a, b, verts, norms);
         float[] ua = uv(a, uvs), ub = uv(b, uvs), uc = uv(c, uvs);
         faces.add(new Face(
                 new float[]{verts.get(a[0])[0], verts.get(b[0])[0], verts.get(c[0])[0]},
@@ -88,9 +90,9 @@ public final class ObjMesh {
                 new float[]{verts.get(a[0])[2], verts.get(b[0])[2], verts.get(c[0])[2]},
                 new float[]{ua[0], ub[0], uc[0]},
                 new float[]{ua[1], ub[1], uc[1]},
-                new float[]{na[0], na[0], na[0]},
-                new float[]{na[1], na[1], na[1]},
-                new float[]{na[2], na[2], na[2]}));
+                new float[]{na[0], nb[0], nc[0]},
+                new float[]{na[1], nb[1], nc[1]},
+                new float[]{na[2], nb[2], nc[2]}));
     }
 
     private static float[] normal(int[] a, int[] b, int[] c, List<float[]> verts, List<float[]> norms) {

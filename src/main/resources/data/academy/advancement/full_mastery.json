@@ -1,22 +1,79 @@
 {
   "parent": "academy:electromaster",
   "display": {
-    "icon": {"id": "academy:reso_crystal"},
-    "title": {"translate": "advancements.academy.full_mastery"},
-    "description": {"translate": "advancements.academy.full_mastery.desc"},
+    "icon": {
+      "id": "academy:reso_crystal"
+    },
+    "title": {
+      "translate": "advancements.academy.full_mastery"
+    },
+    "description": {
+      "translate": "advancements.academy.full_mastery.desc"
+    },
     "frame": "challenge"
   },
   "criteria": {
-    "e": {"trigger": "minecraft:inventory_changed", "conditions": {"items": [{"items": ["academy:factor_electromaster"]}]}},
-    "m": {"trigger": "minecraft:inventory_changed", "conditions": {"items": [{"items": ["academy:factor_meltdowner"]}]}},
-    "t": {"trigger": "minecraft:inventory_changed", "conditions": {"items": [{"items": ["academy:factor_teleporter"]}]}},
-    "v": {"trigger": "minecraft:inventory_changed", "conditions": {"items": [{"items": ["academy:factor_vecmanip"]}]}},
-    "a": {"trigger": "minecraft:inventory_changed", "conditions": {"items": [{"items": ["academy:factor_aerohand"]}]}},
-    "k": {"trigger": "minecraft:inventory_changed", "conditions": {"items": [{"items": ["academy:factor_telekinesis"]}]}}
+    "e": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "academy:factor_electromaster"
+            ]
+          }
+        ]
+      }
+    },
+    "m": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "academy:factor_meltdowner"
+            ]
+          }
+        ]
+      }
+    },
+    "t": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "academy:factor_teleporter"
+            ]
+          }
+        ]
+      }
+    },
+    "v": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "academy:factor_vecmanip"
+            ]
+          }
+        ]
+      }
+    }
   },
-  "requirements": [["e", "m", "t", "v", "a", "k"]],
+  "requirements": [
+    [
+      "e",
+      "m",
+      "t",
+      "v"
+    ]
+  ],
   "rewards": {
     "experience": 1000,
-    "title": {"translate": "advancements.academy.full_mastery.title"}
+    "title": {
+      "translate": "advancements.academy.full_mastery.title"
+    }
   }
 }

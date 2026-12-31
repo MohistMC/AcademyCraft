@@ -12,7 +12,9 @@ import com.mohistmc.academy.terminal.TerminalApp;
 import com.mohistmc.academy.world.AcademySounds;
 import com.mohistmc.academy.world.block.DevMachineType;
 import com.mohistmc.academy.world.item.DeveloperPortable;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
@@ -27,6 +29,10 @@ public class DataTerminalGui extends AcademyCGuiScreen {
 
     private static boolean routesBound = false;
     private int installedAppCount;
+    private long createTime;
+    private final Map<String, Integer> cardOrder = new HashMap<>();
+    private final Map<String, int[]> cardBaseAlpha = new HashMap<>();
+    private final Map<String, Boolean> lastSelected = new HashMap<>();
 
     private static final ResourceLocation APP_BACK_HIGHLIGHT = ResourceLocation.fromNamespaceAndPath(
             "academy", "textures/guis/data_terminal/app_back_highlight.png");
@@ -61,6 +67,9 @@ public class DataTerminalGui extends AcademyCGuiScreen {
         Widget loadingText = widget("back/text_loading");
         if (loadingText != null) loadingText.transform().doesDraw = false;
 
+        cardOrder.clear();
+        cardBaseAlpha.clear();
+        lastSelected.clear();
         List<TerminalApp> apps = AppRegistry.getAllApps();
         int slot = 0;
         for (TerminalApp app : apps) {
@@ -93,26 +102,72 @@ public class DataTerminalGui extends AcademyCGuiScreen {
                 ClientSoundUtils.playClient(AcademySounds.TERMINAL_CONFIRM, SoundSource.MASTER, 0.5f, 1.0f);
                 app.open(Minecraft.getInstance());
             });
+            int order = slot;
+            cardOrder.put(card.name, order);
+            DrawTexture drawer = card.getComponent(DrawTexture.class);
+            DrawTexture iconDt = icon == null ? null : icon.getComponent(DrawTexture.class);
+            TextBox textBox = text == null ? null : text.getComponent(TextBox.class);
+            cardBaseAlpha.put(card.name, new int[]{
+                    drawer == null ? 255 : drawer.color >>> 24,
+                    iconDt == null ? 255 : iconDt.color >>> 24,
+                    textBox == null ? 255 : textBox.color >>> 24
+            });
             back.addWidget(card);
         }
         installedAppCount = slot;
+        if (createTime == 0) createTime = System.currentTimeMillis();
     }
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.render(graphics, mouseX, mouseY, partialTick);
+        double lifetime = (System.currentTimeMillis() - createTime) / 1000.0;
+        boolean anySelected = false;
         Widget back = widget("back");
         if (back != null) {
             for (Widget card : back.children.values()) {
                 if (!card.name.startsWith("app_")) continue;
-                for (var comp : card.components) {
-                    if (comp instanceof DrawTexture dt && dt.texture == APP_BACK_HIGHLIGHT) {
-                        dt.enabled = card.hovered;
+                boolean selected = card.hovered;
+                anySelected |= selected;
+                int order = cardOrder.getOrDefault(card.name, 0);
+                // 1.12.2 TerminalUI.AppHandler boot animation: staggered 0.1s + 0.4s fade-in.
+                float mAlpha = (float) Math.clamp((lifetime - (order + 1) * 0.1) / 0.40, 0, 1);
+                int[] base = cardBaseAlpha.get(card.name);
+                if (base != null) {
+                    DrawTexture drawer = card.getComponent(DrawTexture.class);
+                    if (drawer != null) {
+                        drawer.color = (drawer.color & 0x00FFFFFF) | ((int) (base[0] * mAlpha) << 24);
+                        drawer.zLevel = selected ? 40 : 10;
                     }
+                    Widget iconW = card.child("icon");
+                    DrawTexture icon = iconW == null ? null : iconW.getComponent(DrawTexture.class);
+                    if (icon != null) {
+                        icon.color = (icon.color & 0x00FFFFFF)
+                                | ((int) (base[1] * mAlpha * (selected ? 0.8 : 0.6)) << 24);
+                        icon.zLevel = selected ? 40 : 10;
+                    }
+                    Widget textW = card.child("text");
+                    TextBox text = textW == null ? null : textW.getComponent(TextBox.class);
+                    if (text != null) {
+                        text.color = (text.color & 0x00FFFFFF)
+                                | ((int) (255 * (0.10 + (selected ? 0.72 : 0.10) * mAlpha)) << 24);
+                        text.zLevel = selected ? 40 : 10;
+                    }
+                    for (var comp : card.components) {
+                        if (comp instanceof DrawTexture dt && dt.texture == APP_BACK_HIGHLIGHT) {
+                            dt.enabled = selected;
+                            dt.zLevel = selected ? 40 : 10;
+                        }
+                    }
+                }
+                boolean wasSelected = Boolean.TRUE.equals(lastSelected.put(card.name, selected));
+                if (selected && !wasSelected) {
+                    ClientSoundUtils.playClient(AcademySounds.TERMINAL_SELECT, SoundSource.MASTER, 0.2f, 1.0f);
                 }
             }
         }
-        double pulse = 24 + Math.sin(System.currentTimeMillis() / 300.0) * 3;
+        // 1.12.2 TerminalUI.draw: cursor breathes and grows 1.3x when an app is selected.
+        double pulse = (anySelected ? 1.3 : 1.0) * (20 + Math.sin(System.currentTimeMillis() / 300.0) * 2);
         CGuiRenderUtils.blitTranslucent(graphics, CURSOR,
                 mouseX - (int) (pulse / 2), mouseY - (int) (pulse / 2), (int) pulse, (int) pulse);
         Minecraft mc = Minecraft.getInstance();

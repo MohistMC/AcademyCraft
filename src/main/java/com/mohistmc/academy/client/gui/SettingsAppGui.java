@@ -73,6 +73,5 @@ public class SettingsAppGui extends AcademyCGuiScreen {
         hudBtn.addComponent(hb);
         hudBtn.listenClick(() -> Minecraft.getInstance().setScreen(new HudLayoutGui()));
         main.addWidget(hudBtn);
-        bind("main", this::backToTerminal);
     }
 }

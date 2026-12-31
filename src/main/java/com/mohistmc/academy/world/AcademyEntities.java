@@ -10,6 +10,7 @@ import com.mohistmc.academy.client.effect.WaveEffectEntity;
 import com.mohistmc.academy.entity.RailgunBeamEntity;
 import com.mohistmc.academy.world.entity.CoinEntity;
 import com.mohistmc.academy.world.entity.MagHookEntity;
+import com.mohistmc.academy.world.entity.MagHookProjectileEntity;
 import com.mohistmc.academy.world.entity.OreHighlightEntity;
 import com.mohistmc.academy.world.entity.TPMarkEntity;
 import net.minecraft.core.registries.Registries;
@@ -24,8 +25,8 @@ public class AcademyEntities {
     public static final DeferredHolder<EntityType<?>, EntityType<CoinEntity>> COIN_ENTITY = ENTITIES.register("coin_entity",
             () -> EntityType.Builder.of(CoinEntity::new, MobCategory.MISC)
                     .sized(0.5F, 0.1F) // 硬币的大小
-                    .clientTrackingRange(4)
-                    .updateInterval(10)
+                    .clientTrackingRange(64)
+                    .updateInterval(1)
                     .build("coin_entity"));
 
     public static final DeferredHolder<EntityType<?>, EntityType<OreHighlightEntity>> ORE_HIGHLIGHT = ENTITIES.register("ore_highlight",
@@ -105,4 +106,14 @@ public class AcademyEntities {
                     .updateInterval(1)
                     .noSummon()
                     .build("mag_hook"));
+
+    /** 1.12.2 EntityMagHook: thrown magnetic hook. */
+    public static final DeferredHolder<EntityType<?>, EntityType<MagHookProjectileEntity>> MAG_HOOK_PROJECTILE =
+            ENTITIES.register("mag_hook_projectile",
+                    () -> EntityType.Builder.of(MagHookProjectileEntity::new, MobCategory.MISC)
+                            .sized(0.5f, 0.5f)
+                            .clientTrackingRange(64)
+                            .updateInterval(1)
+                            .noSummon()
+                            .build("mag_hook_projectile"));
 }

@@ -63,6 +63,8 @@ public class SkillTreeGui extends AcademyCGuiScreen {
     private DevConsole console;
     private DevOverlay overlay;
     private DevWirelessOverlay wirelessOverlay;
+    private boolean rendering;
+    private boolean pendingRebuild;
 
     public SkillTreeGui() { this(false, false, null, 0, 0, null); }
     public SkillTreeGui(boolean fromTerminal) { this(fromTerminal, false, null, 0, 0, null); }
@@ -116,6 +118,10 @@ public class SkillTreeGui extends AcademyCGuiScreen {
         boolean isTile = devPos != null && devType != DevMachineType.PORTABLE;
         setVisible("main/parent_left/panel_machine/text_wireless", isTile);
         setVisible("main/parent_left/panel_machine/button_wireless", isTile);
+        // 1.12.2 page_developer.xml ships hardcoded English labels; localize them at runtime.
+        setLocalized("main/parent_left/panel_machine/text_wireless", "gui.academy.dev.current_node");
+        setLocalized("main/parent_left/panel_machine/text_power", "gui.academy.dev.power");
+        setLocalized("main/parent_left/panel_machine/text_syncrate", "gui.academy.dev.sync_rate");
         if (isTile) {
             bind("main/parent_left/panel_machine/button_wireless", () ->
                     wirelessOverlay = new DevWirelessOverlay(devPos, this::rebuildGui));
@@ -151,15 +157,23 @@ public class SkillTreeGui extends AcademyCGuiScreen {
 
         Widget area = widget("main/parent_right/area");
         if (area != null) area.clearWidgets();
-        bind("main", this::backToTerminal);
+        // 1.12.2 SkillTree.scala Common.initialize never binds main to a back action;
+        // doing so makes every panel click bubble up and reopen the terminal.
         refreshLiveStatus();
     }
 
     private void rebuildGui() {
+        // DevConsole.tick() can request a rebuild from inside render(); clearing the
+        // widget tree and console mid-frame would leave render() with a stale/null console.
+        if (rendering) {
+            pendingRebuild = true;
+            return;
+        }
         gui.clear();
         overlay = null;
         wirelessOverlay = null;
         initGui();
+        computeOrigin();
     }
 
     private static ResourceLocation developerIcon(String categoryId) {
@@ -186,6 +200,19 @@ public class SkillTreeGui extends AcademyCGuiScreen {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        rendering = true;
+        try {
+            renderInner(graphics, mouseX, mouseY, partialTick);
+        } finally {
+            rendering = false;
+        }
+        if (pendingRebuild) {
+            pendingRebuild = false;
+            rebuildGui();
+        }
+    }
+
+    private void renderInner(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.render(graphics, mouseX, mouseY, partialTick);
         if (wirelessOverlay != null) {
             wirelessOverlay.render(graphics, mouseX, mouseY, partialTick, uiScale);
@@ -209,11 +236,14 @@ public class SkillTreeGui extends AcademyCGuiScreen {
         parallaxX += (targetX - parallaxX) * 0.6;
         parallaxY += (targetY - parallaxY) * 0.6;
 
-        if (console != null) {
+        DevConsole activeConsole = console;
+        if (activeConsole != null) {
             graphics.fill((int) ax, (int) ay, (int) (ax + aw), (int) (ay + ah), 0x55000000);
-            console.tick(System.currentTimeMillis() / 1000.0);
-            console.draw(graphics, this.font, (int) (ax + 5 * s), (int) (ay + 5 * s),
-                    System.currentTimeMillis() / 1000.0);
+            double now = System.currentTimeMillis() / 1000.0;
+            activeConsole.tick(now);
+            // Guard against any synchronous rebuild triggered by tick().
+            if (this.console != activeConsole) return;
+            activeConsole.draw(graphics, this.font, (int) (ax + 5 * s), (int) (ay + 5 * s), now);
             if (overlay != null) overlay.render(graphics, this.font, this.width, this.height);
             return;
         }

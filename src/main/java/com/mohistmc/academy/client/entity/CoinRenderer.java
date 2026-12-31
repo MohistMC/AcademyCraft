@@ -5,69 +5,64 @@ import com.mohistmc.academy.world.AcademyItems;
 import com.mohistmc.academy.world.entity.CoinEntity;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
+import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.util.Mth;
-import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
+import org.joml.Quaternionf;
 
+/** 1.12.2 RendererCoinThrowing: renders the coin item spinning relative to the thrower. */
 public class CoinRenderer extends EntityRenderer<CoinEntity> {
-    private static final ResourceLocation COIN_TEXTURE =
+
+    private static final ResourceLocation TEX_FRONT =
             ResourceLocation.fromNamespaceAndPath(AcademyCraft.MODID, "textures/item/coin_front.png");
+    private static final float SCALE = 0.3f;
 
     public CoinRenderer(EntityRendererProvider.Context context) {
         super(context);
     }
 
     @Override
-    public void render(CoinEntity entity, float entityYaw, float partialTicks, PoseStack poseStack, @NotNull MultiBufferSource bufferSource, int packedLight) {
+    public void render(CoinEntity entity, float entityYaw, float partialTick,
+                       PoseStack poseStack, @NotNull MultiBufferSource buffer, int packedLight) {
+        Player player = entity.getThrower();
+        if (player == null) return;
+        Minecraft mc = Minecraft.getInstance();
+        boolean local = player == mc.player;
+        if (entity.isReturning() || entity.getY() < player.getY()) return;
+
+        double dt = System.currentTimeMillis() % 150;
         poseStack.pushPose();
-        if (!entity.hasCustomName()) {
-            // 应用旋转动画
-            float rotationY = entity.getRotationY() + partialTicks * entity.getSpinSpeed();
-            poseStack.mulPose(Axis.YP.rotationDegrees(rotationY));
-        } else if (entity.isReturning()) {
-            // Face the player when returning and has custom name
-            Entity cameraEntity = entity.getThrower();
-            if (cameraEntity != null) {
-                double dx = cameraEntity.getX() - entity.getX();
-                double dz = cameraEntity.getZ() - entity.getZ();
-                float yaw = (float) (Mth.atan2(dz, dx) * (180.0F / Math.PI)) - 90.0F;
-                poseStack.mulPose(Axis.YP.rotationDegrees(-yaw));
-            }
-        }
+        float yaw = local && mc.options.getCameraType() == CameraType.FIRST_PERSON
+                ? player.getYRot() : player.yBodyRot;
+        poseStack.mulPose(Axis.YP.rotationDegrees(-yaw));
+        poseStack.translate(entity.isMainHand() ? -0.63 : 0.3, 0.85, 0.30);
+        poseStack.scale(SCALE, SCALE, SCALE);
+        poseStack.translate(0.5, 0.5, 0);
+        Vec3 axis = entity.getAxis();
+        poseStack.mulPose(new Quaternionf().fromAxisAngleDeg(
+                (float) axis.x, (float) axis.y, (float) axis.z,
+                (float) (dt * 360.0 / 300.0)));
+        poseStack.translate(-0.5, -0.5, 0);
 
-        // 如果正在返回，添加一些视觉效果
-        if (entity.isReturning()) {
-            float scale = 1.0F + Mth.sin((entity.tickCount + partialTicks) * 0.5F) * 0.1F;
-            poseStack.scale(scale, scale, scale);
-        }
-
-        // 使用物品渲染器渲染硬币物品
-        Minecraft.getInstance().getItemRenderer().renderStatic(
+        mc.getItemRenderer().renderStatic(
                 new ItemStack(AcademyItems.COIN.get()),
-                ItemDisplayContext.GROUND,
-                packedLight,
-                OverlayTexture.NO_OVERLAY,
-                poseStack,
-                bufferSource,
-                entity.level(),
-                0
-        );
-
+                ItemDisplayContext.NONE,
+                packedLight, OverlayTexture.NO_OVERLAY,
+                poseStack, buffer, entity.level(), 0);
         poseStack.popPose();
-
-        super.render(entity, entityYaw, partialTicks, poseStack, bufferSource, packedLight);
     }
 
     @Override
     public ResourceLocation getTextureLocation(CoinEntity entity) {
-        return COIN_TEXTURE;
+        return TEX_FRONT;
     }
 }

@@ -1,14 +1,6 @@
 package com.mohistmc.academy.skill;
 
 import com.mohistmc.academy.skill.ability.MagManipEffect;
-import com.mohistmc.academy.skill.ability.aerohand.AeroSeparatorEffect;
-import com.mohistmc.academy.skill.ability.aerohand.AirBladeEffect;
-import com.mohistmc.academy.skill.ability.aerohand.AirCoolingEffect;
-import com.mohistmc.academy.skill.ability.aerohand.AirJetEffect;
-import com.mohistmc.academy.skill.ability.aerohand.AirWallEffect;
-import com.mohistmc.academy.skill.ability.aerohand.BomberLanceEffect;
-import com.mohistmc.academy.skill.ability.aerohand.StormCoreEffect;
-import com.mohistmc.academy.skill.ability.aerohand.VolcanicBallEffect;
 import com.mohistmc.academy.skill.ability.electromaster.ArcGenEffect;
 import com.mohistmc.academy.skill.ability.electromaster.BodyIntensifyEffect;
 import com.mohistmc.academy.skill.ability.electromaster.ChargingEffect;
@@ -27,13 +19,6 @@ import com.mohistmc.academy.skill.ability.meltdowner.MineRayExpertEffect;
 import com.mohistmc.academy.skill.ability.meltdowner.MineRayLuckEffect;
 import com.mohistmc.academy.skill.ability.meltdowner.RayBarrageEffect;
 import com.mohistmc.academy.skill.ability.meltdowner.ScatterBombEffect;
-import com.mohistmc.academy.skill.ability.telekinesis.CruiseBombEffect;
-import com.mohistmc.academy.skill.ability.telekinesis.OverloadThinkingEffect;
-import com.mohistmc.academy.skill.ability.telekinesis.PaperDrillEffect;
-import com.mohistmc.academy.skill.ability.telekinesis.PsychoNeedlingEffect;
-import com.mohistmc.academy.skill.ability.telekinesis.PsychoSlamEffect;
-import com.mohistmc.academy.skill.ability.telekinesis.PsychoThrowingEffect;
-import com.mohistmc.academy.skill.ability.telekinesis.PsychoTransmissionEffect;
 import com.mohistmc.academy.skill.ability.teleporter.FlashingEffect;
 import com.mohistmc.academy.skill.ability.teleporter.FleshRippingEffect;
 import com.mohistmc.academy.skill.ability.teleporter.LocationTeleportEffect;
@@ -137,24 +122,6 @@ public class SkillRegistry {
         registerEffect(new VecReflectionEffect());
         registerEffect(new PlasmaCannonEffect());
 
-        // Aerohand
-        registerEffect(new VolcanicBallEffect());
-        registerEffect(new AirBladeEffect());
-        registerEffect(new AirCoolingEffect());
-        registerEffect(new AirJetEffect());
-        registerEffect(new AirWallEffect());
-        registerEffect(new BomberLanceEffect());
-        registerEffect(new StormCoreEffect());
-        registerEffect(new AeroSeparatorEffect());
-
-        // Telekinesis
-        registerEffect(new PsychoThrowingEffect());
-        registerEffect(new PsychoTransmissionEffect());
-        registerEffect(new PsychoNeedlingEffect());
-        registerEffect(new CruiseBombEffect());
-        registerEffect(new OverloadThinkingEffect());
-        registerEffect(new PsychoSlamEffect());
-        registerEffect(new PaperDrillEffect());
     }
 
     private static void bindEffects() {
@@ -285,50 +252,10 @@ public class SkillRegistry {
         defs.add(new SkillDef("plasma_cannon", c, 5, SkillType.ACTIVE, List.of(new Req("blood_retro", 0.5f), new Req("storm_wing", 0.8f)), 0, 120, 100));
         defs.add(new SkillDef("mind_course", c, 5, SkillType.PASSIVE, List.of(), 5, 0, 0));
 
-        // ===== 念力操作 AEROHAND =====
-        c = AbilityCategory.AEROHAND;
-        defs.add(new SkillDef("volcanic_ball", c, 1, SkillType.ACTIVE, List.of(), 0, 10, 5));
-        defs.add(new SkillDef("ascending_air", c, 1, SkillType.PASSIVE, List.of(), 0, 0, 0));
-        defs.add(new SkillDef("air_blade", c, 2, SkillType.ACTIVE, List.of(new Req("volcanic_ball", 0.5f)), 0, 12, 15));
-        defs.add(new SkillDef("airflow", c, 2, SkillType.PASSIVE, List.of(new Req("ascending_air", 0.5f)), 0, 0, 0));
-        defs.add(new SkillDef("air_cooling", c, 3, SkillType.ACTIVE, List.of(new Req("ascending_air", 0.0f)), 0, 20, 20));
-        defs.add(new SkillDef("air_wall", c, 3, SkillType.ACTIVE, List.of(new Req("air_blade", 0.5f)), 0, 30, 25));
-        defs.add(new SkillDef("air_jet", c, 3, SkillType.ACTIVE, List.of(new Req("airflow", 0.1f)), 0, 15, 10));
-        defs.add(new SkillDef("brain_course", c, 3, SkillType.PASSIVE, List.of(), 3, 0, 0));
-        defs.add(new SkillDef("offense_armour", c, 4, SkillType.PASSIVE, List.of(new Req("air_wall", 1.0f)), 0, 0, 0));
-        defs.add(new SkillDef("bomber_lance", c, 4, SkillType.ACTIVE, List.of(new Req("air_wall", 0.5f)), 0, 50, 40));
-        defs.add(new SkillDef("brain_course_advanced", c, 4, SkillType.PASSIVE, List.of(), 4, 0, 0));
-        defs.add(new SkillDef("flying", c, 5, SkillType.PASSIVE, List.of(new Req("offense_armour", 0.5f)), 0, 0, 0));
-        defs.add(new SkillDef("storm_core", c, 5, SkillType.ACTIVE, List.of(new Req("air_wall", 1.0f)), 0, 60, 50));
-        defs.add(new SkillDef("aero_separator", c, 5, SkillType.ACTIVE, List.of(new Req("air_wall", 1.0f)), 0, 80, 60));
-        defs.add(new SkillDef("mind_course", c, 5, SkillType.PASSIVE, List.of(), 5, 0, 0));
-
-        // ===== 念力使 TELEKINESIS =====
-        c = AbilityCategory.TELEKINESIS;
-        defs.add(new SkillDef("psycho_throwing", c, 1, SkillType.ACTIVE, List.of(), 0, 10, 5));
-        defs.add(new SkillDef("psycho_transmission", c, 1, SkillType.ACTIVE, List.of(), 0, 5, 5));
-        defs.add(new SkillDef("psycho_needling", c, 2, SkillType.ACTIVE, List.of(new Req("psycho_throwing", 0.5f)), 0, 12, 15));
-        defs.add(new SkillDef("insulation", c, 2, SkillType.PASSIVE, List.of(new Req("psycho_transmission", 0.0f)), 0, 0, 0));
-        defs.add(new SkillDef("cruise_bomb", c, 3, SkillType.ACTIVE, List.of(new Req("psycho_needling", 0.5f)), 0, 25, 20));
-        defs.add(new SkillDef("overload_thinking", c, 3, SkillType.ACTIVE, List.of(new Req("insulation", 0.0f)), 0, 0, 0));
-        defs.add(new SkillDef("perfect_paper", c, 3, SkillType.PASSIVE, List.of(new Req("insulation", 0.0f)), 0, 0, 0));
-        defs.add(new SkillDef("brain_course", c, 3, SkillType.PASSIVE, List.of(), 3, 0, 0));
-        defs.add(new SkillDef("psycho_slam", c, 4, SkillType.ACTIVE, List.of(new Req("cruise_bomb", 0.5f)), 0, 50, 40));
-        defs.add(new SkillDef("psycho_harden", c, 4, SkillType.PASSIVE, List.of(new Req("perfect_paper", 0.5f)), 0, 0, 0));
-        defs.add(new SkillDef("brain_course_advanced", c, 4, SkillType.PASSIVE, List.of(), 4, 0, 0));
-        defs.add(new SkillDef("liquid_shadow", c, 5, SkillType.PASSIVE, List.of(new Req("psycho_slam", 0.5f)), 0, 0, 0));
-        defs.add(new SkillDef("paper_drill", c, 5, SkillType.ACTIVE, List.of(new Req("perfect_paper", 1.0f)), 0, 60, 50));
-        defs.add(new SkillDef("mind_course", c, 5, SkillType.PASSIVE, List.of(), 5, 0, 0));
-
         return defs;
     }
 
-    /**
-     * 有界循环注册：遍历固定的 BUILTIN_SKILLS 表（一次性构建，大小恒定），对每个定义
-     * 用 Skill.Builder 还原出与重构前完全一致的 Skill 对象后注册。无递归 / 无
-     * while(true) / 无动态扩容，不会无限增值或 OOM。
-     */
-    /** 1.12.2 Skill.setPosition(x, y) coordinates, plus hand-laid positions for the two new 1.21.1 categories. */
+    /** 1.12.2 Skill.setPosition(x, y) coordinates for the four vanilla categories. */
     private static final Map<String, float[]> SKILL_POSITIONS = Map.ofEntries(
             // Generic passive courses (VanillaCategories)
             Map.entry("brain_course", new float[]{30, 110}),
@@ -375,34 +302,14 @@ public class SkillRegistry {
             Map.entry("storm_wing", new float[]{130, 20}),
             Map.entry("blood_retro", new float[]{204, 83}),
             Map.entry("vec_reflection", new float[]{210, 50}),
-            Map.entry("plasma_cannon", new float[]{175, 14}),
-            // Aerohand (new in 1.21.1)
-            Map.entry("volcanic_ball", new float[]{20, 45}),
-            Map.entry("ascending_air", new float[]{24, 75}),
-            Map.entry("air_blade", new float[]{65, 28}),
-            Map.entry("airflow", new float[]{68, 68}),
-            Map.entry("air_cooling", new float[]{108, 18}),
-            Map.entry("air_wall", new float[]{110, 50}),
-            Map.entry("air_jet", new float[]{112, 82}),
-            Map.entry("offense_armour", new float[]{155, 28}),
-            Map.entry("bomber_lance", new float[]{158, 62}),
-            Map.entry("flying", new float[]{200, 30}),
-            Map.entry("storm_core", new float[]{205, 62}),
-            Map.entry("aero_separator", new float[]{205, 85}),
-            // Telekinesis (new in 1.21.1)
-            Map.entry("psycho_throwing", new float[]{20, 42}),
-            Map.entry("psycho_transmission", new float[]{22, 75}),
-            Map.entry("psycho_needling", new float[]{62, 28}),
-            Map.entry("insulation", new float[]{60, 68}),
-            Map.entry("cruise_bomb", new float[]{105, 22}),
-            Map.entry("overload_thinking", new float[]{108, 52}),
-            Map.entry("perfect_paper", new float[]{108, 82}),
-            Map.entry("psycho_slam", new float[]{155, 30}),
-            Map.entry("psycho_harden", new float[]{155, 62}),
-            Map.entry("liquid_shadow", new float[]{200, 25}),
-            Map.entry("paper_drill", new float[]{200, 62})
+            Map.entry("plasma_cannon", new float[]{175, 14})
     );
 
+    /**
+     * 有界循环注册：遍历固定的 BUILTIN_SKILLS 表（一次性构建，大小恒定），对每个定义
+     * 用 Skill.Builder 还原出与重构前完全一致的 Skill 对象后注册。无递归 / 无
+     * while(true) / 无动态扩容，不会无限增值或 OOM。
+     */
     private static void registerAllSkills() {
         for (SkillDef d : BUILTIN_SKILLS) {
             Skill.Builder b = new Skill.Builder(d.id, d.category, d.level);
