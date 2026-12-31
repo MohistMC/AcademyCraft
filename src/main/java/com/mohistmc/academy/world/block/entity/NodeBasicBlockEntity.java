@@ -7,15 +7,18 @@ import net.minecraft.world.level.block.state.BlockState;
 public class NodeBasicBlockEntity extends BaseNodeBlockEntity {
     public NodeBasicBlockEntity(BlockPos pos, BlockState state) {
         super(AcademyBlockEntities.NODE_BASIC.get(), pos, state);
+        // 1.12.2 BlockNode.NodeType.BASIC("basic", 15000, 150, 9, 5)
+        setMaxEnergy(15000);
+        setBandwidth(150);
     }
 
     @Override
     public double getRange() {
-        return 10.0;
+        return 9.0;
     }
 
     @Override
     public int getCapacity() {
-        return 3;
+        return 5;
     }
 }

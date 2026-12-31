@@ -36,11 +36,21 @@ import org.jetbrains.annotations.Nullable;
 import com.mohistmc.academy.world.block.entity.BaseNodeBlockEntity;
 import net.minecraft.world.item.ItemStack;
 
-public class NodeBasic extends BaseEntityBlock {
+public class NodeBasic extends BaseEntityBlock implements NodeVisualBlock {
     public static final MapCodec<NodeBasic> CODEC = simpleCodec(NodeBasic::new);
     private static final IntegerProperty WORKING = IntegerProperty.create("working", 0, 4);
     private static final BooleanProperty CONNECTED = BooleanProperty.create("connected");
     public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
+
+    @Override
+    public IntegerProperty workingProperty() {
+        return WORKING;
+    }
+
+    @Override
+    public BooleanProperty connectedProperty() {
+        return CONNECTED;
+    }
 
 
     public NodeBasic(Properties properties) {

@@ -279,7 +279,8 @@ public class SkillTreeGui extends AcademyCGuiScreen {
         List<Skill> all = SkillRegistry.getSkillsByCategory(data.getCurrentAbility());
         List<Skill> out = new ArrayList<>();
         for (Skill skill : all) {
-            if (data.getPlayerLevel() >= skill.getLevel() || data.hasLearnedSkill(skill.getId())) {
+            if (data.getPlayerLevel() >= skill.getLevel() || data.hasLearnedSkill(skill.getId())
+                    || isRootSkill(skill)) {
                 out.add(skill);
                 continue;
             }
@@ -291,6 +292,14 @@ public class SkillTreeGui extends AcademyCGuiScreen {
             }
         }
         return out;
+    }
+
+    /** 1.12.2 Skill.getParent() == null: root skills (including generic brain courses) always show. */
+    private static boolean isRootSkill(Skill skill) {
+        for (Skill.Prerequisite prereq : skill.getPrerequisites()) {
+            if (!prereq.skillId().startsWith("any_level_")) return false;
+        }
+        return true;
     }
 
     private void drawAreaBackground(GuiGraphics graphics, double ax, double ay, double aw, double ah,
@@ -318,6 +327,7 @@ public class SkillTreeGui extends AcademyCGuiScreen {
 
     private static float nodeAlpha(Skill skill, PlayerAbilityData data) {
         if (data.hasLearnedSkill(skill.getId())) return 1.0f;
+        if (isRootSkill(skill)) return 0.7f;
         for (Skill.Prerequisite prereq : skill.getPrerequisites()) {
             if (data.hasLearnedSkill(prereq.skillId())) return 0.7f;
         }

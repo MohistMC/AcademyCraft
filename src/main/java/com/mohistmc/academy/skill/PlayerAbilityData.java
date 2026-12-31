@@ -70,7 +70,6 @@ public class PlayerAbilityData {
         installedApps.add(AppRegistry.ABOUT.getAppId());
         installedApps.add(AppRegistry.TUTORIAL.getAppId());
         installedApps.add(AppRegistry.KNOWLEDGE_RECORD.getAppId());
-        installedApps.add(AppRegistry.DEBUG_CONSOLE.getAppId());
     }
 
     public boolean isDevMode() {

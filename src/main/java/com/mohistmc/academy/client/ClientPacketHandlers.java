@@ -1,5 +1,6 @@
 package com.mohistmc.academy.client;
 
+import com.mohistmc.academy.client.gui.FreqTransmitterGui;
 import com.mohistmc.academy.client.gui.SkillTreeGui;
 import com.mohistmc.academy.client.gui.TutorialAppGui;
 import com.mohistmc.academy.network.OpenDevGuiPacket;
@@ -26,5 +27,9 @@ public final class ClientPacketHandlers {
 
     public static void startTerminalInstall() {
         TerminalInstallProgress.start();
+    }
+
+    public static void onFreqTransmitterResponse(int requestId, boolean success, String data) {
+        FreqTransmitterGui.handleResponse(requestId, success, data);
     }
 }

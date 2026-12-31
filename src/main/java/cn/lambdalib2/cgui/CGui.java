@@ -38,11 +38,13 @@ public class CGui {
 
     public Widget hitTest(double mouseX, double mouseY, double originX, double originY,
                           double width, double height) {
+        // 1.12.2 gtnTraverse: last (topmost drawn) widget under the mouse wins.
+        Widget found = null;
         for (Widget child : root.children.values()) {
             Widget hit = child.hitTest(mouseX, mouseY, originX, originY, width, height);
-            if (hit != null) return hit;
+            if (hit != null) found = hit;
         }
-        return null;
+        return found;
     }
 
     public boolean mouseClicked(double mouseX, double mouseY, int button, double originX, double originY,

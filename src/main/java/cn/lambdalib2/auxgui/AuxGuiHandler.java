@@ -19,11 +19,15 @@ public final class AuxGuiHandler {
     private AuxGuiHandler() {}
 
     public static void register(AuxGui gui) {
-        GUIS.add(gui);
+        if (gui != null && !GUIS.contains(gui)) GUIS.add(gui);
     }
 
     public static void unregister(AuxGui gui) {
         GUIS.remove(gui);
+    }
+
+    public static boolean isRegistered(AuxGui gui) {
+        return GUIS.contains(gui);
     }
 
     @SubscribeEvent

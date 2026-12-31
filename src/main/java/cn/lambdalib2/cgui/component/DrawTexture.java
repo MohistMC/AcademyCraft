@@ -37,11 +37,20 @@ public class DrawTexture extends CGUIComponent {
 
     @Override
     public void draw(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        if (texture == null || widget == null || widget.transform() == null) return;
+        if (widget == null || widget.transform() == null) return;
         Transform t = widget.transform();
         int w = (int) Math.round(t.width);
         int h = (int) Math.round(t.height);
         if (w <= 0 || h <= 0) return;
+        if (texture == null) {
+            // 1.12.2 DrawTexture with a null texture paints a solid color block (e.g. category lines).
+            if ((color >>> 24) != 0) {
+                RenderSystem.enableBlend();
+                RenderSystem.defaultBlendFunc();
+                graphics.fill(0, 0, w, h, color);
+            }
+            return;
+        }
 
         int tintColor = color;
         Tint tint = widget.getComponent(Tint.class);

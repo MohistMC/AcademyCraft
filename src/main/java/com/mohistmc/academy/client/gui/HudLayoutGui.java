@@ -13,6 +13,7 @@ public class HudLayoutGui extends AcademyCGuiScreen {
 
     public HudLayoutGui() {
         super(Component.translatable("gui.academy.hud.title"));
+        returnToTerminalOnEsc();
     }
 
     @Override

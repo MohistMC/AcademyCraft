@@ -11,17 +11,18 @@ import net.minecraft.world.level.block.state.BlockState;
 public class NodeAdvancedBlockEntity extends BaseNodeBlockEntity {
     public NodeAdvancedBlockEntity(BlockPos pos, BlockState state) {
         super(AcademyBlockEntities.NODE_ADVANCED.get(), pos, state);
-        setMaxEnergy(20000);
-        setBandwidth(200);
+        // 1.12.2 BlockNode.NodeType.ADVANCED("advanced", 200000, 900, 19, 20)
+        setMaxEnergy(200000);
+        setBandwidth(900);
     }
 
     @Override
     public double getRange() {
-        return 30.0;
+        return 19.0;
     }
 
     @Override
     public int getCapacity() {
-        return 16;
+        return 20;
     }
 }

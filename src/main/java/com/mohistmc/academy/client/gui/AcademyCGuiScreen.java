@@ -16,8 +16,23 @@ import net.neoforged.api.distmarker.OnlyIn;
 @OnlyIn(Dist.CLIENT)
 public abstract class AcademyCGuiScreen extends CGuiScreen {
 
+    /** 1.12.2 TerminalUI stayed mounted as AuxGui; screens launched from the terminal return to it on ESC. */
+    protected boolean returnToTerminalOnEsc = false;
+
     protected AcademyCGuiScreen(Component title) {
         super(title);
+    }
+
+    public AcademyCGuiScreen returnToTerminalOnEsc() {
+        this.returnToTerminalOnEsc = true;
+        return this;
+    }
+
+    @Override
+    protected boolean onEscape() {
+        if (!returnToTerminalOnEsc) return false;
+        backToTerminal();
+        return true;
     }
 
     /** Loads an old 1.12.2 CGUI XML document into this screen's widget tree. */

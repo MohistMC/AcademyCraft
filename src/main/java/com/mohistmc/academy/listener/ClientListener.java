@@ -1,8 +1,14 @@
 package com.mohistmc.academy.listener;
 
 import com.mohistmc.academy.AcademyCraft;
+import com.mohistmc.academy.client.ChargingHudOverlay;
+import com.mohistmc.academy.config.ClientSettings;
 import com.mohistmc.academy.client.KeyInputHandler;
-import com.mohistmc.academy.client.block.entity.model.CatEngineModel;
+import com.mohistmc.academy.client.TerminalInstallProgress;
+import com.mohistmc.academy.client.gui.AbilityHudOverlay;
+import com.mohistmc.academy.client.gui.CPBarOverlay;
+import com.mohistmc.academy.client.gui.NotifyOverlay;
+import com.mohistmc.academy.client.gui.ScreenMaskOverlay;
 import com.mohistmc.academy.client.block.entity.render.CatEngineRender;
 import com.mohistmc.academy.client.block.entity.render.PhaseLiquidRender;
 import com.mohistmc.academy.client.block.entity.render.WindGenFanRender;
@@ -30,6 +36,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.RenderHighlightEvent;
+import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import org.slf4j.Logger;
 
 /**
@@ -40,14 +47,26 @@ public class ClientListener {
 
     private static final Logger LOGGER = LogUtils.getLogger();
 
+    /**
+     * AuxGui overlays self-register in static initializers, so their classes must be
+     * force-loaded here; otherwise the HUD never renders (CP bar, ability HUD, mask, notify).
+     */
     @SubscribeEvent
-    public static void onRegisterKeyMappings(RegisterKeyMappingsEvent event) {
-        KeyInputHandler.register(event);
+    public static void onClientSetup(FMLClientSetupEvent event) {
+        event.enqueueWork(() -> {
+            AbilityHudOverlay.INSTANCE.getClass();
+            CPBarOverlay.INSTANCE.getClass();
+            ScreenMaskOverlay.INSTANCE.getClass();
+            NotifyOverlay.INSTANCE.getClass();
+            ChargingHudOverlay.INSTANCE.getClass();
+            TerminalInstallProgress.INSTANCE.getClass();
+            ClientSettings.load();
+        });
     }
 
     @SubscribeEvent
-    public static void onRegisterLayers(EntityRenderersEvent.RegisterLayerDefinitions event) {
-        event.registerLayerDefinition(CatEngineModel.LAYER_LOCATION, CatEngineModel::createBodyLayer);
+    public static void onRegisterKeyMappings(RegisterKeyMappingsEvent event) {
+        KeyInputHandler.register(event);
     }
 
     @SubscribeEvent

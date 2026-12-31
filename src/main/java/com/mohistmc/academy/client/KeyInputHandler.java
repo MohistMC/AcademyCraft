@@ -2,6 +2,7 @@ package com.mohistmc.academy.client;
 
 import com.mohistmc.academy.AcademyCraft;
 import com.mohistmc.academy.client.gui.DataTerminalGui;
+import com.mohistmc.academy.client.gui.FreqTransmitterGui;
 import com.mohistmc.academy.client.gui.LocationTeleportGui;
 import com.mohistmc.academy.client.gui.SkillSlotGui;
 import com.mohistmc.academy.client.sound.ClientSoundUtils;
@@ -42,17 +43,9 @@ public class KeyInputHandler {
             "key.categories.academy"
     );
 
+    /** 1.12.2 KEY_ACTIVATE_ABILITY default (V). */
     public static final KeyMapping TOGGLE_ABILITY = new KeyMapping(
             "key.academy.toggle_ability",
-            KeyConflictContext.IN_GAME,
-            InputConstants.Type.KEYSYM,
-            GLFW.GLFW_KEY_M,
-            "key.categories.academy"
-    );
-
-    /** 1.12.2 KEY_ACTIVATE_ABILITY default (V), kept as an alias for M. */
-    public static final KeyMapping TOGGLE_ABILITY_V = new KeyMapping(
-            "key.academy.toggle_ability_v",
             KeyConflictContext.IN_GAME,
             InputConstants.Type.KEYSYM,
             GLFW.GLFW_KEY_V,
@@ -91,17 +84,9 @@ public class KeyInputHandler {
             "key.categories.academy"
     );
 
+    /** 1.12.2 KEY_SWITCH_PRESET default (C). */
     public static final KeyMapping SWITCH_PRESET = new KeyMapping(
             "key.academy.switch_preset",
-            KeyConflictContext.IN_GAME,
-            InputConstants.Type.KEYSYM,
-            GLFW.GLFW_KEY_B,
-            "key.categories.academy"
-    );
-
-    /** 1.12.2 KEY_SWITCH_PRESET default (C), kept as an alias for B. */
-    public static final KeyMapping SWITCH_PRESET_C = new KeyMapping(
-            "key.academy.switch_preset_c",
             KeyConflictContext.IN_GAME,
             InputConstants.Type.KEYSYM,
             GLFW.GLFW_KEY_C,
@@ -140,13 +125,11 @@ public class KeyInputHandler {
     public static void register(RegisterKeyMappingsEvent event) {
         event.register(OPEN_SKILL_SLOT);
         event.register(TOGGLE_ABILITY);
-        event.register(TOGGLE_ABILITY_V);
         event.register(SKILL_1);
         event.register(SKILL_2);
         event.register(SKILL_3);
         event.register(SKILL_4);
         event.register(SWITCH_PRESET);
-        event.register(SWITCH_PRESET_C);
         event.register(OPEN_TERMINAL);
     }
 
@@ -163,7 +146,7 @@ public class KeyInputHandler {
         CoinQteState.tick(mc.player);
 
         if (OPEN_TERMINAL.consumeClick()) {
-            if (mc.screen == null) {
+            if (mc.screen == null && !FreqTransmitterGui.isActive()) {
                 if (data.isTerminalInstalled()) {
                     mc.setScreen(new DataTerminalGui());
                 } else {
@@ -173,14 +156,13 @@ public class KeyInputHandler {
             return;
         }
         if (OPEN_SKILL_SLOT.consumeClick()) {
-            if (mc.screen == null) mc.setScreen(new SkillSlotGui());
+            // 1.12.2 ClientHandler.keyEditPreset only opens the preset editor when a category is chosen.
+            if (mc.screen == null && data.hasAbility()) mc.setScreen(new SkillSlotGui());
             return;
         }
         if (mc.screen != null) return;
 
-        boolean toggle = TOGGLE_ABILITY.consumeClick();
-        boolean toggleV = TOGGLE_ABILITY_V.consumeClick();
-        if (toggle || toggleV) {
+        if (TOGGLE_ABILITY.consumeClick()) {
             if (!data.hasAbility()) {
                 mc.player.displayClientMessage(Component.translatable("gui.academy.tree.no_ability"), true);
             } else {
@@ -261,8 +243,6 @@ public class KeyInputHandler {
     }
 
     private static boolean consumeSwitchPreset() {
-        boolean b = SWITCH_PRESET.consumeClick();
-        boolean c = SWITCH_PRESET_C.consumeClick();
-        return b || c;
+        return SWITCH_PRESET.consumeClick();
     }
 }

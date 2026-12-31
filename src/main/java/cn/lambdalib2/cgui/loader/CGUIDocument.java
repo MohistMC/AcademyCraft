@@ -209,8 +209,8 @@ public final class CGUIDocument {
     }
 
     private static ResourceLocation parseTexture(String text) {
-        if (text == null || text.isEmpty() || text.contains("null")
-                || text.startsWith("lambdalib:") || text.startsWith("liutils:")) return MISSING;
+        if (text == null || text.isEmpty() || text.endsWith("<null>")) return null;
+        if (text.contains("null") || text.startsWith("lambdalib:") || text.startsWith("liutils:")) return MISSING;
         String path = text.replaceFirst("^academy:", "");
         return ResourceLocation.fromNamespaceAndPath("academy", path);
     }

@@ -1,36 +1,60 @@
 package com.mohistmc.academy.client.gui;
+
 import cn.lambdalib2.auxgui.AuxGui;
 import cn.lambdalib2.auxgui.AuxGuiHandler;
-
 import com.mohistmc.academy.AcademyCraft;
 import com.mohistmc.academy.skill.AcademyAttachments;
 import com.mohistmc.academy.skill.PlayerAbilityData;
+import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.BufferUploader;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.Tesselator;
+import com.mojang.blaze3d.vertex.VertexFormat;
+import java.io.InputStream;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Optional;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.resources.Resource;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
-import com.mojang.blaze3d.systems.RenderSystem;
+import org.joml.Matrix4f;
 
 /**
- * CP 和 Overload 栏 HUD —— 坐标与渲染方式对齐 Return CPBar。
+ * 1.12.2 CPBar port: 964x147 canvas at scale 0.2, right aligned 12px from top/right.
+ * Mirrors CPBar.drawCPBar quad (angled left edge), cpbar_cp.frag icon alpha punch,
+ * drawNormal OL mask strip and the 200ms blend in/out.
  */
 @OnlyIn(Dist.CLIENT)
 public class CPBarOverlay extends AuxGui {
     public static final CPBarOverlay INSTANCE = new CPBarOverlay();
     static { AuxGuiHandler.register(INSTANCE); }
 
-
     private static final float WIDTH = 964;
     private static final float HEIGHT = 147;
     private static final float SCALE = 0.2f;
     private static final int MARGIN_RIGHT = 12;
     private static final int MARGIN_TOP = 12;
+    private static final float TW = 964;
+    private static final float TH = 147;
 
-    // OL 区域(顶部条)
+    // OL strip in drawNormal (1.12.2 X0=0, Y0=21, WIDTH=943, HEIGHT=104)
     private static final float OL_X0 = 0, OL_Y0 = 21, OL_W = 943, OL_H = 104;
-    // CP 区域
+    // CP bar (1.12.2 X0=47, Y0=30, WIDTH=883, HEIGHT=84)
     private static final float CP_X0 = 47, CP_Y0 = 30, CP_W = 883, CP_H = 84;
+    /** CPBar.OFF = 103 * sin(44°) */
+    private static final float CP_CUT = (float) (103 * Math.sin(Math.toRadians(44.0)));
+    // cpbar_cp.frag icon punch region
+    private static final int ICON_X = 857, ICON_Y = 43, ICON_SIZE = 65;
+
+    private static final float CP_BALANCE_SPEED = 2.0f, O_BALANCE_SPEED = 2.0f;
+    private static final long BLENDIN_TIME = 200L;
 
     private static final ResourceLocation TEX_BACK_NORMAL =
             ResourceLocation.fromNamespaceAndPath(AcademyCraft.MODID, "textures/guis/cpbar/back_normal.png");
@@ -42,22 +66,35 @@ public class CPBarOverlay extends AuxGui {
             ResourceLocation.fromNamespaceAndPath(AcademyCraft.MODID, "textures/guis/cpbar/front_overload.png");
     private static final ResourceLocation TEX_OVERLOAD_HIGHLIGHT =
             ResourceLocation.fromNamespaceAndPath(AcademyCraft.MODID, "textures/guis/cpbar/highlight_overload.png");
+    private static final ResourceLocation TEX_MASK =
+            ResourceLocation.fromNamespaceAndPath(AcademyCraft.MODID, "textures/guis/cpbar/mask.png");
 
-    /** CP 条颜色渐变：红 → 橙 → 白 */
+    /** CP 条颜色渐变：红 → 橙 → 白 (0xfff06767 / 0xffffae44 / 0xffffffff) */
     private static final float[][] CP_COLORS = {
-            {0.0f, 0xf0 / 255f, 0x67 / 255f, 0x67 / 255f},
-            {0.35f, 0xff / 255f, 0xae / 255f, 0x44 / 255f},
-            {1.0f, 1.0f, 1.0f, 1.0f},
+            {0.0f, 0xf0 / 255f, 0x67 / 255f, 0x67 / 255f, 1.0f},
+            {0.35f, 0xff / 255f, 0xae / 255f, 0x44 / 255f, 1.0f},
+            {1.0f, 1.0f, 1.0f, 1.0f, 1.0f},
     };
-    /** OL 条颜色渐变：青 → 橙 → 红 */
+    /** OL 条颜色渐变 (0x0Adfdfdf / 0x23f0d49d / 0x50f56464): alpha 参与乘色 */
     private static final float[][] OL_COLORS = {
-            {0.0f, 0xdf / 255f, 0xdf / 255f, 0xdf / 255f},
-            {0.55f, 0xf0 / 255f, 0xd4 / 255f, 0x9d / 255f},
-            {1.0f, 0xf5 / 255f, 0x64 / 255f, 0x64 / 255f},
+            {0.0f, 0xdf / 255f, 0xdf / 255f, 0xdf / 255f, 0x0a / 255f},
+            {0.55f, 0xf0 / 255f, 0xd4 / 255f, 0x9d / 255f, 0x23 / 255f},
+            {1.0f, 0xf5 / 255f, 0x64 / 255f, 0x64 / 255f, 0x50 / 255f},
     };
+
+    // Per-category cp texture with the category icon punched out (cpbar_cp.frag).
+    private static final Map<String, ResourceLocation> PUNCHED_CP = new HashMap<>();
+    private static final Map<String, DynamicTexture> PUNCHED_CP_TEX = new HashMap<>();
+
+    // Frame state (1.12.2 CPBar fields)
+    private static boolean lastFrameActive;
+    private static long lastDrawTime;
+    private static long showTime;
+    private static float mAlpha;
+    private static float bufferedCP;
+    private static float bufferedOverload;
 
     public void draw(GuiGraphics graphics, int w, int h, float partialTick) {
-
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.screen != null || mc.options.hideGui) return;
 
@@ -65,111 +102,199 @@ public class CPBarOverlay extends AuxGui {
         if (!layout.enabled) return;
 
         PlayerAbilityData data = mc.player.getData(AcademyAttachments.PLAYER_ABILITY);
-        if (!data.hasAbility()) return;
-        if (!data.isAbilityActive()) return;
-
-        GuiGraphics g = graphics;
-        int screenW = mc.getWindow().getGuiScaledWidth();
-
-        float hudW = WIDTH * SCALE;
-        float hudX = screenW - hudW - MARGIN_RIGHT + layout.offsetX;
-        float hudY = MARGIN_TOP + layout.offsetY;
-
-        g.pose().pushPose();
-        g.pose().translate(hudX, hudY, 0);
-        g.pose().scale(SCALE, SCALE, 1.0f);
-
-        boolean overloaded = data.getMaxOverload() > 0
-                && data.getCurrentOverload() >= data.getMaxOverload();
-        if (overloaded) {
-            drawOverload(g);
-        } else {
-            drawNormal(g, data);
-            drawCPBar(g, data);
+        if (!data.hasAbility()) {
+            lastFrameActive = false;
+            mAlpha = 0;
+            return;
         }
 
-        g.pose().popPose();
-    }
-
-    /** 正常模式：背景 + OL 条（背景 alpha 0.8，与 Return setColor(1,1,1,.8) 一致） */
-    private static void drawNormal(GuiGraphics g, PlayerAbilityData data) {
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        g.setColor(1, 1, 1, 0.8f);
-        g.blit(TEX_BACK_NORMAL, 0, 0, 0, 0, (int) WIDTH, (int) HEIGHT, (int) WIDTH, (int) HEIGHT);
-        g.setColor(1, 1, 1, 1);
-
-        float olRatio = data.getMaxOverload() > 0
-                ? Math.min(1.0f, data.getCurrentOverload() / data.getMaxOverload()) : 0;
-        if (olRatio > 0) {
-            float[] col = autoLerp(OL_COLORS, olRatio);
-            float len = OL_W * olRatio;
-            float x = OL_X0 + OL_W - len;
-            g.fill((int) x, (int) OL_Y0, (int) (x + len), (int) (OL_Y0 + OL_H),
-                    colorOf(col[1], col[2], col[3], 0.8f));
+        boolean active = data.isAbilityActive();
+        long time = System.currentTimeMillis();
+        if (!lastFrameActive && active) {
+            showTime = time;
         }
-        RenderSystem.disableBlend();
-    }
+        long deltaTime = Math.min(100L, time - lastDrawTime);
+        mAlpha = (time - showTime < BLENDIN_TIME)
+                ? (float) (time - showTime) / BLENDIN_TIME
+                : (active ? 1.0f : Math.max(0.0f, 1 - (time - lastDrawTime) / 200.0f));
 
-    /** CP 条：右对齐填充，0.16~0.96 比例 */
-    private static void drawCPBar(GuiGraphics g, PlayerAbilityData data) {
-        float cpRatio = data.getMaxCp() > 0
-                ? Math.min(1.0f, data.getCurrentCp() / data.getMaxCp()) : 0;
-        if (cpRatio <= 0) return;
+        float poverload = mAlpha > 0 ? data.getCurrentOverload() / Math.max(1e-4f, data.getMaxOverload()) : 0;
+        bufferedOverload = balance(bufferedOverload, poverload, deltaTime * 1E-3f * O_BALANCE_SPEED);
+        float pcp = mAlpha > 0 ? data.getCurrentCp() / data.getMaxCp() : 0;
+        bufferedCP = balance(bufferedCP, pcp, deltaTime * 1E-3f * CP_BALANCE_SPEED);
 
-        float[] col = autoLerp(CP_COLORS, cpRatio);
-        float prog = 0.16f + cpRatio * 0.8f;
-        float len = CP_W * prog;
-        float x = CP_X0 + (CP_W - len);
+        if (mAlpha > 0) {
+            float hudW = WIDTH * SCALE;
+            float hudX = w - hudW - MARGIN_RIGHT + layout.offsetX;
+            float hudY = MARGIN_TOP + layout.offsetY;
 
-        // 用 cp.png 纹理按比例右对齐绘制,叠加渐变着色
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        g.setColor(col[1], col[2], col[3], 1.0f);
-        // UV slice from the right side of cp.png, matching the right-aligned CP fill.
-        g.blit(TEX_CP, (int) x, (int) CP_Y0, (int) len, (int) CP_H,
-                (int) (WIDTH - len), 0, (int) len, (int) CP_H, (int) WIDTH, (int) HEIGHT);
-        g.setColor(1, 1, 1, 1);
+            graphics.pose().pushPose();
+            graphics.pose().translate(hudX, hudY, 0);
+            graphics.pose().scale(SCALE, SCALE, 1.0f);
 
-        // 职业图标：CP 条右侧正方形
-        var ability = Minecraft.getInstance().player.getData(
-                AcademyAttachments.PLAYER_ABILITY).getCurrentAbility();
-        if (ability != null) {
-            float iconSize = 64;
-            float iconX = CP_X0 + CP_W - iconSize;
-            float iconY = CP_Y0 + (CP_H - iconSize) / 2;
-            g.setColor(1, 1, 1, 0.8f);
-            g.blit(ability.getOverlayIcon(), (int) iconX, (int) iconY,
-                    0, 0, (int) iconSize, (int) iconSize, 64, 64);
-            g.setColor(1, 1, 1, 1);
+            boolean overloaded = data.getMaxOverload() > 0
+                    && data.getCurrentOverload() >= data.getMaxOverload();
+            if (!overloaded) {
+                drawNormal(graphics, bufferedOverload);
+                boolean low = data.isInterfered();
+                drawCPBar(graphics, data, bufferedCP, low);
+            } else {
+                drawOverload(graphics, time);
+            }
+
+            graphics.pose().popPose();
+            RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
         }
-        RenderSystem.disableBlend();
+
+        if (active) {
+            lastDrawTime = time;
+        }
+        lastFrameActive = active;
     }
 
-    /** 过载模式：背景 + 前景 + 高亮呼吸 */
-    private static void drawOverload(GuiGraphics g) {
+    /** 1.12.2 CPBar.drawNormal: back_normal (alpha 0.8*mAlpha) + mask.png OL strip. */
+    private static void drawNormal(GuiGraphics g, float overload) {
+        drawQuad(g, TEX_BACK_NORMAL, 0, 0, WIDTH, HEIGHT,
+                0, 0, 1, 1, 1, 1, 1, 0.8f * mAlpha);
+
+        float len = overload * OL_W;
+        if (len <= 0.01f) return;
+        float[] col = autoLerp(OL_COLORS, overload);
+        float x = OL_X0 + OL_W - len;
+        // subHud(): UV equals widget coordinates in the 964x147 canvas
+        drawQuad(g, TEX_MASK, x, OL_Y0, OL_X0 + OL_W, OL_Y0 + OL_H,
+                x / TW, OL_Y0 / TH, (OL_X0 + OL_W) / TW, (OL_Y0 + OL_H) / TH,
+                col[1], col[2], col[3], col[4]);
+    }
+
+    /**
+     * 1.12.2 CPBar.drawCPBar: cut-angle quad [top-left → bottom-left shifted by OFF → right-bottom → right-top],
+     * UV = canvas position / 964x147; color = autoLerp(cpColors, prog); icon hole via punched cp texture.
+     */
+    private static void drawCPBar(GuiGraphics g, PlayerAbilityData data, float prog, boolean cantuse) {
+        float alpha = cantuse ? 0.3f : 1.0f;
+        float[] col = autoLerp(CP_COLORS, prog);
+        float p = 0.16f + prog * 0.8f;
+        float len = CP_W * p;
+        float len2 = len - CP_CUT;
+        float x0 = CP_X0 + (CP_W - len);
+        float x1 = CP_X0 + (CP_W - len2);
+        float x2 = CP_X0 + CP_W;
+        float y0 = CP_Y0, y1 = CP_Y0 + CP_H;
+
+        ResourceLocation tex = cpTexture(data);
+        RenderSystem.setShaderTexture(0, tex);
+        RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
-        g.setColor(1, 1, 1, 0.8f);
-        g.blit(TEX_BACK_OVERLOAD, 0, 0, 0, 0, (int) WIDTH, (int) HEIGHT, (int) WIDTH, (int) HEIGHT);
-        g.setColor(1, 1, 1, 1);
-        g.blit(TEX_FRONT_OVERLOAD, 0, 0, 0, 0, (int) WIDTH, (int) HEIGHT, (int) WIDTH, (int) HEIGHT);
-        float breathe = 0.3f + 0.35f * (float) (Math.sin(System.currentTimeMillis() / 200.0) + 1);
-        g.setColor(1, 1, 1, breathe);
-        g.blit(TEX_OVERLOAD_HIGHLIGHT, 0, 0, 0, 0, (int) WIDTH, (int) HEIGHT, (int) WIDTH, (int) HEIGHT);
-        g.setColor(1, 1, 1, 1);
-        RenderSystem.disableBlend();
+        RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
+
+        Matrix4f matrix = g.pose().last().pose();
+        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+        bb.addVertex(matrix, x0, y0, 0).setUv(x0 / TW, y0 / TH).setColor(col[1], col[2], col[3], col[4] * alpha);
+        bb.addVertex(matrix, x1, y1, 0).setUv(x1 / TW, y1 / TH).setColor(col[1], col[2], col[3], col[4] * alpha);
+        bb.addVertex(matrix, x2, y1, 0).setUv(x2 / TW, y1 / TH).setColor(col[1], col[2], col[3], col[4] * alpha);
+        bb.addVertex(matrix, x2, y0, 0).setUv(x2 / TW, y0 / TH).setColor(col[1], col[2], col[3], col[4] * alpha);
+        BufferUploader.drawWithShader(bb.buildOrThrow());
     }
 
-    /** 渐变颜色插值 */
-    private static float[] autoLerp(float[][] list, double prog) {
+    /** 1.12.2 CPBar.drawOverload (shader animation approximated by static front_overload). */
+    private static void drawOverload(GuiGraphics g, long time) {
+        drawQuad(g, TEX_BACK_OVERLOAD, 0, 0, WIDTH, HEIGHT,
+                0, 0, 1, 1, 1, 1, 1, 0.8f * mAlpha);
+        // front_overload: HudUtils.rect(30, 0, 0, 0, 914, 147, 914, 147) -> stretched full texture
+        drawQuad(g, TEX_FRONT_OVERLOAD, 30, 0, WIDTH - 20, HEIGHT,
+                0, 0, 1, 1, 1, 1, 1, mAlpha);
+        float hi = 0.3f + 0.35f * ((float) Math.sin(time / 200.0) + 1f);
+        drawQuad(g, TEX_OVERLOAD_HIGHLIGHT, 0, 0, WIDTH, HEIGHT,
+                0, 0, 1, 1, 1, 1, 1, mAlpha * hi);
+    }
+
+    /** Immediate textured quad in the current pose matrix, matching GuiGraphics.innerBlit. */
+    private static void drawQuad(GuiGraphics g, ResourceLocation texture,
+                                 float x1, float y1, float x2, float y2,
+                                 float u1, float v1, float u2, float v2,
+                                 float r, float gr, float b, float a) {
+        RenderSystem.setShaderTexture(0, texture);
+        RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
+        Matrix4f matrix = g.pose().last().pose();
+        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+        bb.addVertex(matrix, x1, y1, 0).setUv(u1, v1).setColor(r, gr, b, a);
+        bb.addVertex(matrix, x1, y2, 0).setUv(u1, v2).setColor(r, gr, b, a);
+        bb.addVertex(matrix, x2, y2, 0).setUv(u2, v2).setColor(r, gr, b, a);
+        bb.addVertex(matrix, x2, y1, 0).setUv(u2, v1).setColor(r, gr, b, a);
+        BufferUploader.drawWithShader(bb.buildOrThrow());
+    }
+
+    /** Builds cp.png with the category icon alpha punched out (cpbar_cp.frag maskColor). */
+    private static ResourceLocation cpTexture(PlayerAbilityData data) {
+        if (data.getCurrentAbility() == null) return TEX_CP;
+        String id = data.getCurrentAbility().id();
+        ResourceLocation loc = PUNCHED_CP.get(id);
+        if (loc != null && Minecraft.getInstance().getTextureManager().getTexture(loc, null) == PUNCHED_CP_TEX.get(id)) {
+            return loc;
+        }
+        ResourceLocation iconLoc = data.getCurrentAbility().getOverlayIcon();
+        Minecraft mc = Minecraft.getInstance();
+        Optional<Resource> baseRes = mc.getResourceManager().getResource(TEX_CP);
+        Optional<Resource> iconRes = mc.getResourceManager().getResource(iconLoc);
+        if (baseRes.isEmpty() || iconRes.isEmpty()) return TEX_CP;
+        NativeImage base = null;
+        NativeImage icon = null;
+        try (InputStream in1 = baseRes.get().open(); InputStream in2 = iconRes.get().open()) {
+            base = NativeImage.read(in1);
+            icon = NativeImage.read(in2);
+            int iw = icon.getWidth(), ih = icon.getHeight();
+            for (int py = 0; py < ICON_SIZE; py++) {
+                int ty = ICON_Y + py;
+                if (ty >= base.getHeight()) break;
+                int sy = Math.min(ih - 1, py * ih / ICON_SIZE);
+                for (int px = 0; px < ICON_SIZE; px++) {
+                    int tx = ICON_X + px;
+                    if (tx >= base.getWidth()) break;
+                    int sx = Math.min(iw - 1, px * iw / ICON_SIZE);
+                    int ia = (icon.getPixelRGBA(sx, sy) >>> 24) & 0xFF;
+                    if (ia == 0) continue;
+                    int c = base.getPixelRGBA(tx, ty);
+                    int ba = (c >>> 24) & 0xFF;
+                    int na = ba * (255 - ia) / 255;
+                    base.setPixelRGBA(tx, ty, (na << 24) | (c & 0x00FFFFFF));
+                }
+            }
+            DynamicTexture tex = new DynamicTexture(base);
+            base = null; // owned by DynamicTexture now
+            ResourceLocation newLoc = ResourceLocation.fromNamespaceAndPath(AcademyCraft.MODID, "cpbar/" + id);
+            mc.getTextureManager().register(newLoc, tex);
+            PUNCHED_CP.put(id, newLoc);
+            PUNCHED_CP_TEX.put(id, tex);
+            return newLoc;
+        } catch (Exception e) {
+            return TEX_CP;
+        } finally {
+            if (icon != null) icon.close();
+            if (base != null) base.close();
+        }
+    }
+
+    private static float balance(float from, float to, float max) {
+        float delta = to - from;
+        delta = Math.signum(delta) * Math.min(max, Math.abs(delta));
+        return from + delta;
+    }
+
+    /** 渐变颜色插值: {prog, r, g, b, a} */
+    private static float[] autoLerp(float[][] list, float prog) {
         for (int i = 0; i < list.length; i++) {
             if (list[i][0] >= prog) {
                 if (i == 0) return list[0];
                 float[] last = list[i - 1];
-                float f = (float) ((prog - last[0]) / (list[i][0] - last[0]));
+                float f = (prog - last[0]) / (list[i][0] - last[0]);
                 return new float[]{
-                        0, lerp(last[1], list[i][1], f), lerp(last[2], list[i][2], f), lerp(last[3], list[i][3], f)};
+                        0, lerp(last[1], list[i][1], f), lerp(last[2], list[i][2], f),
+                        lerp(last[3], list[i][3], f), lerp(last[4], list[i][4], f)};
             }
         }
         return list[list.length - 1];
@@ -177,9 +302,5 @@ public class CPBarOverlay extends AuxGui {
 
     private static float lerp(float a, float b, float f) {
         return a + (b - a) * f;
-    }
-
-    private static int colorOf(float r, float g, float b, float a) {
-        return ((int) (a * 255) << 24) | ((int) (r * 255) << 16) | ((int) (g * 255) << 8) | (int) (b * 255);
     }
 }

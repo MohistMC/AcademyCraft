@@ -124,7 +124,8 @@ public class MediaPlayerAppGui extends AcademyCGuiScreen {
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         if (keyCode == GLFW.GLFW_KEY_H) {
             Minecraft.getInstance().setScreen(new TextResourceGui(
-                    Component.translatable("item.academy.app_media_player"), "texts/media_readme.txt"));
+                    Component.translatable("item.academy.app_media_player"), "texts/media_readme.txt")
+                    .returnToTerminalOnEsc());
             return true;
         }
         return super.keyPressed(keyCode, scanCode, modifiers);

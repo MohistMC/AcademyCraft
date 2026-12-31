@@ -11,6 +11,7 @@ import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.Slot;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
+import org.lwjgl.glfw.GLFW;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 
@@ -33,6 +34,8 @@ public abstract class CGuiScreen extends Screen {
     protected boolean floating3D = false;
     /** 1.12.2 TerminalUI anchors the terminal on the right side, not screen center. */
     protected boolean rightSideAnchor = false;
+    /** 1.12.2 screens that lay widgets out in full screen coordinates (CGui.resize(width,height)). */
+    protected boolean screenSpaceRoot = false;
     protected float tiltX = 0, tiltY = 0;
     private final Matrix4f viewMatrix = new Matrix4f();
     private int clickedSlotIndex = -1;
@@ -57,8 +60,22 @@ public abstract class CGuiScreen extends Screen {
         computeOrigin();
     }
 
+    /** 1.12.2 CGuiScreen dim colour drawn behind CGUI windows. */
+    protected int dimColor() {
+        return 0x55000000;
+    }
+
     /** Computes the old CGUI canvas size and a uniform scale that fits the screen. */
     protected void computeOrigin() {
+        if (screenSpaceRoot) {
+            canvasW = Math.max(1, this.width);
+            canvasH = Math.max(1, this.height);
+            uiScale = 1.0f;
+            originX = 0;
+            originY = 0;
+            viewMatrix.identity();
+            return;
+        }
         double minX = 0, minY = 0, maxX = 0, maxY = 0;
         double rootScale = 1.0;
         for (Widget child : gui.root.children.values()) {
@@ -139,7 +156,7 @@ public abstract class CGuiScreen extends Screen {
         if (!floating3D) {
             RenderSystem.enableBlend();
             RenderSystem.defaultBlendFunc();
-            graphics.fill(0, 0, this.width, this.height, 0x55000000);
+            graphics.fill(0, 0, this.width, this.height, dimColor());
         }
         graphics.pose().pushPose();
         if (floating3D) {
@@ -163,7 +180,8 @@ public abstract class CGuiScreen extends Screen {
         graphics.pose().scale(uiScale, uiScale, 1.0f);
         viewMatrix.set(graphics.pose().last().pose());
         double[] local = toLocal(mouseX, mouseY);
-        gui.render(graphics, (int) local[0], (int) local[1], partialTick, 0, 0, 0, 0);
+        gui.render(graphics, (int) local[0], (int) local[1], partialTick, 0, 0,
+                screenSpaceRoot ? this.width : 0, screenSpaceRoot ? this.height : 0);
         if (drawSlots && containerMenu != null) {
             hoveredSlot = findSlot(localX(mouseX), localY(mouseY));
             for (Slot slot : containerMenu.slots) {
@@ -178,6 +196,11 @@ public abstract class CGuiScreen extends Screen {
             }
         }
         graphics.pose().popPose();
+        // 1.12.2 CGuiScreenContainer: super.drawScreen + renderHoveredToolTip.
+        if (drawSlots && containerMenu != null && containerMenu.getCarried().isEmpty()
+                && hoveredSlot != null && hoveredSlot.hasItem()) {
+            graphics.renderTooltip(this.font, hoveredSlot.getItem(), mouseX, mouseY);
+        }
         if (drawSlots && containerMenu != null && !containerMenu.getCarried().isEmpty()) {
             graphics.renderItem(containerMenu.getCarried(), mouseX - 8, mouseY - 8);
             graphics.renderItemDecorations(this.font, containerMenu.getCarried(), mouseX - 8, mouseY - 8);
@@ -213,7 +236,8 @@ public abstract class CGuiScreen extends Screen {
                 return true;
             }
         }
-        if ((button == 0 || button == 1) && gui.mouseClicked(lx, ly, button, 0, 0, 0, 0)) {
+        if ((button == 0 || button == 1) && gui.mouseClicked(lx, ly, button, 0, 0,
+                screenSpaceRoot ? this.width : 0, screenSpaceRoot ? this.height : 0)) {
             return true;
         }
         return super.mouseClicked(mouseX, mouseY, button);
@@ -252,7 +276,13 @@ public abstract class CGuiScreen extends Screen {
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         if (gui.keyPressed(keyCode, scanCode, modifiers)) return true;
+        if (keyCode == GLFW.GLFW_KEY_ESCAPE && onEscape()) return true;
         return super.keyPressed(keyCode, scanCode, modifiers);
+    }
+
+    /** Hook for subclasses to handle ESC after CGUI widgets had a chance to consume it. */
+    protected boolean onEscape() {
+        return false;
     }
 
     @Override

@@ -8,6 +8,8 @@ import com.mohistmc.academy.network.CoinQtePacket;
 import com.mohistmc.academy.network.ConnectToNodePacket;
 import com.mohistmc.academy.network.ConsoleCommandPacket;
 import com.mohistmc.academy.network.DisconnectFromNodePacket;
+import com.mohistmc.academy.network.FreqTransmitterRequestPacket;
+import com.mohistmc.academy.network.FreqTransmitterResponsePacket;
 import com.mohistmc.academy.network.InitMatrixPacket;
 import com.mohistmc.academy.network.LearnSkillPacket;
 import com.mohistmc.academy.network.MatrixConfigPacket;
@@ -233,6 +235,16 @@ public class AcademyCraft {
                 CoinQtePacket.TYPE,
                 CoinQtePacket.STREAM_CODEC,
                 CoinQtePacket::handle
+        );
+        registrar.playToServer(
+                FreqTransmitterRequestPacket.TYPE,
+                FreqTransmitterRequestPacket.STREAM_CODEC,
+                FreqTransmitterRequestPacket::handle
+        );
+        registrar.playToClient(
+                FreqTransmitterResponsePacket.TYPE,
+                FreqTransmitterResponsePacket.STREAM_CODEC,
+                FreqTransmitterResponsePacket::handle
         );
     }
 }

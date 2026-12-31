@@ -2,6 +2,7 @@ package cn.lambdalib2.cgui;
 
 import cn.lambdalib2.cgui.component.CGUIComponent;
 import cn.lambdalib2.cgui.component.DragBar;
+import cn.lambdalib2.cgui.component.ElementList;
 import cn.lambdalib2.cgui.component.TextBox;
 import cn.lambdalib2.cgui.component.Transform;
 import java.lang.reflect.Field;
@@ -15,6 +16,8 @@ import java.util.function.Consumer;
 import net.minecraft.client.gui.GuiGraphics;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
 
 /** Widget tree node, 1.12.2 CGUI API compatibility layer. */
 @OnlyIn(Dist.CLIENT)
@@ -152,20 +155,31 @@ public class Widget {
     @OnlyIn(Dist.CLIENT)
     public void draw(GuiGraphics graphics, int mouseX, int mouseY, float partialTick,
                      double absOx, double absOy, double parentW, double parentH) {
+        draw(graphics, mouseX, mouseY, partialTick, absOx, absOy, parentW, parentH, 1.0);
+    }
+
+    /**
+     * 1.12.2 CGui.updateWidget/drawTraverse: widget.scale is the accumulated scale, x/y are absolute.
+     * Parent layout space is the parent's unscaled width/height; parentScale converts to canvas units.
+     */
+    @OnlyIn(Dist.CLIENT)
+    private void draw(GuiGraphics graphics, int mouseX, int mouseY, float partialTick,
+                      double absOx, double absOy, double parentW, double parentH, double parentScale) {
         Transform t = transform();
         if (t == null || !t.doesDraw || !enabled()) return;
         double[] pos = t.resolve(parentW, parentH);
-        double x = absOx + pos[0];
-        double y = absOy + pos[1];
+        double absScale = parentScale * t.scale;
+        double x = absOx + pos[0] * parentScale;
+        double y = absOy + pos[1] * parentScale;
         absX = x;
         absY = y;
 
-        hovered = mouseX >= x && mouseX < x + t.effectiveWidth()
-                && mouseY >= y && mouseY < y + t.effectiveHeight();
+        hovered = mouseX >= x && mouseX < x + t.width * absScale
+                && mouseY >= y && mouseY < y + t.height * absScale;
 
         graphics.pose().pushPose();
-        double localX = x - absOx;
-        double localY = y - absOy;
+        double localX = pos[0];
+        double localY = pos[1];
         if (t.scale != 1.0) {
             graphics.pose().translate((float) (localX + t.pivotX * t.scale), (float) (localY + t.pivotY * t.scale), 0);
             graphics.pose().scale((float) t.scale, (float) t.scale, 1f);
@@ -185,8 +199,22 @@ public class Widget {
         // the XML lists the thumb first (tutorial.xml: scroll_2 before scroll_1).
         List<Widget> ordered = new ArrayList<>(children.values());
         ordered.sort(Comparator.comparingInt(w -> w.getComponent(DragBar.class) != null ? 1 : 0));
+        boolean clip = getComponent(ElementList.class) != null && t.width > 0 && t.height > 0;
+        if (clip) {
+            Matrix4f m = graphics.pose().last().pose();
+            Vector3f p0 = m.transformPosition(new Vector3f(0, 0, 0));
+            Vector3f p1 = m.transformPosition(new Vector3f((float) t.width, (float) t.height, 0));
+            int sx0 = (int) Math.floor(Math.min(p0.x, p1.x));
+            int sy0 = (int) Math.floor(Math.min(p0.y, p1.y));
+            int sx1 = (int) Math.ceil(Math.max(p0.x, p1.x));
+            int sy1 = (int) Math.ceil(Math.max(p0.y, p1.y));
+            graphics.enableScissor(sx0, sy0, sx1, sy1);
+        }
         for (Widget child : ordered) {
-            child.draw(graphics, mouseX, mouseY, partialTick, x, y, t.effectiveWidth(), t.effectiveHeight());
+            child.draw(graphics, mouseX, mouseY, partialTick, x, y, t.width, t.height, absScale);
+        }
+        if (clip) {
+            graphics.disableScissor();
         }
         graphics.pose().popPose();
     }
@@ -203,16 +231,16 @@ public class Widget {
         double[] pos = t.resolve(parentW, parentH);
         double x = ox + pos[0] * parentScale;
         double y = oy + pos[1] * parentScale;
-        double w = t.effectiveWidth() * parentScale;
-        double h = t.effectiveHeight() * parentScale;
+        double absScale = parentScale * t.scale;
+        double w = t.width * absScale;
+        double h = t.height * absScale;
         boolean inside = mx >= x && mx < x + w && my >= y && my < y + h;
         if (!inside) return null;
 
         Widget found = null;
         Widget interactive = null;
         for (Widget child : children.values()) {
-            Widget hit = child.hitTest(mx, my, x, y, t.effectiveWidth(), t.effectiveHeight(),
-                    parentScale * t.scale);
+            Widget hit = child.hitTest(mx, my, x, y, t.width, t.height, absScale);
             if (hit != null) {
                 found = hit;
                 if (hit.isInteractive()) interactive = hit;

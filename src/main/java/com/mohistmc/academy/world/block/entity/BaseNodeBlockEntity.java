@@ -2,9 +2,13 @@ package com.mohistmc.academy.world.block.entity;
 
 import com.mohistmc.academy.capability.EnergyItemHelper;
 import com.mohistmc.academy.energy.api.block.IWirelessNode;
+import com.mohistmc.academy.energy.impl.WirelessSystem;
+import com.mohistmc.academy.world.block.NodeVisualBlock;
 import java.util.UUID;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -30,6 +34,7 @@ public abstract class BaseNodeBlockEntity extends AcademyContainerBlockEntity im
     private String nodeName = "Unnamed";
     private String password = "";
     private UUID ownerUUID = null;
+    private int updateTicker;
 
     public BaseNodeBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
         super(type, pos, state);
@@ -46,14 +51,44 @@ public abstract class BaseNodeBlockEntity extends AcademyContainerBlockEntity im
 
     /** 是否已连接到矩阵网络 */
     public boolean isConnected() {
+        if (level instanceof ServerLevel serverLevel) {
+            return WirelessSystem.getNetwork(serverLevel, this) != null;
+        }
+        if (getBlockState().getBlock() instanceof NodeVisualBlock visual) {
+            return getBlockState().getValue(visual.connectedProperty());
+        }
         return false;
     }
 
     /** Old 1.12.2 TileNode.updateChargeIn / updateChargeOut: charge energy items in slots 0/1. */
     public static void tick(Level level, BlockPos pos, BlockState state, BaseNodeBlockEntity be) {
         if (level.isClientSide()) return;
+        if (++be.updateTicker >= 10) {
+            be.updateTicker = 0;
+            be.updateVisualState();
+        }
         be.updateChargeIn();
         be.updateChargeOut();
+    }
+
+    /** Old 1.12.2 TileNode.rebuildBlockState: energy 0..4 -> working, network membership -> connected. */
+    private void updateVisualState() {
+        if (!(level instanceof ServerLevel serverLevel)) return;
+        BlockState state = getBlockState();
+        if (!(state.getBlock() instanceof NodeVisualBlock visual)) return;
+        boolean connected = WirelessSystem.getNetwork(serverLevel, this) != null;
+        int pct = energyBucket(energy, maxEnergy);
+        BlockState updated = state
+                .setValue(visual.workingProperty(), pct)
+                .setValue(visual.connectedProperty(), connected);
+        if (updated != state) {
+            level.setBlock(worldPosition, updated, Block.UPDATE_CLIENTS);
+        }
+    }
+
+    /** Old TileNode.rebuildBlockState: pct = min(4, round(4 * energy / maxEnergy)). */
+    public static int energyBucket(double energy, double maxEnergy) {
+        return (int) Math.min(4, Math.round(4 * energy / maxEnergy));
     }
 
     private void updateChargeIn() {
@@ -86,9 +121,12 @@ public abstract class BaseNodeBlockEntity extends AcademyContainerBlockEntity im
     public void setEnergy(double value) {
         this.energy = Math.max(0, Math.min(value, maxEnergy));
         setChanged();
-        // 节流同步到客户端，最多每秒刷新一次
-        if (level != null && !level.isClientSide() && level.getGameTime() % 20 == 0) {
-            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+        // Old TileNode.setEnergy -> rebuildBlockState, throttled block-entity sync for the GUI
+        if (level != null && !level.isClientSide()) {
+            updateVisualState();
+            if (level.getGameTime() % 20 == 0) {
+                level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+            }
         }
     }
 

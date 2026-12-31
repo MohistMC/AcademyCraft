@@ -5,76 +5,72 @@ import com.mohistmc.academy.world.AcademyBlockEntities;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.util.Mth;
-import net.minecraft.world.entity.player.Player;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * 风力猫引擎 —— 实现 IWirelessGenerator 向无线能源网络供电。
- * @author Mgazul
+ * 吐司猫发电方块实体 —— 1.12.2 TileCatEngine.
+ * 继承自 TileGeneratorBase("infinite_generator", 0, 2000, 200): 每 tick 只在缓冲有缺口时
+ * 补 min(缺口, 500), 缓冲 2000, 输出带宽 200/tick; 每 20 tick 同步一次 NBT 供渲染器读取发电量。
  */
 public class CatEngineBlockEntity extends BlockEntity implements IWirelessGenerator {
 
-    public int time;
-    public float rot;
-    public float oRot;
-    public float tRot;
-    public boolean enable = false;
-    public float rH = 0;
+    /** 1.12.2 TileCatEngine: super("infinite_generator", 0, 2000, 200). */
+    public static final double BUFFER_SIZE = 2000;
+    public static final double BANDWIDTH = 200;
+    /** 1.12.2 TileCatEngine.getGeneration: min(required, 500). */
+    public static final double MAX_GENERATION = 500;
 
-    private static final int MAX_STORAGE = 3000;
-    private static final double BANDWIDTH = 30;
-    private float storedEnergy = 0;
+    /** NBT 键 "energy". */
+    private double energy;
+    /** NBT 键 "tickGen": 本 tick 实际发电量, 同步到客户端供渲染器决定转动速度. */
+    public double thisTickGen;
+    /** 客户端渲染器状态 (不存 NBT). */
+    public double rotation;
+    public long lastRender;
+    /** 1.12.2 TileGeneratorBase: 每 20 tick 同步一次. */
+    private int updateTicker = 20;
 
     public CatEngineBlockEntity(BlockPos pos, BlockState state) {
         super(AcademyBlockEntities.CAT_ENGINE.get(), pos, state);
     }
 
-    // ==================== Animation ====================
+    // ==================== Tick ====================
 
-    public static void tickAnim(Level level, BlockPos blockPos, BlockState blockState, CatEngineBlockEntity e) {
-        e.oRot = e.rot;
-        Player player = level.getNearestPlayer(blockPos.getX(), blockPos.getY(), blockPos.getZ(), 10, false);
-        if (player != null) {
-            double d0 = player.getX() - ((double) blockPos.getX() + 0.5D);
-            double d1 = player.getZ() - ((double) blockPos.getZ() + 0.5D);
-            e.tRot = (float) Mth.atan2(d1, d0);
+    public static void tick(Level level, BlockPos pos, BlockState state, CatEngineBlockEntity engine) {
+        if (level.isClientSide) return;
+        double required = BUFFER_SIZE - engine.energy;
+        double oldEnergy = engine.energy;
+        engine.energy += engine.getGeneration(required);
+        if (engine.energy > BUFFER_SIZE) engine.energy = BUFFER_SIZE;
+        if (engine.energy != oldEnergy) setChanged(level, pos, state);
+
+        if (--engine.updateTicker == 0) {
+            engine.updateTicker = 20;
+            level.sendBlockUpdated(pos, state, state, Block.UPDATE_ALL);
         }
-        while (e.rot >= (float) Math.PI) e.rot -= ((float) Math.PI * 2F);
-        while (e.rot < -(float) Math.PI) e.rot += ((float) Math.PI * 2F);
-        while (e.tRot >= (float) Math.PI) e.tRot -= ((float) Math.PI * 2F);
-        while (e.tRot < -(float) Math.PI) e.tRot += ((float) Math.PI * 2F);
-
-        float f2;
-        for (f2 = e.tRot - e.rot; f2 >= (float) Math.PI; f2 -= ((float) Math.PI * 2F)) {}
-        while (f2 < -(float) Math.PI) f2 += ((float) Math.PI * 2F);
-        e.rot += f2 * 0.4F;
-        ++e.time;
     }
 
-    /** 每 tick 发电 */
-    public void tick(Level level, BlockPos pos, BlockState state) {
-        if (level.isClientSide) return;
+    /** 1.12.2 TileCatEngine.getGeneration(required): 记录并返回 min(required, 500). */
+    public double getGeneration(double required) {
+        return thisTickGen = generationFor(required);
+    }
 
-        // 高处 + 有天空视野 = 发电更多
-        float rate = 1.0f;
-        if (level.canSeeSky(pos)) {
-            rate += 1.5f;
-        }
-        rate += pos.getY() * 0.02f;
-
-        storedEnergy = Math.min(MAX_STORAGE, storedEnergy + rate);
-        if (storedEnergy > 0) setChanged();
+    public static double generationFor(double required) {
+        return Math.min(required, MAX_GENERATION);
     }
 
     // ==================== IWirelessGenerator ====================
 
     @Override
     public double getProvidedEnergy(double req) {
-        double give = Math.min(req, storedEnergy);
-        storedEnergy -= (float) give;
+        double give = Math.min(req, energy);
+        energy -= give;
         if (give > 0) setChanged();
         return give;
     }
@@ -84,20 +80,48 @@ public class CatEngineBlockEntity extends BlockEntity implements IWirelessGenera
         return BANDWIDTH;
     }
 
-    public float getStoredEnergy() { return storedEnergy; }
-    public int getMaxStorage() { return MAX_STORAGE; }
+    // ==================== Accessors ====================
+
+    public double getEnergy() { return energy; }
+
+    public void setEnergy(double energy) {
+        this.energy = energy;
+        setChanged();
+    }
 
     // ==================== NBT ====================
 
-    @Override
-    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider provider) {
-        super.loadAdditional(tag, provider);
-        if (tag.contains("storedEnergy")) storedEnergy = tag.getFloat("storedEnergy");
+    private void writeSync(CompoundTag tag) {
+        tag.putDouble("energy", energy);
+        tag.putDouble("tickGen", thisTickGen);
+    }
+
+    private void readSync(CompoundTag tag) {
+        energy = tag.getDouble("energy");
+        thisTickGen = tag.getDouble("tickGen");
     }
 
     @Override
-    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider provider) {
-        super.saveAdditional(tag, provider);
-        tag.putFloat("storedEnergy", storedEnergy);
+    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.loadAdditional(tag, registries);
+        readSync(tag);
+    }
+
+    @Override
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.saveAdditional(tag, registries);
+        writeSync(tag);
+    }
+
+    @Override
+    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+        CompoundTag tag = super.getUpdateTag(registries);
+        writeSync(tag);
+        return tag;
+    }
+
+    @Override
+    public Packet<ClientGamePacketListener> getUpdatePacket() {
+        return ClientboundBlockEntityDataPacket.create(this);
     }
 }

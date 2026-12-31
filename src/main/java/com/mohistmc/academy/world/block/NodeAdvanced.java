@@ -36,11 +36,21 @@ import com.mohistmc.academy.world.block.entity.BaseNodeBlockEntity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 
-public class NodeAdvanced extends BaseEntityBlock {
+public class NodeAdvanced extends BaseEntityBlock implements NodeVisualBlock {
     public static final MapCodec<NodeAdvanced> CODEC = simpleCodec(NodeAdvanced::new);
     private static final IntegerProperty WORKING = IntegerProperty.create("working", 0, 4);
     public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
     private static final BooleanProperty CONNECTED = BooleanProperty.create("connected");
+
+    @Override
+    public IntegerProperty workingProperty() {
+        return WORKING;
+    }
+
+    @Override
+    public BooleanProperty connectedProperty() {
+        return CONNECTED;
+    }
 
     public NodeAdvanced(Properties properties) {
         super(properties);
