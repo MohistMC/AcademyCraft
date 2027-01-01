@@ -1,15 +1,13 @@
 package com.mohistmc.academy.client.effect;
 
 import com.mohistmc.academy.AcademyCraft;
-import com.mojang.blaze3d.systems.RenderSystem;
+import com.mohistmc.academy.client.render.ACEffect;
+import com.mohistmc.academy.client.render.ACRenderTypes;
+import com.mohistmc.academy.client.render.EffectDrawCtx;
+import com.mohistmc.academy.client.render.EffectDrawers;
 import com.mojang.math.Axis;
-import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.BufferUploader;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.Tesselator;
-import com.mojang.blaze3d.vertex.VertexFormat;
-import net.minecraft.client.renderer.GameRenderer;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
@@ -31,7 +29,7 @@ import java.util.List;
  * alphaCurve(0,0)(.2,1)(.5,1)(.8,1)(1,0)、sizeCurve(0,.4)(.2,.8)(2.5,1.5)、
  * 朝向 -yaw/pitch、zOffset=tick/40、关闭深度测试。
  */
-public class WaveEffectEntity extends Entity {
+public class WaveEffectEntity extends Entity implements ACEffect {
 
     private static final ResourceLocation TEXTURE = ResourceLocation.fromNamespaceAndPath(
             AcademyCraft.MODID, "textures/effects/glow_circle.png");
@@ -93,11 +91,12 @@ public class WaveEffectEntity extends Entity {
         return true;
     }
 
-    /** 旧 alphaCurve CubicCurve 分段线性近似。 */
+    /** 旧 alphaCurve CubicCurve 分段线性近似：(0,0)(.2,1)(.5,1)(.8,1)(1,0)。 */
     public static float alphaCurve(double x) {
         if (x <= 0 || x >= 1) return 0;
         if (x < 0.2) return (float) (x / 0.2);
-        return 1f;
+        if (x < 0.8) return 1f;
+        return (float) ((1 - x) / 0.2);
     }
 
     /** 旧 sizeCurve CubicCurve 分段线性近似（0→.4, .2→.8, 1.62→1.5）。 */
@@ -107,51 +106,58 @@ public class WaveEffectEntity extends Entity {
         return (float) (0.8 + (c - 0.2) / 1.42 * 0.7);
     }
 
+    @Override
+    public boolean effectExpired(double now) {
+        return isRemoved() || (level().isClientSide() && tickCount >= life);
+    }
+
+    /** Client-only effect drawer registration, initialized by EffectDrawerInit. */
+    public static final class DrawerRegistration {
+        static {
+            EffectDrawers.register(WaveEffectEntity.class, (ent, ctx) ->
+                    Renderer.draw((WaveEffectEntity) ent, ctx));
+        }
+        public static void init() {}
+    }
+
     public static class Renderer extends EntityRenderer<WaveEffectEntity> {
 
         public Renderer(EntityRendererProvider.Context context) {
             super(context);
         }
 
-        @Override
-        public void render(WaveEffectEntity entity, float yaw, float partialTick,
-                           PoseStack poseStack, MultiBufferSource buffer, int packedLight) {
-            double t = entity.tickCount + partialTick;
+        public static void draw(WaveEffectEntity entity, EffectDrawCtx ctx) {
+            double t = entity.tickCount + ctx.pt();
             float maxAlpha = alphaCurve(t / entity.life);
             if (maxAlpha <= 0) return;
 
-            RenderSystem.disableDepthTest();
-            RenderSystem.enableBlend();
-            RenderSystem.defaultBlendFunc();
-            RenderSystem.setShader(GameRenderer::getPositionTexShader);
-            RenderSystem.setShaderTexture(0, TEXTURE);
-
-            poseStack.pushPose();
-            poseStack.mulPose(Axis.YP.rotationDegrees(-entity.renderYaw));
-            poseStack.mulPose(Axis.XP.rotationDegrees(entity.renderPitch));
-            poseStack.translate(0, 0, t / 40.0);
-            Matrix4f matrix = poseStack.last().pose();
+            VertexConsumer vc = ctx.buffers().getBuffer(ACRenderTypes.wave(TEXTURE));
+            ctx.pose().pushPose();
+            ctx.pose().mulPose(Axis.YP.rotationDegrees(-entity.renderYaw));
+            ctx.pose().mulPose(Axis.XP.rotationDegrees(entity.renderPitch));
+            ctx.pose().translate(0, 0, t / 40.0);
+            Matrix4f matrix = ctx.pose().last().pose();
             float scale = sizeCurve(t / 20.0);
 
             for (Ring ring : entity.rings) {
                 float alpha = Math.min(maxAlpha, alphaCurve((t - ring.timeOffset) / ring.life)) * 0.7f;
                 if (alpha <= 0.005f) continue;
-                RenderSystem.setShaderColor(1f, 1f, 1f, alpha);
+                int a = (int) (alpha * 255);
                 float half = (float) (ring.size * scale * 0.5);
-                BufferBuilder bb = Tesselator.getInstance().begin(
-                        VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
-                bb.addVertex(matrix, -half, -half, (float) ring.offset).setUv(0, 1);
-                bb.addVertex(matrix, -half, half, (float) ring.offset).setUv(0, 0);
-                bb.addVertex(matrix, half, half, (float) ring.offset).setUv(1, 0);
-                bb.addVertex(matrix, half, -half, (float) ring.offset).setUv(1, 1);
-                BufferUploader.drawWithShader(bb.buildOrThrow());
+                vc.addVertex(matrix, -half, -half, (float) ring.offset).setUv(0, 1).setColor(255, 255, 255, a);
+                vc.addVertex(matrix, -half, half, (float) ring.offset).setUv(0, 0).setColor(255, 255, 255, a);
+                vc.addVertex(matrix, half, half, (float) ring.offset).setUv(1, 0).setColor(255, 255, 255, a);
+                vc.addVertex(matrix, half, -half, (float) ring.offset).setUv(1, 1).setColor(255, 255, 255, a);
             }
 
-            poseStack.popPose();
-            RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
-            RenderSystem.enableDepthTest();
+            ctx.pose().popPose();
         }
 
+
+        @Override
+        public void render(WaveEffectEntity entity, float yaw, float partialTick,
+                           PoseStack poseStack, MultiBufferSource buffer, int packedLight) {
+        }
         @Override
         public ResourceLocation getTextureLocation(WaveEffectEntity entity) {
             return TEXTURE;

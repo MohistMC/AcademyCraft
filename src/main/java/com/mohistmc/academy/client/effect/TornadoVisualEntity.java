@@ -1,14 +1,14 @@
 package com.mohistmc.academy.client.effect;
 
+import com.mohistmc.academy.client.render.ACEffect;
+import com.mohistmc.academy.client.render.ACRenderTypes;
+import com.mohistmc.academy.client.render.EffectDrawCtx;
+import com.mohistmc.academy.client.render.EffectDrawers;
+
 import com.mohistmc.academy.AcademyCraft;
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.BufferUploader;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.Tesselator;
-import com.mojang.blaze3d.vertex.VertexFormat;
-import net.minecraft.client.renderer.GameRenderer;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.math.Axis;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
@@ -25,14 +25,22 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 1.12.2 TornadoEffect/TornadoRenderer 1:1 结构近似：
+ * 1.12.2 TornadoEffect/TornadoRenderer 1:1 结构：
  * divide=40 环（density 概率生成，35% 双环）、20 边形柱面带、tornado_ring 纹理、
  * alpha*0.7、关闭深度写入与剔除；风场摆动与旋转使用 1:1 移植的 ImprovedNoise。
+ * wingIndex>=0 时附加 1.12.2 StormWingEffectRender 的 -70° 倾角与 4 龙卷局部变换。
  */
-public class TornadoVisualEntity extends Entity {
+public class TornadoVisualEntity extends Entity implements ACEffect {
 
     private static final ResourceLocation TEXTURE = ResourceLocation.fromNamespaceAndPath(
             AcademyCraft.MODID, "textures/effects/tornado_ring.png");
+
+    private static final double[][] WING_OFFSETS = {
+            {-0.1, -0.3, 0.1}, {0.1, -0.3, 0.1}, {-0.1, -0.5, -0.1}, {0.1, -0.5, -0.1}
+    };
+    private static final double[][] WING_ROTS = {
+            {45, 45}, {-45, -45}, {-45, 45}, {45, -45}
+    };
 
     public record Ring(double y, double width, double phase, double sizeScale) {
     }
@@ -41,6 +49,9 @@ public class TornadoVisualEntity extends Entity {
     private double ht = 12, sz = 8, dscale = 1;
     private float alpha = 1f;
     private double timeOffset;
+    private int wingIndex = -1;
+    private float wingYaw;
+    private float wingPitch;
 
     public TornadoVisualEntity(EntityType<?> type, Level level) {
         super(type, level);
@@ -75,8 +86,15 @@ public class TornadoVisualEntity extends Entity {
         this.alpha = alpha;
     }
 
-    public double time() {
-        return (tickCount + level().random.nextFloat()) * 0.05 * 4.0 - timeOffset;
+    public void setWing(int index, float yaw, float pitch) {
+        this.wingIndex = index;
+        this.wingYaw = yaw;
+        this.wingPitch = pitch;
+    }
+
+    /** 旧 TornadoEffect.time() = GameTimer.getTime * 4.0 - timeOffset。 */
+    public double time(double pt) {
+        return (tickCount + pt) * 0.2 - timeOffset;
     }
 
     @Override
@@ -101,6 +119,20 @@ public class TornadoVisualEntity extends Entity {
         return true;
     }
 
+    @Override
+    public boolean effectExpired(double now) {
+        return isRemoved();
+    }
+
+    /** Client-only effect drawer registration, initialized by EffectDrawerInit. */
+    public static final class DrawerRegistration {
+        static {
+            EffectDrawers.register(TornadoVisualEntity.class, (ent, ctx) ->
+                    Renderer.draw((TornadoVisualEntity) ent, ctx));
+        }
+        public static void init() {}
+    }
+
     public static class Renderer extends EntityRenderer<TornadoVisualEntity> {
 
         private static final int DIV = 20;
@@ -111,23 +143,25 @@ public class TornadoVisualEntity extends Entity {
             super(context);
         }
 
-        @Override
-        public void render(TornadoVisualEntity entity, float yaw, float partialTick,
-                           PoseStack poseStack, MultiBufferSource buffer, int packedLight) {
+        public static void draw(TornadoVisualEntity entity, EffectDrawCtx ctx) {
             if (entity.alpha <= 0.005f) return;
-            double t = (entity.tickCount + partialTick) * 0.2 - entity.timeOffset;
-            Matrix4f matrix = poseStack.last().pose();
-
-            RenderSystem.depthMask(false);
-            RenderSystem.disableCull();
-            RenderSystem.enableBlend();
-            RenderSystem.defaultBlendFunc();
-            RenderSystem.setShader(GameRenderer::getPositionTexShader);
-            RenderSystem.setShaderTexture(0, TEXTURE);
-            RenderSystem.setShaderColor(1f, 1f, 1f, entity.alpha * 0.7f);
-
-            BufferBuilder bb = Tesselator.getInstance().begin(
-                    VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
+            double t = entity.time(ctx.pt());
+            ctx.pose().pushPose();
+            if (entity.wingIndex >= 0 && entity.wingIndex < WING_OFFSETS.length) {
+                // 旧 StormWingEffectRender：glRotated(-yaw,0,1,0) -> pitch*0.2 -> -70° -> (0,.2,-.5)
+                ctx.pose().mulPose(Axis.YP.rotationDegrees(-entity.wingYaw));
+                ctx.pose().mulPose(Axis.XP.rotationDegrees(entity.wingPitch * 0.2f));
+                ctx.pose().mulPose(Axis.XP.rotationDegrees(-70f));
+                ctx.pose().translate(0, 0.2, -0.5);
+                double[] off = WING_OFFSETS[entity.wingIndex];
+                double[] rot = WING_ROTS[entity.wingIndex];
+                ctx.pose().translate(off[0], off[1], off[2]);
+                ctx.pose().mulPose(Axis.YP.rotationDegrees((float) rot[0]));
+                ctx.pose().mulPose(Axis.ZP.rotationDegrees((float) rot[1]));
+            }
+            Matrix4f matrix = ctx.pose().last().pose();
+            int a = (int) (entity.alpha * 0.7f * 255);
+            VertexConsumer vc = ctx.buffers().getBuffer(ACRenderTypes.tornado(TEXTURE, false));
 
             for (Ring ring : entity.rings) {
                 double ny = ring.y / entity.ht;
@@ -149,16 +183,18 @@ public class TornadoVisualEntity extends Entity {
                     float z1 = (float) (Math.cos(a1) * radius + swayZ);
                     float u0 = (float) (U_STEP * i - rot);
                     float u1 = u0 + (float) U_STEP;
-                    bb.addVertex(matrix, x0, (float) y0, z0).setUv(u0, 0);
-                    bb.addVertex(matrix, x0, (float) y1, z0).setUv(u0, 1);
-                    bb.addVertex(matrix, x1, (float) y1, z1).setUv(u1, 1);
-                    bb.addVertex(matrix, x1, (float) y0, z1).setUv(u1, 0);
+                    vc.addVertex(matrix, x0, (float) y0, z0).setUv(u0, 0).setColor(255, 255, 255, a);
+                    vc.addVertex(matrix, x0, (float) y1, z0).setUv(u0, 1).setColor(255, 255, 255, a);
+                    vc.addVertex(matrix, x1, (float) y1, z1).setUv(u1, 1).setColor(255, 255, 255, a);
+                    vc.addVertex(matrix, x1, (float) y0, z1).setUv(u1, 0).setColor(255, 255, 255, a);
                 }
             }
-            BufferUploader.drawWithShader(bb.buildOrThrow());
-            RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
-            RenderSystem.enableCull();
-            RenderSystem.depthMask(true);
+            ctx.pose().popPose();
+        }
+
+        @Override
+        public void render(TornadoVisualEntity entity, float yaw, float partialTick,
+                           PoseStack poseStack, MultiBufferSource buffer, int packedLight) {
         }
 
         @Override

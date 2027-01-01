@@ -1,7 +1,8 @@
 package com.mohistmc.academy.skill.ability.meltdowner;
 
+import cn.lambdalib2.util.RandUtils;
 import com.mohistmc.academy.client.effect.MdRayEntity;
-import com.mohistmc.academy.client.effect.SpriteEffectEntity;
+import com.mohistmc.academy.network.MdParticleEmitter;
 import com.mohistmc.academy.skill.ChargingSkillEffect;
 import com.mohistmc.academy.skill.PlayerAbilityData;
 import com.mohistmc.academy.skill.ability.electromaster.ElectromasterHelper;
@@ -22,6 +23,7 @@ import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -225,18 +227,22 @@ public abstract class MineRaysBaseEffect implements ChargingSkillEffect {
         }
     }
 
+    /** 1.12.2 MineRaysBase.c_spawnParticles：2~3+1 个带重力 0.01 的 MdParticle。 */
     private void spawnParticle(ServerLevel level, int x, int y, int z) {
-        SpriteEffectEntity p = new SpriteEffectEntity(AcademyEntities.SPRITE_EFFECT.get(), level);
-        p.setPos(x + -0.2 + level.random.nextDouble() * 1.4,
-                y + -0.2 + level.random.nextDouble() * 1.4,
-                z + -0.2 + level.random.nextDouble() * 1.4);
-        p.setTexture(particleTexture()).setSize(0.1f).setColor(255, 255, 255, 255)
-                .setLife(15)
-                .setMotion((level.random.nextDouble() - 0.5) * 0.12,
-                        (level.random.nextDouble() - 0.5) * 0.12,
-                        (level.random.nextDouble() - 0.5) * 0.12)
-                .setGravity(0.01f).setFriction(1f);
-        level.addFreshEntity(p);
+        int max = RandUtils.rangei(2, 3);
+        List<double[]> parts = new ArrayList<>(max + 1);
+        for (int i = 0; i <= max; i++) {
+            parts.add(new double[]{
+                    x + RandUtils.ranged(-.2, 1.2),
+                    y + RandUtils.ranged(-.2, 1.2),
+                    z + RandUtils.ranged(-.2, 1.2),
+                    RandUtils.ranged(-.06, .06),
+                    RandUtils.ranged(-.06, .06),
+                    RandUtils.ranged(-.06, .06)});
+        }
+        int style = MdParticleEmitter.STYLE_GRAVITY
+                | (particleTexture().contains("luck") ? MdParticleEmitter.STYLE_LUCK : 0);
+        MdParticleEmitter.emit(level, x + 0.5, y + 0.5, z + 0.5, parts, style);
     }
 
     /** 1.21.1 移除了 getHarvestLevel：用 needs_*_tool 标签近似（0=无要求 1=石 2=铁 3=钻石+）。 */

@@ -96,7 +96,7 @@ public class ThunderBoltEffect implements SkillEffect {
         for (int i = 0; i < 3; i++) {
             ElectroArcEntity mainArc = new ElectroArcEntity(AcademyEntities.ELECTRO_ARC.get(), level);
             mainArc.setPos(player.getX(), player.getY() + player.getEyeHeight(), player.getZ());
-            mainArc.setBeamRotation(player.getYRot(), player.getXRot());
+            mainArc.setOwner(player).setBeamRotation(player.getYRot(), player.getXRot());
             mainArc.setBeamPattern(ArcPatterns.Pattern.STRONG).setLengthFixed(true).setBeam(RANGE).setLife(20);
             level.addFreshEntity(mainArc);
         }

@@ -1,7 +1,7 @@
 {
-  "type": "minecraft:ore",
+  "type": "academy:gated_ore_constraint_metal",
   "config": {
-    "size": 8,
+    "size": 12,
     "discard_chance_on_air_exposure": 0,
     "targets": [
       {

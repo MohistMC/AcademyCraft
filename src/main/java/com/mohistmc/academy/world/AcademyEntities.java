@@ -4,6 +4,7 @@ import com.mohistmc.academy.AcademyCraft;
 import com.mohistmc.academy.client.effect.ElectroArcEntity;
 import com.mohistmc.academy.client.effect.MdBallEntity;
 import com.mohistmc.academy.client.effect.ParabolaEffectEntity;
+import com.mohistmc.academy.client.effect.PlasmaBodyEffectEntity;
 import com.mohistmc.academy.client.effect.MdRayBarrageEntity;
 import com.mohistmc.academy.client.effect.MdRayEntity;
 import com.mohistmc.academy.client.effect.MdShieldEntity;
@@ -20,6 +21,11 @@ import com.mohistmc.academy.world.entity.MagHookProjectileEntity;
 import com.mohistmc.academy.world.entity.MagManipEntityBlock;
 import com.mohistmc.academy.world.entity.SilbarnEntity;
 import com.mohistmc.academy.world.entity.TPMarkEntity;
+import com.mohistmc.academy.world.entity.MarkerEffectEntity;
+import com.mohistmc.academy.world.entity.BloodSplashEffectEntity;
+import com.mohistmc.academy.world.entity.BloodSprayEffectEntity;
+import com.mohistmc.academy.world.entity.SmokeEffectEntity;
+import cn.lambdalib2.particle.Particle;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
@@ -98,6 +104,28 @@ public class AcademyEntities {
                     .clientTrackingRange(64)
                     .updateInterval(10)
                     .build("tp_mark"));
+
+    /** 1.12.2 EntityMarker：传送者蓄力角标线框（客户端本地实体）。 */
+    public static final DeferredHolder<EntityType<?>, EntityType<MarkerEffectEntity>> TP_MARKER =
+            ENTITIES.register("tp_marker",
+                    () -> EntityType.Builder.of(MarkerEffectEntity::new, MobCategory.MISC)
+                            .sized(0.5f, 0.5f)
+                            .clientTrackingRange(64)
+                            .updateInterval(1)
+                            .noSave()
+                            .noSummon()
+                            .build("tp_marker"));
+
+    /** 1.12.2 EntityBloodSplash：撕裂/血逆流 10 帧血花（客户端本地实体）。 */
+    public static final DeferredHolder<EntityType<?>, EntityType<BloodSplashEffectEntity>> BLOOD_SPLASH =
+            ENTITIES.register("blood_splash",
+                    () -> EntityType.Builder.of(BloodSplashEffectEntity::new, MobCategory.MISC)
+                            .sized(1.0f, 1.0f)
+                            .clientTrackingRange(64)
+                            .updateInterval(1)
+                            .noSave()
+                            .noSummon()
+                            .build("blood_splash"));
 
     public static final DeferredHolder<EntityType<?>, EntityType<MagHookEntity>> MAG_HOOK = ENTITIES.register("mag_hook",
             () -> EntityType.Builder.of(MagHookEntity::new, MobCategory.MISC)
@@ -195,4 +223,48 @@ public class AcademyEntities {
                             .updateInterval(1)
                             .noSummon()
                             .build("tornado_visual"));
+
+    /** 1.12.2 PlasmaBodyEffect: raymarched plasma cannon ball field. */
+    public static final DeferredHolder<EntityType<?>, EntityType<PlasmaBodyEffectEntity>> PLASMA_BODY_EFFECT =
+            ENTITIES.register("plasma_body_effect",
+                    () -> EntityType.Builder.of(PlasmaBodyEffectEntity::new, MobCategory.MISC)
+                            .sized(10.0f, 10.0f)
+                            .clientTrackingRange(64)
+                            .updateInterval(1)
+                            .noSummon()
+                            .noSave()
+                            .build("plasma_body_effect"));
+
+    /** 1.12.2 BloodSprayEffect: static blood splatter on hit block face. */
+    public static final DeferredHolder<EntityType<?>, EntityType<BloodSprayEffectEntity>> BLOOD_SPRAY_EFFECT =
+            ENTITIES.register("blood_spray_effect",
+                    () -> EntityType.Builder.of(BloodSprayEffectEntity::new, MobCategory.MISC)
+                            .sized(1.5f, 2.2f)
+                            .clientTrackingRange(64)
+                            .updateInterval(1)
+                            .noSummon()
+                            .noSave()
+                            .build("blood_spray_effect"));
+
+    /** 1.12.2 SmokeEffect: 4-frame smoke puff raised by Groundshock. */
+    public static final DeferredHolder<EntityType<?>, EntityType<SmokeEffectEntity>> SMOKE_EFFECT =
+            ENTITIES.register("smoke_effect",
+                    () -> EntityType.Builder.of(SmokeEffectEntity::new, MobCategory.MISC)
+                            .sized(1.0f, 1.0f)
+                            .clientTrackingRange(64)
+                            .updateInterval(1)
+                            .noSummon()
+                            .noSave()
+                            .build("smoke_effect"));
+
+    /** 1.12.2 LambdaLib2 Particle: client-only billboard particle spawned by ParticleFactory. */
+    public static final DeferredHolder<EntityType<?>, EntityType<Particle>> PARTICLE =
+            ENTITIES.register("particle",
+                    () -> EntityType.Builder.of(Particle::new, MobCategory.MISC)
+                            .sized(0.1f, 0.1f)
+                            .clientTrackingRange(64)
+                            .updateInterval(1)
+                            .noSummon()
+                            .noSave()
+                            .build("particle"));
 }

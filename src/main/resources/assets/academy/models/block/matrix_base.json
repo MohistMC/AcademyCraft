@@ -1,0 +1,9 @@
+{
+  "loader": "neoforge:obj",
+  "model": "academy:models/matrix_base.obj",
+  "flip_v": true,
+  "textures": {
+    "texture0": "academy:block/matrix",
+    "particle": "academy:block/matrix"
+  }
+}

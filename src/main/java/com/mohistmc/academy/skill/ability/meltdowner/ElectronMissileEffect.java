@@ -1,7 +1,9 @@
 package com.mohistmc.academy.skill.ability.meltdowner;
 
+import cn.lambdalib2.util.RandUtils;
 import com.mohistmc.academy.client.effect.MdBallEntity;
 import com.mohistmc.academy.client.effect.MdRayEntity;
+import com.mohistmc.academy.network.MdParticleEmitter;
 import com.mohistmc.academy.skill.ChargingSkillEffect;
 import com.mohistmc.academy.skill.PlayerAbilityData;
 import com.mohistmc.academy.skill.ability.PassiveSkillHandler;
@@ -95,6 +97,9 @@ public class ElectronMissileEffect implements ChargingSkillEffect {
         }
 
         ServerLevel level = player.serverLevel();
+        // 1.12.2 ElectronMissile.c_updateEffect：每 tick 1~3 个周身 MdParticle
+        MdParticleEmitter.surround(player, RandUtils.rangei(1, 3),
+                0.5, 1, -1.2, 0, 0.02, 0.01, 0.05, true);
         if (ticks % BALL_PERIOD == 0 && state.active.size() < MAX_HOLD) {
             MdBallEntity ball = new MdBallEntity(AcademyEntities.MD_BALL.get(), level)
                     .setup(player, 2333333);

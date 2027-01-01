@@ -13,8 +13,10 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
@@ -82,7 +84,7 @@ public class ShiftTpEffect implements ChargingSkillEffect {
     }
 
     /** 旧 isHandValid。 */
-    public static boolean isHandValid(ServerPlayer player) {
+    public static boolean isHandValid(Player player) {
         ItemStack stack = player.getMainHandItem();
         return !stack.isEmpty() && stack.getItem() instanceof BlockItem blockItem
                 && blockItem.getBlock() != null
@@ -140,12 +142,12 @@ public class ShiftTpEffect implements ChargingSkillEffect {
             data.setCooldown(getId(), (int) lerpf(100f, 60f, exp));
         }
 
-        // 旧 c_end：attacked=true 时生成粒子拖尾（无论消耗成功与否）
-        Vec3 dest = new Vec3(position.getLocation().x, position.getLocation().y, position.getLocation().z);
+        // 旧 STContextC.c_end：attacked=true 时从 (x, y-0.5, z) 向 (dest[]+0.5) 生成粒子拖尾
+        int[] destBlock = getTraceDest(player, exp);
         PacketDistributor.sendToPlayersTrackingEntityAndSelf(player, new TpEffectPacket(
                 TpEffectPacket.TYPE_TRAIL_SHIFT,
                 player.getX(), player.getY() - 0.5, player.getZ(),
-                dest.x, dest.y, dest.z, 0, 0));
+                destBlock[0] + 0.5, destBlock[1] + 0.5, destBlock[2] + 0.5, 0, 0));
         data.syncTo(player);
     }
 
@@ -171,10 +173,15 @@ public class ShiftTpEffect implements ChargingSkillEffect {
 
     /** 旧 getTraceDest：纯方块射线 -> 目标面偏移后的方块坐标。 */
     public static int[] getTraceDest(ServerPlayer player, float exp) {
+        return getTraceDest(player.serverLevel(), player, exp);
+    }
+
+    /** 客户端/服务端共用目标方块坐标（旧 STContext.getTraceDest）。 */
+    public static int[] getTraceDest(Level level, Player player, float exp) {
         double range = lerpf(25f, 35f, exp);
         Vec3 from = player.getEyePosition();
         Vec3 to = from.add(player.getLookAngle().scale(range));
-        BlockHitResult result = TpTrace.traceBlocksOnly(player.serverLevel(), player, from, to);
+        BlockHitResult result = TpTrace.traceBlocksOnly(level, player, from, to);
         if (result.getType() != HitResult.Type.MISS) {
             BlockPos pos = result.getBlockPos().relative(result.getDirection());
             return new int[]{pos.getX(), pos.getY(), pos.getZ()};
@@ -198,7 +205,7 @@ public class ShiftTpEffect implements ChargingSkillEffect {
     }
 
     /** 旧 VecUtils.lookingPos：眼 + look*range。 */
-    private static Vec3 lookingPos(ServerPlayer player, double range) {
+    private static Vec3 lookingPos(Player player, double range) {
         return player.getEyePosition().add(player.getLookAngle().scale(range));
     }
 
@@ -207,7 +214,12 @@ public class ShiftTpEffect implements ChargingSkillEffect {
      * 与实体 bbox（半宽 hw, 全高）做线段相交判定的活体（排除施法者）。
      */
     public static List<Entity> getTargetsInLine(ServerPlayer player, float exp) {
-        int[] dest = getTraceDest(player, exp);
+        return getTargetsInLine(player.serverLevel(), player, exp);
+    }
+
+    /** 客户端/服务端共用沿线实体判定（旧 STContext.getTargetsInLine）。 */
+    public static List<Entity> getTargetsInLine(Level level, Player player, float exp) {
+        int[] dest = getTraceDest(level, player, exp);
         Vec3 v0 = player.position();
         Vec3 v1 = new Vec3(dest[0] + .5, dest[1] + .5, dest[2] + .5);
         AABB area = new AABB(
@@ -215,7 +227,7 @@ public class ShiftTpEffect implements ChargingSkillEffect {
                 Math.max(v0.x, v1.x), Math.max(v0.y, v1.y), Math.max(v0.z, v1.z));
 
         List<Entity> ret = new ArrayList<>();
-        for (Entity entity : player.serverLevel().getEntities(player, area,
+        for (Entity entity : level.getEntities(player, area,
                 e -> e instanceof LivingEntity living && living.isAlive() && e != player)) {
             double hw = entity.getBbWidth() / 2;
             AABB box = new AABB(entity.getX() - hw, entity.getY(), entity.getZ() - hw,

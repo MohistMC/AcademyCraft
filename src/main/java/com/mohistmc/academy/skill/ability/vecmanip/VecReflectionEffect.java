@@ -82,6 +82,9 @@ public class VecReflectionEffect implements TickingSkillEffect {
                 PacketDistributor.sendToPlayersTrackingEntityAndSelf(player, new VmEffectPacket(
                         VmEffectPacket.KIND_WAVE, entity.getX(), entity.getEyeY(), entity.getZ(),
                         player.getYRot(), player.getXRot(), 1.1, 2));
+                PacketDistributor.sendToPlayersTrackingEntityAndSelf(player, new VmEffectPacket(
+                        VmEffectPacket.KIND_SOUND, entity.getX(), entity.getEyeY(), entity.getZ(),
+                        0, 0, 0, VmEffectPacket.SND_VEC_REFLECTION));
             }
         }
 
@@ -174,6 +177,9 @@ public class VecReflectionEffect implements TickingSkillEffect {
                 PacketDistributor.sendToPlayersTrackingEntityAndSelf(player, new VmEffectPacket(
                         VmEffectPacket.KIND_WAVE, immediate.getX(), immediate.getEyeY(), immediate.getZ(),
                         player.getYRot(), player.getXRot(), 1.1, 2));
+                PacketDistributor.sendToPlayersTrackingEntityAndSelf(player, new VmEffectPacket(
+                        VmEffectPacket.KIND_SOUND, immediate.getX(), immediate.getEyeY(), immediate.getZ(),
+                        0, 0, 0, VmEffectPacket.SND_VEC_REFLECTION));
             }
             return new DamageReflection(0f, true);
         } finally {

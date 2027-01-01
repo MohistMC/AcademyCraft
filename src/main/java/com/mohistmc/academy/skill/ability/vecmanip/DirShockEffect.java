@@ -82,6 +82,10 @@ public class DirShockEffect implements ChargingSkillEffect {
             PacketDistributor.sendToPlayersTrackingEntityAndSelf(player, new VmEffectPacket(
                     VmEffectPacket.KIND_WAVE, target.getX(), target.getEyeY(), target.getZ(),
                     player.getYRot(), player.getXRot(), 1.0, 1));
+            // 旧 DirectedShockContext.c_perform：ACSounds.playClient(player, directed_shock, AMBIENT, 0.5f)
+            PacketDistributor.sendToPlayer(player, new VmEffectPacket(
+                    VmEffectPacket.KIND_SOUND, player.getX(), player.getEyeY(), player.getZ(),
+                    0, 0, 0, VmEffectPacket.SND_DIRECTED_SHOCK));
         } else {
             data.addProficiency(getId(), 0.0010f);
         }

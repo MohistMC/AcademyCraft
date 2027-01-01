@@ -1,5 +1,5 @@
 {
-  "type": "minecraft:ore",
+  "type": "academy:gated_ore_crystal",
   "config": {
     "size": 12,
     "discard_chance_on_air_exposure": 0,

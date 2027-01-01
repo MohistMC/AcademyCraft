@@ -29,6 +29,9 @@ public class WindGenMainBlockEntity extends AcademyContainerBlockEntity implemen
     public boolean complete;
     /** Old TileWindGenMain.noObstacle. */
     public boolean noObstacle;
+    /** Old TileWindGenMain.lastFrame / lastRotation (client fan animation). */
+    public double lastFrame = -1;
+    public double lastRotation;
 
     private int updateWait;
     private int updateWait2;

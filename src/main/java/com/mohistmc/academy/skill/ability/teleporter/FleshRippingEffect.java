@@ -3,12 +3,13 @@ package com.mohistmc.academy.skill.ability.teleporter;
 import com.mohistmc.academy.network.TpEffectPacket;
 import com.mohistmc.academy.skill.ChargingSkillEffect;
 import com.mohistmc.academy.skill.PlayerAbilityData;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -92,12 +93,13 @@ public class FleshRippingEffect implements ChargingSkillEffect {
         data.setCooldown(getId(), (int) lerpf(90f, 40f, exp));
         data.addProficiency(getId(), 0.005f);
 
-        // 旧 c_endEffect：血花 + tp.guts 音效（对所有接收客户端本地播放）
+        // 旧 c_endEffect：血花 + tp.guts 音效；width<0 标记目标是玩家，客户端补 1.6 高度修正
         Entity e = target.target;
+        double width = e instanceof Player ? -e.getBbWidth() : e.getBbWidth();
         PacketDistributor.sendToPlayersTrackingEntityAndSelf(player, new TpEffectPacket(
                 TpEffectPacket.TYPE_BLOOD_SPLASH,
                 e.getX(), e.getY(), e.getZ(), 0, 0, 0,
-                e.getBbWidth(), e.getBbHeight()));
+                width, e.getBbHeight()));
         data.syncTo(player);
     }
 
@@ -118,7 +120,11 @@ public class FleshRippingEffect implements ChargingSkillEffect {
      * 方块命中时 target = null、dest = 命中点（灰标记）。
      */
     public static AttackTarget getAttackTarget(ServerPlayer player, float exp) {
-        ServerLevel level = player.serverLevel();
+        return getAttackTarget(player.serverLevel(), player, exp);
+    }
+
+    /** 客户端/服务端共用目标判定（旧 FRContext.getAttackTarget）。 */
+    public static AttackTarget getAttackTarget(Level level, Player player, float exp) {
         double range = lerpf(6f, 14f, exp);
         Vec3 from = player.getEyePosition();
         Vec3 to = from.add(player.getLookAngle().scale(range));

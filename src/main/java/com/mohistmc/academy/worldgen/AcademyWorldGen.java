@@ -9,73 +9,56 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.levelgen.feature.ConfiguredFeature;
 import net.minecraft.world.level.levelgen.feature.Feature;
+import net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConfiguration;
 import net.minecraft.world.level.levelgen.feature.configurations.OreConfiguration;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.levelgen.structure.templatesystem.TagMatchTest;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
+import net.neoforged.neoforge.registries.DeferredBlock;
 
 /**
- * AcademyCraft 世界生成 —— 矿石和 PhaseLiquid 湖。
+ * 1.12.2 cn.academy.worldgen.ACWorldGen / PhaseLiquidGenerator feature keys.
+ *
+ * <p>The effective world generation is driven by the datapack JSON under
+ * {@code data/academy/worldgen}, gated by {@link com.mohistmc.academy.config.ACConfig.Server}
+ * through {@link GatedOreFeature} and {@link PhaseLiquidLakeFeature}.</p>
  */
-@EventBusSubscriber(modid = AcademyCraft.MODID)
 public final class AcademyWorldGen {
 
     private AcademyWorldGen() {}
 
-    // ==================== Configured Feature Keys ====================
-
-    public static final ResourceKey<ConfiguredFeature<?, ?>> ORE_IMAGSIL =
-            ResourceKey.create(Registries.CONFIGURED_FEATURE,
-                    ResourceLocation.fromNamespaceAndPath(AcademyCraft.MODID, "ore_imagsil"));
-
     public static final ResourceKey<ConfiguredFeature<?, ?>> ORE_RESO =
-            ResourceKey.create(Registries.CONFIGURED_FEATURE,
-                    ResourceLocation.fromNamespaceAndPath(AcademyCraft.MODID, "ore_reso"));
-
+            key("reso_ore");
+    public static final ResourceKey<ConfiguredFeature<?, ?>> ORE_CONSTRAINT_METAL =
+            key("constraint_metal");
     public static final ResourceKey<ConfiguredFeature<?, ?>> ORE_CRYSTAL =
-            ResourceKey.create(Registries.CONFIGURED_FEATURE,
-                    ResourceLocation.fromNamespaceAndPath(AcademyCraft.MODID, "ore_crystal"));
+            key("crystal_ore");
+    public static final ResourceKey<ConfiguredFeature<?, ?>> ORE_IMAGSIL =
+            key("imagsil_ore");
+    public static final ResourceKey<ConfiguredFeature<?, ?>> PHASE_LIQUID_LAKE =
+            key("phase_liquid_lake");
 
-    // ==================== Datagen (bootstrap) ====================
-
+    /** 1.12.2 ACWorldGen: {reso 9/8, constraint_metal 12/8, crystal_ore 12/12, imagsil_ore 11/8}. */
     public static void bootstrapConfiguredFeatures(BootstrapContext<ConfiguredFeature<?, ?>> ctx) {
-        // Imagsil Ore — 矿物生成配置，类似铁矿石
-        ctx.register(ORE_IMAGSIL, new ConfiguredFeature<>(
-                Feature.ORE,
-                new OreConfiguration(
-                        new TagMatchTest(BlockTags.STONE_ORE_REPLACEABLES),
-                        AcademyBlocks.IMAGSIL_ORE.get().defaultBlockState(),
-                        8  // vein size
-                )
-        ));
-
-        // Reso Ore — 稍稀有
-        ctx.register(ORE_RESO, new ConfiguredFeature<>(
-                Feature.ORE,
-                new OreConfiguration(
-                        new TagMatchTest(BlockTags.STONE_ORE_REPLACEABLES),
-                        AcademyBlocks.RESO_ORE.get().defaultBlockState(),
-                        6
-                )
-        ));
-
-        // Crystal Ore — 类似钻石矿
-        ctx.register(ORE_CRYSTAL, new ConfiguredFeature<>(
-                Feature.ORE,
-                new OreConfiguration(
-                        new TagMatchTest(BlockTags.DEEPSLATE_ORE_REPLACEABLES),
-                        AcademyBlocks.CRYSTAL_ORE.get().defaultBlockState(),
-                        4
-                )
-        ));
+        ctx.register(ORE_RESO, ore(ctx, AcademyFeatures.ORE_RESO.get(), AcademyBlocks.RESO_ORE, 9));
+        ctx.register(ORE_CONSTRAINT_METAL, ore(ctx, AcademyFeatures.ORE_CONSTRAINT_METAL.get(),
+                AcademyBlocks.CONSTRAIN_METAL, 12));
+        ctx.register(ORE_CRYSTAL, ore(ctx, AcademyFeatures.ORE_CRYSTAL.get(), AcademyBlocks.CRYSTAL_ORE, 12));
+        ctx.register(ORE_IMAGSIL, ore(ctx, AcademyFeatures.ORE_IMAGSIL.get(), AcademyBlocks.IMAGSIL_ORE, 11));
+        ctx.register(PHASE_LIQUID_LAKE, new ConfiguredFeature<>(
+                AcademyFeatures.PHASE_LIQUID_LAKE.get(), NoneFeatureConfiguration.INSTANCE));
     }
 
-    // ==================== Events ====================
+    private static ConfiguredFeature<?, ?> ore(BootstrapContext<ConfiguredFeature<?, ?>> ctx,
+                                               Feature<OreConfiguration> feature,
+                                               DeferredBlock<? extends Block> block,
+                                               int size) {
+        return new ConfiguredFeature<>(feature, new OreConfiguration(
+                new TagMatchTest(BlockTags.STONE_ORE_REPLACEABLES),
+                block.get().defaultBlockState(), size, 0f));
+    }
 
-    @SubscribeEvent
-    public static void onServerStart(ServerAboutToStartEvent event) {
-        // 世界生成在 datapack 层面通过 BiomeModifier JSON 配置，
-        // 这里主要记录日志确认生成已启用
+    private static ResourceKey<ConfiguredFeature<?, ?>> key(String name) {
+        return ResourceKey.create(Registries.CONFIGURED_FEATURE,
+                ResourceLocation.fromNamespaceAndPath(AcademyCraft.MODID, name));
     }
 }

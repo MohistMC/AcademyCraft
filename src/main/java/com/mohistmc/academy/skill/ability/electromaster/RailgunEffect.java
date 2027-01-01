@@ -150,6 +150,7 @@ public class RailgunEffect implements ChargingSkillEffect {
         RailgunBeamEntity beam = new RailgunBeamEntity(AcademyEntities.RAILGUN_BEAM.get(), level);
         beam.setPos(start.x, start.y, start.z);
         beam.setBeam(start, dir, lengthOut[0]);
+        beam.followOwner(player);
         level.addFreshEntity(beam);
 
         level.playSound(null, player.getX(), player.getY(), player.getZ(),

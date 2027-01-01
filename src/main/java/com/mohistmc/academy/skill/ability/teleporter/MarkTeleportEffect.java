@@ -4,9 +4,10 @@ import com.mohistmc.academy.network.TpEffectPacket;
 import com.mohistmc.academy.skill.ChargingSkillEffect;
 import com.mohistmc.academy.skill.PlayerAbilityData;
 import net.minecraft.core.BlockPos;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -111,9 +112,13 @@ public class MarkTeleportEffect implements ChargingSkillEffect {
      * 实体命中 y += eyeHeight；MISS -> 眼 + look*dist。
      */
     public static Vec3 getDest(ServerPlayer player, PlayerAbilityData data, int ticks) {
-        ServerLevel level = player.serverLevel();
-        float exp = data.getProficiency("mark_teleport");
-        double dist = getMaxDist(exp, data.getCurrentCp(), ticks);
+        return getDest(player.serverLevel(), player,
+                data.getProficiency("mark_teleport"), data.getCurrentCp(), ticks);
+    }
+
+    /** 客户端/服务端共用落点判定（旧 MTContext.getDest）。 */
+    public static Vec3 getDest(Level level, Player player, float exp, float cp, int ticks) {
+        double dist = getMaxDist(exp, cp, ticks);
         Vec3 from = player.getEyePosition();
         Vec3 to = from.add(player.getLookAngle().scale(dist));
 

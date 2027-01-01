@@ -85,7 +85,7 @@ public class ScreenMaskOverlay extends AuxGui {
         }
 
         GuiGraphics gg = graphics;
-        // 与 Return BackgroundMask 一致：setShaderColor 调制 + 开启混合保留纹理 alpha
+        // 按 1.12.2 mask 着色器语义：用顶点色调制纹理并开启混合以保留 alpha
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
         // 1.21.1 GuiGraphics uses vertex color, not RenderSystem.setShaderColor.

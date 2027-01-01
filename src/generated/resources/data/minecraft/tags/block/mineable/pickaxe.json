@@ -8,6 +8,8 @@
     "academy:imagsil_ore",
     "academy:imag_fusor",
     "academy:machine_frame",
+    "academy:matrix",
+    "academy:matrix_sub",
     "academy:metal_former",
     "academy:node_basic",
     "academy:node_standard",
@@ -16,15 +18,12 @@
     "academy:dev_advanced",
     "academy:dev_normal_sub",
     "academy:dev_advanced_sub",
-    "academy:windgen_base_sub",
-    "academy:matrix",
-    "academy:matrix_sub",
     "academy:phase_gen",
     "academy:solar_gen",
     "academy:windgen_base",
     "academy:windgen_main",
     "academy:windgen_pillar",
-    "academy:windgen_fan_block",
-    "academy:phase_liquid"
+    "academy:windgen_base_sub",
+    "academy:windgen_fan_block"
   ]
 }

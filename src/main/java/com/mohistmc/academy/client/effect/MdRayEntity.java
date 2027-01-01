@@ -1,14 +1,17 @@
 package com.mohistmc.academy.client.effect;
 
+import cn.lambdalib2.particle.Particle;
+import cn.lambdalib2.util.RandUtils;
 import com.mohistmc.academy.AcademyCraft;
+import com.mohistmc.academy.client.render.ACEffect;
+import com.mohistmc.academy.client.render.EffectDrawers;
+import com.mohistmc.academy.client.render.RayAppearance;
+import com.mohistmc.academy.client.render.RayCompositeRenderer;
+import com.mohistmc.academy.client.render.particle.MdParticleFactory;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
-import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -21,14 +24,13 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Matrix4f;
 
 /**
  * 1.12.2 EntityRayBase + RendererRayComposite 1:1（服务端实体化）。
  * 覆盖 EntityMdRaySmall / EntityMineRay{Basic,Expert,Luck} / EntityBarrageRayPre / EntityMDRay。
- * 渲染：glow billboard（按风格纹理）+ 内外双色带（billboard 近似旧无纹理圆柱）。
+ * 渲染：三段光晕纹理带 + 内外双色实心圆柱与抛物面端头。
  */
-public class MdRayEntity extends Entity {
+public class MdRayEntity extends Entity implements ACEffect {
 
     private static final EntityDataAccessor<Float> START_X =
             SynchedEntityData.defineId(MdRayEntity.class, EntityDataSerializers.FLOAT);
@@ -178,7 +180,36 @@ public class MdRayEntity extends Entity {
             if (tickCount >= getLife()) {
                 discard();
             }
+        } else if (level().isClientSide() && !isRemoved()) {
+            // 1.12.2 各 EntityRayBase 子类 onUpdate 的 MdParticleFactory 粒子
+            Style style = getStyle();
+            double chance = switch (style) {
+                case MD -> 0.8;
+                case SMALL -> 1.0;
+                case BASIC -> 0.5;
+                case EXPERT, LUCK -> 0.6;
+                case PRERAY -> 0.0;
+            };
+            if (chance > 0 && level().random.nextDouble() < chance) {
+                Vec3 start = getStartPos();
+                Vec3 dir = getDir().normalize();
+                double dist = RandUtils.ranged(0, 10);
+                double spread = style == Style.SMALL ? 0.015 : 0.03;
+                Particle p = MdParticleFactory.INSTANCE.next(level(),
+                        start.add(dir.scale(dist)),
+                        new Vec3(RandUtils.ranged(-spread, spread),
+                                RandUtils.ranged(-spread, spread),
+                                RandUtils.ranged(-spread, spread)));
+                if (style == Style.LUCK) {
+                    p.texture = MdParticleFactory.LUCK_TEXTURE;
+                }
+            }
         }
+    }
+
+    @Override
+    public boolean effectExpired(double now) {
+        return isRemoved() || (level().isClientSide() && tickCount >= getLife());
     }
 
     // ==================== Client render helpers ====================
@@ -241,6 +272,36 @@ public class MdRayEntity extends Entity {
 
     // ==================== Renderer ====================
 
+    /** Client-only effect drawer registration, initialized by EffectDrawerInit. */
+    public static final class DrawerRegistration {
+        static {
+            EffectDrawers.register(MdRayEntity.class, (ent, ctx) -> {
+                MdRayEntity entity = (MdRayEntity) ent;
+                Style style = entity.getStyle();
+                double timeSec = entity.renderTimeSec(ctx.pt());
+                float alpha = entity.getAlpha(timeSec, style);
+                float widthFactor = entity.getWidthFactor(timeSec);
+                float length = entity.getVisibleLength(timeSec, style);
+                if (alpha <= 0.01f || widthFactor <= 0.01f || length <= 0.01f) return;
+    
+                RayAppearance app = RayAppearance.of(style.texName,
+                                style.glowWidth, style.glowAlpha,
+                                style.inWidth, (int) (style.inR * 255), (int) (style.inG * 255),
+                                (int) (style.inB * 255), (int) (style.inA * 255),
+                                style.outWidth, (int) (style.outR * 255), (int) (style.outG * 255),
+                                (int) (style.outB * 255), (int) (style.outA * 255))
+                        .withTime(alpha, widthFactor);
+    
+                ctx.pose().pushPose();
+                ctx.pose().translate(-entity.getX(), -entity.getY(), -entity.getZ());
+                RayCompositeRenderer.draw(ctx.pose(), ctx.buffers(),
+                        entity.getStartPos(), entity.getDir().normalize(), length, app);
+                ctx.pose().popPose();
+            });
+        }
+        public static void init() {}
+    }
+
     public static class Renderer extends EntityRenderer<MdRayEntity> {
 
         public Renderer(EntityRendererProvider.Context context) {
@@ -250,67 +311,7 @@ public class MdRayEntity extends Entity {
         @Override
         public void render(MdRayEntity entity, float yaw, float partialTick,
                            PoseStack poseStack, MultiBufferSource buffer, int packedLight) {
-            Style style = entity.getStyle();
-            double timeSec = entity.renderTimeSec(partialTick);
-            float alpha = entity.getAlpha(timeSec, style);
-            float widthFactor = entity.getWidthFactor(timeSec);
-            float length = entity.getVisibleLength(timeSec, style);
-            if (alpha <= 0.01f || widthFactor <= 0.01f || length <= 0.01f) return;
-
-            Vec3 start = entity.getStartPos();
-            Vec3 dir = entity.getDir().normalize();
-
-            poseStack.pushPose();
-            poseStack.translate(start.x - entity.getX(), start.y - entity.getY(), start.z - entity.getZ());
-            Matrix4f matrix = poseStack.last().pose();
-
-            Vec3 cameraPos = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
-            Vec3 toCamera = cameraPos.subtract(start).normalize();
-            Vec3 right = dir.cross(toCamera).normalize();
-            if (right.lengthSqr() < 1e-6) {
-                right = dir.cross(new Vec3(0, 1, 0)).normalize();
-                if (right.lengthSqr() < 1e-6) {
-                    right = dir.cross(new Vec3(1, 0, 0)).normalize();
-                }
-            }
-
-            RenderType textured = RenderType.entityTranslucentEmissive(style.texture());
-            // glow
-            drawBand(matrix, buffer.getBuffer(textured), dir, length, right,
-                    style.glowWidth * widthFactor, 1f, 1f, 1f, style.glowAlpha * alpha, true);
-            RenderType plain = RenderType.entityTranslucentEmissive(WHITE);
-            // inner band
-            drawBand(matrix, buffer.getBuffer(plain), dir, length, right,
-                    style.inWidth * widthFactor, style.inR, style.inG, style.inB, style.inA * alpha, false);
-            // outer band
-            drawBand(matrix, buffer.getBuffer(plain), dir, length, right,
-                    style.outWidth * widthFactor, style.outR, style.outG, style.outB, style.outA * alpha, false);
-
-            poseStack.popPose();
-            super.render(entity, yaw, partialTick, poseStack, buffer, packedLight);
-        }
-
-        private void drawBand(Matrix4f matrix, VertexConsumer vc, Vec3 dir, double length, Vec3 right,
-                              float width, float r, float g, float b, float a, boolean textured) {
-            int segments = Math.max(2, (int) (length / 0.5));
-            float bx = (float) (right.x * width), by = (float) (right.y * width), bz = (float) (right.z * width);
-            for (int i = 0; i < segments; i++) {
-                float t0 = (float) i / segments, t1 = (float) (i + 1) / segments;
-                float s0 = (float) (dir.x * length * t0), s1 = (float) (dir.y * length * t0), s2 = (float) (dir.z * length * t0);
-                float e0 = (float) (dir.x * length * t1), e1 = (float) (dir.y * length * t1), e2 = (float) (dir.z * length * t1);
-                vc.addVertex(matrix, s0 + bx, s1 + by, s2 + bz).setColor(r, g, b, a)
-                        .setUv(t0, textured ? 0 : 0.5f).setOverlay(OverlayTexture.NO_OVERLAY)
-                        .setUv2(0xF0, 0xF0).setNormal(0, 1, 0);
-                vc.addVertex(matrix, s0 - bx, s1 - by, s2 - bz).setColor(r, g, b, a)
-                        .setUv(t0, textured ? 1 : 0.5f).setOverlay(OverlayTexture.NO_OVERLAY)
-                        .setUv2(0xF0, 0xF0).setNormal(0, 1, 0);
-                vc.addVertex(matrix, e0 - bx, e1 - by, e2 - bz).setColor(r, g, b, a)
-                        .setUv(t1, textured ? 1 : 0.5f).setOverlay(OverlayTexture.NO_OVERLAY)
-                        .setUv2(0xF0, 0xF0).setNormal(0, 1, 0);
-                vc.addVertex(matrix, e0 + bx, e1 + by, e2 + bz).setColor(r, g, b, a)
-                        .setUv(t1, textured ? 0 : 0.5f).setOverlay(OverlayTexture.NO_OVERLAY)
-                        .setUv2(0xF0, 0xF0).setNormal(0, 1, 0);
-            }
+            // 统一由 EffectRenderStage 在透明通道绘制
         }
 
         @Override

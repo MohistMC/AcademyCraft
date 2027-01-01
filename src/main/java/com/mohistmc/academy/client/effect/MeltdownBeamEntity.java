@@ -1,5 +1,9 @@
 package com.mohistmc.academy.client.effect;
 
+import com.mohistmc.academy.client.render.ACEffect;
+import com.mohistmc.academy.client.render.EffectDrawers;
+import com.mohistmc.academy.client.render.RayAppearance;
+import com.mohistmc.academy.client.render.RayCompositeRenderer;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -12,7 +16,7 @@ import net.minecraft.world.phys.Vec3;
 /**
  * 熔毁光束实体 — 客户端渲染的绿色高能射线。
  */
-public class MeltdownBeamEntity extends Entity {
+public class MeltdownBeamEntity extends Entity implements ACEffect {
 
     private static final int MAX_LIFE = 20;
 
@@ -72,6 +76,33 @@ public class MeltdownBeamEntity extends Entity {
         builder.define(DIR_Y, 0f);
         builder.define(DIR_Z, 0f);
         builder.define(BEAM_LENGTH, 0f);
+    }
+
+    @Override
+    public boolean effectExpired(double now) {
+        return isRemoved() || (level().isClientSide() && tickCount >= MAX_LIFE);
+    }
+
+    /** Client-only effect drawer registration, initialized by EffectDrawerInit. */
+    public static final class DrawerRegistration {
+        static {
+            RayAppearance appearance = RayAppearance.of("mdray", 1.5f, 0.6f,
+                    0.12f, 77, 255, 102, 217, 0.35f, 128, 255, 166, 128);
+            EffectDrawers.register(MeltdownBeamEntity.class, (ent, ctx) -> {
+                MeltdownBeamEntity entity = (MeltdownBeamEntity) ent;
+                float progress = entity.getLifeProgress();
+                float alpha = progress < 0.3f ? progress / 0.3f
+                        : progress > 0.7f ? (1f - progress) / 0.3f : 1f;
+                if (alpha <= 0.01f || entity.getBeamLength() <= 0) return;
+                ctx.pose().pushPose();
+                ctx.pose().translate(-entity.getX(), -entity.getY(), -entity.getZ());
+                RayCompositeRenderer.draw(ctx.pose(), ctx.buffers(),
+                        entity.getStartPos(), entity.getBeamDirection().normalize(),
+                        entity.getBeamLength(), appearance.withTime(alpha, alpha));
+                ctx.pose().popPose();
+            });
+        }
+        public static void init() {}
     }
 
     @Override

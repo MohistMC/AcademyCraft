@@ -8,14 +8,18 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
 
-/** Minimal Wavefront OBJ mesh for the 1.12.2 developer_portable.obj item model. */
+/** Wavefront OBJ mesh with group (g) support for 1.12.2 multi-part block models. */
 public final class ObjMesh {
 
     private final List<Face> faces = new ArrayList<>();
+    private final Map<String, List<Face>> groups = new HashMap<>();
 
     private ObjMesh() {}
 
@@ -36,12 +40,14 @@ public final class ObjMesh {
         List<float[]> verts = new ArrayList<>();
         List<float[]> uvs = new ArrayList<>();
         List<float[]> norms = new ArrayList<>();
+        String currentGroup = "default";
         try {
             String line;
             while ((line = reader.readLine()) != null) {
                 String[] p = line.trim().split("\\s+");
                 if (p.length == 0) continue;
                 switch (p[0]) {
+                    case "g" -> currentGroup = p.length > 1 ? p[1] : "default";
                     case "v" -> verts.add(new float[]{
                             Float.parseFloat(p[1]), Float.parseFloat(p[2]), Float.parseFloat(p[3])});
                     case "vt" -> uvs.add(new float[]{
@@ -59,7 +65,7 @@ public final class ObjMesh {
                                     ? ref(parts, 2, norms.size()) : -1;
                         }
                         for (int i = 1; i < idx.length - 1; i++) {
-                            mesh.addTriangle(verts, uvs, norms, idx[0], idx[i], idx[i + 1]);
+                            mesh.addTriangle(verts, uvs, norms, idx[0], idx[i], idx[i + 1], currentGroup);
                         }
                     }
                     default -> { }
@@ -77,14 +83,14 @@ public final class ObjMesh {
     }
 
     private void addTriangle(List<float[]> verts, List<float[]> uvs, List<float[]> norms,
-                             int[] a, int[] b, int[] c) {
+                             int[] a, int[] b, int[] c, String group) {
         if (a[0] < 0 || a[0] >= verts.size() || b[0] < 0 || b[0] >= verts.size()
                 || c[0] < 0 || c[0] >= verts.size()) return;
         float[] na = normal(a, b, c, verts, norms);
         float[] nb = normal(b, c, a, verts, norms);
         float[] nc = normal(c, a, b, verts, norms);
         float[] ua = uv(a, uvs), ub = uv(b, uvs), uc = uv(c, uvs);
-        faces.add(new Face(
+        Face face = new Face(
                 new float[]{verts.get(a[0])[0], verts.get(b[0])[0], verts.get(c[0])[0]},
                 new float[]{verts.get(a[0])[1], verts.get(b[0])[1], verts.get(c[0])[1]},
                 new float[]{verts.get(a[0])[2], verts.get(b[0])[2], verts.get(c[0])[2]},
@@ -92,7 +98,9 @@ public final class ObjMesh {
                 new float[]{ua[1], ub[1], uc[1]},
                 new float[]{na[0], nb[0], nc[0]},
                 new float[]{na[1], nb[1], nc[1]},
-                new float[]{na[2], nb[2], nc[2]}));
+                new float[]{na[2], nb[2], nc[2]});
+        faces.add(face);
+        groups.computeIfAbsent(group, k -> new ArrayList<>()).add(face);
     }
 
     private static float[] normal(int[] a, int[] b, int[] c, List<float[]> verts, List<float[]> norms) {
@@ -111,7 +119,18 @@ public final class ObjMesh {
     }
 
     public void render(VertexConsumer consumer, PoseStack.Pose pose, int light, int overlay) {
-        for (Face face : faces) {
+        renderFaces(faces, consumer, pose, light, overlay);
+    }
+
+    /** 1.12.2 ObjLegacyRender.renderPart：只绘制指定 g 分组。 */
+    public void renderPart(VertexConsumer consumer, PoseStack.Pose pose, int light, int overlay, String group) {
+        List<Face> part = groups.get(group);
+        if (part != null) renderFaces(part, consumer, pose, light, overlay);
+    }
+
+    private static void renderFaces(List<Face> list, VertexConsumer consumer, PoseStack.Pose pose,
+                                    int light, int overlay) {
+        for (Face face : list) {
             for (int i = 0; i < 3; i++) {
                 consumer.addVertex(pose, face.x()[i], face.y()[i], face.z()[i])
                         .setColor(255, 255, 255, 255)
@@ -123,12 +142,21 @@ public final class ObjMesh {
         }
     }
 
+    public Set<String> partNames() {
+        return groups.keySet();
+    }
+
     public boolean isEmpty() {
         return faces.isEmpty();
     }
 
     public int triangleCount() {
         return faces.size();
+    }
+
+    public int partTriangleCount(String group) {
+        List<Face> part = groups.get(group);
+        return part == null ? 0 : part.size();
     }
 
     private record Face(float[] x, float[] y, float[] z,

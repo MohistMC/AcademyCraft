@@ -1,5 +1,7 @@
 package com.mohistmc.academy.config;
 
+import java.util.List;
+
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.event.config.ModConfigEvent;
@@ -21,6 +23,9 @@ public final class ACConfig {
         public static final ModConfigSpec.DoubleValue SKILL_DAMAGE_MULTIPLIER;
         public static final ModConfigSpec.DoubleValue SKILL_RANGE_MULTIPLIER;
         public static final ModConfigSpec.BooleanValue PVP_ENABLED;
+        public static final ModConfigSpec.BooleanValue GENERATE_ORES;
+        public static final ModConfigSpec.BooleanValue GENERATE_PHASE_LIQUID;
+        public static final ModConfigSpec.ConfigValue<List<? extends String>> ORES_WHITELISTED;
 
         static {
             ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
@@ -43,6 +48,20 @@ public final class ACConfig {
                     .define("pvpEnabled", true);
             builder.pop();
 
+            builder.push("generic");
+            GENERATE_ORES = builder
+                    .comment("Whether the ores will be generated in overworld.")
+                    .define("genOres", true);
+            GENERATE_PHASE_LIQUID = builder
+                    .comment("Whether phase liquid will be generated in overworld.")
+                    .define("genPhaseLiquid", true);
+            ORES_WHITELISTED = builder
+                    .comment("Ore generation whitelist, after deleting the specified mineral, it will no longer be generated.")
+                    .defineList("genOresWhitelisted",
+                            List.of("reso_ore", "constraint_metal", "crystal_ore", "imagsil_ore"),
+                            o -> o instanceof String);
+            builder.pop();
+
             SPEC = builder.build();
         }
 
@@ -50,6 +69,9 @@ public final class ACConfig {
         public static double damageMul() { return SKILL_DAMAGE_MULTIPLIER.get(); }
         public static double rangeMul() { return SKILL_RANGE_MULTIPLIER.get(); }
         public static boolean pvpEnabled() { return PVP_ENABLED.get(); }
+        public static boolean generateOres() { return GENERATE_ORES.get(); }
+        public static boolean generatePhaseLiquid() { return GENERATE_PHASE_LIQUID.get(); }
+        public static List<? extends String> oresWhitelisted() { return ORES_WHITELISTED.get(); }
     }
 
     // ==================== 客户端配置 ====================

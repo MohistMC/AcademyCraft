@@ -1,0 +1,15 @@
+{
+  "values": [
+    "academy:crystal_ore",
+    "academy:reso_ore",
+    "academy:imagsil_ore",
+    "academy:dev_normal",
+    "academy:dev_advanced",
+    "academy:dev_normal_sub",
+    "academy:dev_advanced_sub",
+    "academy:windgen_base",
+    "academy:windgen_main",
+    "academy:windgen_pillar",
+    "academy:windgen_base_sub"
+  ]
+}

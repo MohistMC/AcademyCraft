@@ -80,6 +80,7 @@ public class ChargingEffect implements ChargingSkillEffect {
         if (!isItem) {
             ElectroArcEntity arc = new ElectroArcEntity(AcademyEntities.ELECTRO_ARC.get(), level);
             arc.setPos(player.getX(), player.getEyeY(), player.getZ());
+            arc.setOwner(player);
             arc.setBeamPattern(ArcPatterns.Pattern.CHARGING).setLengthFixed(false).setBeam(1.0)
                     .setLife(MAX_TICKS + 10).setWiggle(0.8f, 0.2f, 0.8f);
             level.addFreshEntity(arc);

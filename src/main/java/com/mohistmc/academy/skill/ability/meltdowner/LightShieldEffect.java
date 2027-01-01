@@ -1,8 +1,11 @@
 package com.mohistmc.academy.skill.ability.meltdowner;
 
+import cn.lambdalib2.util.RandUtils;
 import com.mohistmc.academy.AcademyCraft;
 import com.mohistmc.academy.client.effect.MdShieldEntity;
+import com.mohistmc.academy.network.MdParticleEmitter;
 import com.mohistmc.academy.skill.AcademyAttachments;
+import com.mohistmc.academy.skill.ability.electromaster.ElectromasterHelper;
 import com.mohistmc.academy.skill.ChargingSkillEffect;
 import com.mohistmc.academy.skill.PlayerAbilityData;
 import com.mohistmc.academy.skill.ability.PassiveSkillHandler;
@@ -15,11 +18,13 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -124,6 +129,17 @@ public class LightShieldEffect implements ChargingSkillEffect {
                 PassiveSkillHandler.markRadIntensify(player, living);
                 data.addProficiency(getId(), 0.001f);
             }
+        }
+
+        // 1.12.2 LightShield.c_update：0.3/tick 围绕视线前 1 格 ±0.5 生成 MdParticle
+        if (level.random.nextFloat() < 0.3f) {
+            double s = 0.5;
+            Vec3 mo = ElectromasterHelper.lookingPos(player, 1)
+                    .add(RandUtils.ranged(-s, s), RandUtils.ranged(-s, s), RandUtils.ranged(-s, s));
+            MdParticleEmitter.emit(level, mo.x, mo.y, mo.z,
+                    List.of(new double[]{mo.x, mo.y, mo.z,
+                            RandUtils.ranged(-.02, .02), RandUtils.ranged(-.01, .05), RandUtils.ranged(-.02, .02)}),
+                    MdParticleEmitter.STYLE_DEFAULT);
         }
 
         // 循环音（旧 FollowEntitySound loop）

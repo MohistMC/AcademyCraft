@@ -1,18 +1,18 @@
 {
   "variants": {
     "facing=east": {
-      "model": "academy:block/matrix",
+      "model": "academy:block/matrix_base",
       "y": 90
     },
     "facing=north": {
-      "model": "academy:block/matrix"
+      "model": "academy:block/matrix_base"
     },
     "facing=south": {
-      "model": "academy:block/matrix",
+      "model": "academy:block/matrix_base",
       "y": 180
     },
     "facing=west": {
-      "model": "academy:block/matrix",
+      "model": "academy:block/matrix_base",
       "y": 270
     }
   }

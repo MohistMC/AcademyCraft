@@ -136,6 +136,7 @@ public class MagMovementEffect implements ChargingSkillEffect {
             ElectroArcEntity arc = new ElectroArcEntity(AcademyEntities.ELECTRO_ARC.get(), level);
             Vec3 eye = player.getEyePosition();
             arc.setPos(eye.x, eye.y, eye.z);
+            arc.setOwner(player);
             arc.setBeamPattern(ArcPatterns.Pattern.THIN_CONTINUOUS).setLengthFixed(false).setBeam(1.0)
                     .setLife(MAX_TICKS + 10).setWiggle(1.0f, 0.1f, 0.6f);
             level.addFreshEntity(arc);

@@ -1,12 +1,15 @@
 package com.mohistmc.academy.skill.ability.teleporter;
 
+import com.mohistmc.academy.network.TpEffectPacket;
 import com.mohistmc.academy.skill.ChargingSkillEffect;
 import com.mohistmc.academy.skill.PlayerAbilityData;
 import net.minecraft.core.BlockPos;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.network.PacketDistributor;
 
 import static com.mohistmc.academy.utils.MathUtils.clampf;
 import static com.mohistmc.academy.utils.MathUtils.lerpf;
@@ -69,6 +72,10 @@ public class PenetrateTeleportEffect implements ChargingSkillEffect {
 
     /** 旧 s_execute(MSG_EXECUTE, dist)，由 PenetrateTeleportPacket 调用。 */
     public void executeRelease(ServerPlayer player, PlayerAbilityData data, float dist) {
+        // 旧 PTContext.l_onKeyUp：松手即播放 tp.tp 0.5（无论落点是否可用）
+        PacketDistributor.sendToPlayersTrackingEntityAndSelf(player,
+                new TpEffectPacket(TpEffectPacket.TYPE_TP_SOUND,
+                        player.getX(), player.getY(), player.getZ(), 0, 0, 0, 0, 0));
         float exp = data.getProficiency(getId());
         float curDist = clampf(MIN_DIST, getMaxDistance(exp), dist);
         Dest dest = getDest(player, data, curDist);
@@ -96,7 +103,7 @@ public class PenetrateTeleportEffect implements ChargingSkillEffect {
         return lerpf(14f, 9f, exp);
     }
 
-    private float getMaxDistance(float exp) {
+    public static float getMaxDistance(float exp) {
         return lerpf(10f, 35f, exp);
     }
 
@@ -106,10 +113,14 @@ public class PenetrateTeleportEffect implements ChargingSkillEffect {
      * cplim = CP / 每格消耗。
      */
     public Dest getDest(ServerPlayer player, PlayerAbilityData data, float curDist) {
-        ServerLevel level = player.serverLevel();
-        float exp = data.getProficiency(getId());
+        return getDest(player.serverLevel(), player, curDist,
+                data.getProficiency(getId()), data.getCurrentCp());
+    }
+
+    /** 客户端/服务端共用目标点步进（旧 PTContext.getDest）。 */
+    public Dest getDest(Level level, Player player, float curDist, float exp, float cp) {
         double dist = Math.min(curDist, getMaxDistance(exp));
-        double cplim = data.getCurrentCp() / getConsumption(exp);
+        double cplim = cp / getConsumption(exp);
         dist = Math.min(dist, cplim);
 
         int stage = 0;
@@ -141,7 +152,7 @@ public class PenetrateTeleportEffect implements ChargingSkillEffect {
     }
 
     /** 旧 hasPlace：两格均不可碰撞（canCollideCheck(false) 的近似 = 无碰撞箱）。 */
-    private boolean hasPlace(ServerLevel level, double x, double y, double z) {
+    private boolean hasPlace(Level level, double x, double y, double z) {
         BlockPos pos1 = BlockPos.containing(x, y, z);
         BlockPos pos2 = pos1.above();
         BlockState s1 = level.getBlockState(pos1);

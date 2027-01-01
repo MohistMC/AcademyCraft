@@ -9,6 +9,9 @@ import com.mohistmc.academy.skill.AcademyAttachments;
 import com.mohistmc.academy.skill.PlayerAbilityData;
 import com.mohistmc.academy.world.AcademyEntities;
 import com.mohistmc.academy.world.AcademySounds;
+import com.mohistmc.academy.world.entity.BloodSprayEffectEntity;
+import com.mohistmc.academy.world.entity.SmokeEffectEntity;
+import cn.lambdalib2.util.RandUtils;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -34,9 +37,6 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
-import java.util.ArrayList;
-import java.util.List;
-
 import static com.mohistmc.academy.utils.MathUtils.lerpf;
 
 /**
@@ -52,12 +52,13 @@ public final class VecManipView {
     private static TornadoVisualEntity[] wings;
     private static SimpleSoundInstance wingSound;
     private static int wingKey = -1;
+    private static int wingFadeTicks = -1;
 
     private static boolean plasmaActive;
     private static Vec3 plasmaPos;
     private static Vec3 plasmaDest;
     private static TornadoVisualEntity plasmaTornado;
-    private static final List<SpriteEffectEntity> plasmaBalls = new ArrayList<>();
+    private static PlasmaBodyEffectEntity plasmaBody;
     private static SimpleSoundInstance plasmaSound;
     private static long plasmaStartMs;
 
@@ -82,9 +83,6 @@ public final class VecManipView {
                 wave.setData(Math.max(1, p.extra()), p.size());
                 wave.setOrientation((float) p.yaw(), (float) p.pitch());
                 mc.level.addFreshEntity(wave);
-                ClientSoundUtils.playAt(
-                        p.extra() == 2 ? AcademySounds.VM_VEC_REFLECTION : AcademySounds.VM_VEC_DEVIATION,
-                        SoundSource.AMBIENT, new Vec3(p.x(), p.y(), p.z()), 0.5f, 1.0f);
             }
             case VmEffectPacket.KIND_BLOOD_SPLASH -> {
                 Vec3 look = player == null ? Vec3.ZERO : player.getLookAngle();
@@ -116,18 +114,10 @@ public final class VecManipView {
                     if (hit.getType() == HitResult.Type.BLOCK) {
                         BlockHitResult bh = (BlockHitResult) hit;
                         BlockPos bp = bh.getBlockPos();
-                        boolean ground = bh.getDirection().getAxis().isVertical();
-                        String folder = ground ? "grnd" : "wall";
+                        int side = bh.getDirection().get3DDataValue();
                         for (int k = 0, max = 2 + rng.nextInt(2); k < max; k++) {
-                            SpriteEffectEntity spray = new SpriteEffectEntity(
-                                    AcademyEntities.SPRITE_EFFECT.get(), mc.level);
-                            spray.setPos(bp.getX() + 0.5, bp.getY() + 0.5, bp.getZ() + 0.5);
-                            spray.setTexture("blood_spray/" + folder + "/" + rng.nextInt(3) + ".png")
-                                    .setSize((1.1f + rng.nextFloat() * 0.3f) * (ground ? 1.0f : 0.8f))
-                                    .setColor(255, 255, 255, 255)
-                                    .setLife(10)
-                                    .setGlow(false);
-                            mc.level.addFreshEntity(spray);
+                            mc.level.addFreshEntity(BloodSprayEffectEntity.create(
+                                    mc.level, AcademyEntities.BLOOD_SPRAY_EFFECT.get(), bp, side));
                         }
                     }
                 }
@@ -143,6 +133,17 @@ public final class VecManipView {
                             (rng.nextDouble() - 0.5) * 0.4, 0.1 + rng.nextDouble() * 0.2,
                             (rng.nextDouble() - 0.5) * 0.4);
                 }
+                // 1.12.2 Groundshock：每块 50% 概率升起一团 4 帧烟雾
+                if (rng.nextFloat() < 0.5f) {
+                    Vec3 pos = new Vec3(bp.getX() + 0.5 + RandUtils.ranged(-0.3, 0.3),
+                            bp.getY() + 1 + RandUtils.ranged(0, 0.2),
+                            bp.getZ() + 0.5 + RandUtils.ranged(-0.3, 0.3));
+                    Vec3 vel = new Vec3(RandUtils.ranged(-0.03, 0.03),
+                            RandUtils.ranged(0.03, 0.06),
+                            RandUtils.ranged(-0.03, 0.03));
+                    mc.level.addFreshEntity(SmokeEffectEntity.create(
+                            mc.level, AcademyEntities.SMOKE_EFFECT.get(), pos, vel));
+                }
             }
             case VmEffectPacket.KIND_PLASMA_START -> {
                 stopPlasma();
@@ -154,18 +155,9 @@ public final class VecManipView {
                 plasmaTornado.configure(12, 8, 1, 0.3);
                 plasmaTornado.setPos(plasmaPos.x, plasmaPos.y - 20, plasmaPos.z);
                 mc.level.addFreshEntity(plasmaTornado);
-                for (int i = 0; i < 9; i++) {
-                    boolean big = i < 4;
-                    SpriteEffectEntity ball = new SpriteEffectEntity(AcademyEntities.SPRITE_EFFECT.get(), mc.level);
-                    ball.setTexture("glow_circle.png")
-                            .setSize(big ? 2.0f + rng.nextFloat() * 1.0f : 0.4f + rng.nextFloat() * 0.4f)
-                            .setColor(255, 140, 40, 200)
-                            .setLife(233333)
-                            .setGlow(true);
-                    ball.setPos(plasmaPos);
-                    mc.level.addFreshEntity(ball);
-                    plasmaBalls.add(ball);
-                }
+                plasmaBody = new PlasmaBodyEffectEntity(AcademyEntities.PLASMA_BODY_EFFECT.get(), mc.level);
+                plasmaBody.setPos(plasmaPos);
+                mc.level.addFreshEntity(plasmaBody);
                 plasmaSound = loopSound(AcademySounds.VM_PLASMA_CANNON, SoundSource.AMBIENT, 1.0f);
             }
             case VmEffectPacket.KIND_PLASMA_GO -> plasmaDest = new Vec3(p.x(), p.y(), p.z());
@@ -210,9 +202,18 @@ public final class VecManipView {
                 player == null ? 0 : player.getZ(), false);
     }
 
+    private static void clearStormWingEntities() {
+        if (wings != null) {
+            for (TornadoVisualEntity t : wings) if (t != null) t.discard();
+            wings = null;
+        }
+        wingFadeTicks = -1;
+    }
+
     private static void startStormWing() {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || stormWingActive) return;
+        clearStormWingEntities();
         stormWingActive = true;
         stormWingStartMs = System.currentTimeMillis();
         wings = new TornadoVisualEntity[4];
@@ -229,10 +230,9 @@ public final class VecManipView {
     private static void stopStormWing() {
         stormWingActive = false;
         wingKey = -1;
-        if (wings != null) {
-            for (TornadoVisualEntity t : wings) if (t != null) t.discard();
-            wings = null;
-        }
+        // 旧 StormWingEffect.TERMINATE_TICK=15：终止后 15 tick 淡出再回收实体
+        if (wings != null && wingFadeTicks < 0) wingFadeTicks = 0;
+        else if (wings == null) clearStormWingEntities();
         if (wingSound != null) {
             Minecraft.getInstance().getSoundManager().stop(wingSound);
             wingSound = null;
@@ -249,8 +249,11 @@ public final class VecManipView {
             plasmaTornado.discard();
             plasmaTornado = null;
         }
-        for (SpriteEffectEntity ball : plasmaBalls) ball.discard();
-        plasmaBalls.clear();
+        if (plasmaBody != null) {
+            // 旧 PlasmaBodyEffect.onUpdate：ctx TERMINATED 后 alpha 按 dt*1 线性淡出再回收
+            plasmaBody.setTerminated(true);
+            plasmaBody = null;
+        }
         if (plasmaSound != null) {
             Minecraft.getInstance().getSoundManager().stop(plasmaSound);
             plasmaSound = null;
@@ -282,6 +285,7 @@ public final class VecManipView {
         accelCanPerform = exp > 0.5f || (player != null && checkGround(player));
         if (parabola == null || parabola.isRemoved()) {
             parabola = new ParabolaEffectEntity(AcademyEntities.PARABOLA_EFFECT.get(), mc.level);
+            if (player != null) parabola.setPos(player.position());
             mc.level.addFreshEntity(parabola);
         }
         parabola.setState(accelTicks, accelCanPerform);
@@ -304,17 +308,7 @@ public final class VecManipView {
 
         if (plasmaActive && plasmaPos != null) {
             double t = (System.currentTimeMillis() - plasmaStartMs) / 1000.0;
-            for (int i = 0; i < plasmaBalls.size(); i++) {
-                SpriteEffectEntity ball = plasmaBalls.get(i);
-                boolean big = i < 4;
-                double amp = big ? 1.6 : 3.5;
-                double speed = big ? 0.6 : 1.2;
-                double phase = i * 0.7;
-                ball.setPos(plasmaPos.x + Math.sin(t * speed + phase) * amp,
-                        plasmaPos.y + Math.cos(t * speed * 0.8 + phase) * amp,
-                        plasmaPos.z + Math.sin(t * speed * 1.1 + phase * 2) * amp);
-                ball.tick();
-            }
+            if (plasmaBody != null) plasmaBody.setPos(plasmaPos);
             if (plasmaTornado != null) {
                 plasmaTornado.setPos(plasmaPos.x, plasmaPos.y - 20, plasmaPos.z);
                 float alpha = Math.min(1f, (float) (t / 1.0)) * 0.5f;
@@ -322,19 +316,25 @@ public final class VecManipView {
             }
         }
 
+        if (wingFadeTicks >= 0 && wings != null) {
+            wingFadeTicks++;
+            float fade = (float) Math.max(0, 1 - wingFadeTicks / 15.0);
+            for (TornadoVisualEntity t : wings) t.setAlpha(0.7f * fade);
+            if (wingFadeTicks > 15) clearStormWingEntities();
+        }
+
         if (stormWingActive && wings != null) {
             float yaw = player.getYRot();
             Vec3 forward = new Vec3(-Mth.sin(yaw * Mth.DEG_TO_RAD), 0, Mth.cos(yaw * Mth.DEG_TO_RAD));
             Vec3 left = new Vec3(Mth.cos(yaw * Mth.DEG_TO_RAD), 0, Mth.sin(yaw * Mth.DEG_TO_RAD));
-            double[][] offsets = {{-0.1, -0.3, 0.1}, {0.1, -0.3, 0.1}, {-0.1, -0.5, -0.1}, {0.1, -0.5, -0.1}};
-            double[][] rots = {{45, 45}, {-45, -45}, {-45, 45}, {45, -45}};
-            float alpha = (float) Math.min(1.0, (System.currentTimeMillis() - stormWingStartMs) / 1000.0) * 0.7f;
+            PlayerAbilityData wingData = player.getData(AcademyAttachments.PLAYER_ABILITY);
+            float wingExp = wingData == null ? 0 : wingData.getProficiency("storm_wing");
+            float chargeMs = lerpf(70f, 30f, wingExp) * 50f;
+            float alpha = (float) Math.min(1.0, (System.currentTimeMillis() - stormWingStartMs) / chargeMs) * 0.7f;
             for (int i = 0; i < 4; i++) {
                 TornadoVisualEntity t = wings[i];
-                Vec3 off = forward.scale(offsets[i][2] * 10).add(left.scale(offsets[i][0] * 10));
-                t.setPos(player.getX() + off.x, player.getY() + 1.6 + offsets[i][1], player.getZ() + off.z);
-                t.setYRot(yaw + (float) rots[i][0]);
-                t.setXRot((float) rots[i][1]);
+                t.setPos(player.getX(), player.getY() + 1.6, player.getZ());
+                t.setWing(i, yaw, player.getXRot());
                 t.setAlpha(alpha);
             }
             for (int i = 0; i < 12; i++) {

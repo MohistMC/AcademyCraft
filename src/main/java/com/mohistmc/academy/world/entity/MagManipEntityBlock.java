@@ -2,6 +2,8 @@ package com.mohistmc.academy.world.entity;
 
 import com.mohistmc.academy.client.effect.ArcPatterns;
 import com.mohistmc.academy.client.effect.ElectroArcEntity;
+import com.mohistmc.academy.skill.ability.electromaster.ElectromasterHelper;
+import com.mohistmc.academy.utils.Rigidbody;
 import com.mohistmc.academy.world.AcademyEntities;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
@@ -23,19 +25,23 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * 1.12.2 MagManipEntityBlock：被磁力操控的方块实体。
- * ActMoveTo：朝目标点以 0.2 * min(distSq/4,1) 速度移动（旧版用 distSq 与 4 比较）；
- * ActNothing：每 tick motionY -= 0.04；
- * 碰撞实体造成伤害并销毁（旧版 CollideEvent 攻击），落地时把携带的方块放回世界并销毁。
+ * 1.12.2 MagManipEntityBlock + EntityBlock + LambdaLib2 Rigidbody(accurateCollision=true)。
+ *
+ * <p>每 tick 先用上一 tick 的 motion 执行 8 角点碰撞盒射线（实体 AABB 外扩 0.3、
+ * 逐格 DDA + 体素形状裁剪）；命中非拥有者实体时按 1.12.2 CollideHandler 造成伤害且
+ * 不销毁；命中方块时 1:1 复刻 EntityBlock 落位（原位→命中面方向→8 个对角格→沿命中面
+ * 走 10 步）并销毁。随后按 ActMoveTo / ActNothing 计算新 motion 并直接叠加位置，
+ * 保持旧版 EntityAdvanced.onUpdate → EntityBlock.onUpdate → MagManipEntityBlock.onUpdate 顺序。
  */
 public class MagManipEntityBlock extends Entity {
 
@@ -51,13 +57,27 @@ public class MagManipEntityBlock extends Entity {
 
     private int actionType = ACT_NOTHING;
     private float tx, ty, tz;
-    private float motionX, motionY, motionZ;
+    private double motionX, motionY, motionZ;
     private int syncCounter = 0;
+    private static final int MAXTICK = 5;
 
     private final float yawSpeed = 1.0f + (float) (Math.random() * 2.0);
     private final float pitchSpeed = 1.0f + (float) (Math.random() * 2.0);
 
+    /** 1.12.2 EntityBlock ctor: new Rigidbody(); rb.accurateCollision = true; */
+    private final Rigidbody rigidbody = new Rigidbody() {
+        {
+            accurateCollision = true;
+        }
+
+        @Override
+        protected void onCollide(HitResult result) {
+            handleCollision(result);
+        }
+    };
+
     private ElectroArcEntity surround;
+    private float yaw, pitch;
 
     public MagManipEntityBlock(EntityType<?> type, Level level) {
         super(type, level);
@@ -94,9 +114,11 @@ public class MagManipEntityBlock extends Entity {
     public void launch(Vec3 velocity) {
         this.actionType = ACT_NOTHING;
         this.placeWhenCollide = true;
-        this.motionX = (float) velocity.x;
-        this.motionY = (float) velocity.y;
-        this.motionZ = (float) velocity.z;
+        this.motionX = velocity.x;
+        this.motionY = velocity.y;
+        this.motionZ = velocity.z;
+        // 1.12.2 VecUtils.setMotion 直接写入 motionX/Y/Z（Rigidbody 下一 tick 立即读取）
+        setDeltaMovement(velocity);
     }
 
     public float getYawSpeed() {
@@ -115,6 +137,85 @@ public class MagManipEntityBlock extends Entity {
     @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         builder.define(DATA_BLOCK_STATE, Blocks.AIR.defaultBlockState());
+    }
+
+    /** 1.12.2 Rigidbody CollideEvent 派发：EntityBlock 处理方块落位，MagManipEntityBlock 处理实体伤害。 */
+    private void handleCollision(HitResult result) {
+        if (level().isClientSide() || result == null || result.getType() == HitResult.Type.MISS) {
+            return;
+        }
+        if (result instanceof EntityHitResult entityHit) {
+            Entity target = entityHit.getEntity();
+            if (owner != null && owner.equals(target.getUUID())) {
+                return;
+            }
+            Player player = getOwner();
+            if (player != null) {
+                ElectromasterHelper.attack(player, target, damage);
+            }
+        } else if (result instanceof BlockHitResult blockHit && placeWhenCollide) {
+            placeBlockNear(blockHit);
+            discardWithSurround();
+        }
+    }
+
+    /** 1.12.2 EntityBlock.onFirstUpdate CollideHandler 落位优先级 1:1。 */
+    private void placeBlockNear(BlockHitResult hit) {
+        BlockState carried = getCarriedState();
+        if (carried.isAir()) return;
+        BlockPos origin = hit.getBlockPos();
+        Direction side = hit.getDirection();
+        Player player = getOwner();
+
+        boolean isPlace = false;
+        BlockPos placePos = null;
+        if (canReplace(origin)) {
+            isPlace = true;
+            placePos = origin;
+        } else if (canReplace(origin.relative(side))) {
+            isPlace = true;
+            placePos = origin.relative(side);
+        } else {
+            for (int x = -1; x <= 1; x++) {
+                for (int y = -1; y <= 1; y++) {
+                    for (int z = -1; z <= 1; z++) {
+                        if (x != 0 && y != 0 && z != 0 && !isPlace) {
+                            BlockPos cand = origin.offset(x, y, z);
+                            if (canReplace(cand)) {
+                                isPlace = true;
+                                placePos = cand;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (isPlace) {
+            if (player == null || level().mayInteract(player, placePos)) {
+                level().setBlockAndUpdate(placePos, carried);
+            }
+        } else {
+            int tx = origin.getX(), ty = origin.getY(), tz = origin.getZ();
+            int iter = 10;
+            while (iter-- > 0) {
+                BlockPos cand = new BlockPos(tx, ty, tz);
+                if (!canReplace(cand)) {
+                    tx += side.getStepX();
+                    ty += side.getStepY();
+                    tz += side.getStepZ();
+                } else {
+                    if (player == null || level().mayInteract(player, cand)) {
+                        level().setBlockAndUpdate(cand, carried);
+                    }
+                    break;
+                }
+            }
+        }
+    }
+
+    private boolean canReplace(BlockPos pos) {
+        return level().isInWorldBounds(pos) && level().getBlockState(pos).canBeReplaced();
     }
 
     @Override
@@ -136,7 +237,19 @@ public class MagManipEntityBlock extends Entity {
             surround.setPos(getX(), getY(), getZ());
         }
 
-        // Old MagManipEntityBlock.onUpdate
+        // 1.12.2 MagManipEntityBlock.onFirstUpdate: rb.entitySel = entity -> entity != player2
+        rigidbody.entitySel = e -> owner == null || !owner.equals(e.getUUID());
+        // 1.12.2 EntityAdvanced.onUpdate -> EntityX.update -> Rigidbody.onUpdate
+        rigidbody.onUpdate(this, level());
+        setDeltaMovement(motionX, motionY, motionZ);
+
+        if (++syncCounter > MAXTICK) {
+            syncCounter = 0;
+        }
+
+        yaw += yawSpeed;
+        pitch += pitchSpeed;
+        // 1.12.2 MagManipEntityBlock.onUpdate
         switch (actionType) {
             case ACT_MOVE_TO -> {
                 double distSq = distanceToSqr(tx, ty, tz);
@@ -149,87 +262,18 @@ public class MagManipEntityBlock extends Entity {
                     Vec3 delta = new Vec3(dx, dy, dz).normalize();
                     double factor = distSq < 4.0 ? distSq / 4.0 : 1.0;
                     Vec3 mo = delta.scale(0.2).scale(factor);
-                    motionX = (float) mo.x;
-                    motionY = (float) mo.y;
-                    motionZ = (float) mo.z;
+                    motionX = mo.x;
+                    motionY = mo.y;
+                    motionZ = mo.z;
                 }
             }
-            case ACT_NOTHING -> motionY -= 0.04f;
+            case ACT_NOTHING -> motionY -= 0.04;
             default -> {
             }
         }
 
-        double nx = getX() + motionX;
-        double ny = getY() + motionY;
-        double nz = getZ() + motionZ;
-
-        // Entity collision damage (Rigidbody collide handler)
-        AABB box = new AABB(nx - 0.5, ny - 0.5, nz - 0.5, nx + 0.5, ny + 0.5, nz + 0.5);
-        for (LivingEntity living : level().getEntitiesOfClass(LivingEntity.class, box)) {
-            if (owner != null && owner.equals(living.getUUID())) continue;
-            Player p = getOwner();
-            if (p != null) {
-                living.hurt(p.damageSources().playerAttack(p), damage);
-            } else {
-                living.hurt(level().damageSources().magic(), damage);
-            }
-            discardWithSurround();
-            return;
-        }
-
-        // Block collision (EntityBlock collide handler)
-        BlockPos collidePos = BlockPos.containing(nx, ny, nz);
-        BlockState collideState = level().getBlockState(collidePos);
-        if (!collideState.isAir() && !collideState.canBeReplaced()
-                && !collideState.getCollisionShape(level(), collidePos).isEmpty()) {
-            if (placeWhenCollide) {
-                placeBlockNear(collidePos);
-            }
-            discardWithSurround();
-            return;
-        }
-
-        // EntityBlock.onUpdate increments motion fields via direct position add
-        setPos(nx, ny, nz);
-    }
-
-    private void placeBlockNear(BlockPos origin) {
-        BlockState carried = getCarriedState();
-        if (carried.isAir()) return;
-        BlockPos target = origin;
-        if (!level().getBlockState(target).canBeReplaced()) {
-            if (level().getBlockState(target.above()).canBeReplaced()) {
-                target = target.above();
-            } else {
-                BlockPos found = null;
-                for (Direction d : Direction.values()) {
-                    BlockPos cand = origin.relative(d);
-                    if (level().getBlockState(cand).canBeReplaced()) {
-                        found = cand;
-                        break;
-                    }
-                }
-                if (found == null) {
-                    outer:
-                    for (int x = -1; x <= 1; x++) {
-                        for (int y = -1; y <= 1; y++) {
-                            for (int z = -1; z <= 1; z++) {
-                                if (x == 0 || y == 0 || z == 0) {
-                                    BlockPos cand = origin.offset(x, y, z);
-                                    if (level().getBlockState(cand).canBeReplaced()) {
-                                        found = cand;
-                                        break outer;
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-                if (found == null) return;
-                target = found;
-            }
-        }
-        level().setBlockAndUpdate(target, carried);
+        // Old MagManipEntityBlock.onUpdate ends with pos += motion (using the newly computed motion)
+        setPos(getX() + motionX, getY() + motionY, getZ() + motionZ);
     }
 
     public void discardWithSurround() {

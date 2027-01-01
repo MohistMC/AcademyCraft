@@ -8,7 +8,9 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -118,11 +120,16 @@ public class ThreateningTeleportEffect implements ChargingSkillEffect {
      * 旧 calcDropPos：先纯实体射线（living），MISS 后纯方块射线，仍 MISS -> 眼 + look*range。
      */
     public static TraceResult calcDropPos(ServerPlayer player, float exp) {
+        return calcDropPos(player.serverLevel(), player, exp);
+    }
+
+    /** 客户端/服务端共用落点判定（旧 TTContext.calcDropPos）。 */
+    public static TraceResult calcDropPos(Level level, Player player, float exp) {
         double range = lerpf(8f, 15f, exp);
         Vec3 eye = player.getEyePosition();
         Vec3 to = eye.add(player.getLookAngle().scale(range));
 
-        EntityHitResult ent = TpTrace.traceEntitiesOnly(player.serverLevel(), player, eye, to,
+        EntityHitResult ent = TpTrace.traceEntitiesOnly(level, player, eye, to,
                 e -> e instanceof LivingEntity living && living.isAlive());
         if (ent != null) {
             TraceResult ret = new TraceResult();
@@ -132,7 +139,7 @@ public class ThreateningTeleportEffect implements ChargingSkillEffect {
             ret.z = ent.getEntity().getZ();
             return ret;
         }
-        HitResult block = TpTrace.traceBlocksOnly(player.serverLevel(), player, eye, to);
+        HitResult block = TpTrace.traceBlocksOnly(level, player, eye, to);
         if (block.getType() != HitResult.Type.MISS) {
             TraceResult ret = new TraceResult();
             ret.x = block.getLocation().x;

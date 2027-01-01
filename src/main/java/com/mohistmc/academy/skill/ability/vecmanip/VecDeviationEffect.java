@@ -87,6 +87,9 @@ public class VecDeviationEffect implements TickingSkillEffect {
                 PacketDistributor.sendToPlayersTrackingEntityAndSelf(player, new VmEffectPacket(
                         VmEffectPacket.KIND_WAVE, entity.getX(), entity.getEyeY(), entity.getZ(),
                         player.getYRot(), player.getXRot(), 0.6, 1));
+                PacketDistributor.sendToPlayersTrackingEntityAndSelf(player, new VmEffectPacket(
+                        VmEffectPacket.KIND_SOUND, entity.getX(), entity.getEyeY(), entity.getZ(),
+                        0, 0, 0, VmEffectPacket.SND_VEC_DEVIATION));
             }
         }
         data.syncTo(player);

@@ -1,5 +1,8 @@
 package com.mohistmc.academy.client.effect;
 
+import com.mohistmc.academy.client.render.ACEffect;
+import com.mohistmc.academy.client.render.EffectDrawers;
+import com.mohistmc.academy.client.renderer.ShieldEffectRenderer;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -11,7 +14,7 @@ import net.minecraft.world.level.Level;
 /**
  * 能量护盾实体 — 半透明发光球形/圆形护盾。
  */
-public class ShieldEffectEntity extends Entity {
+public class ShieldEffectEntity extends Entity implements ACEffect {
 
     private static final int MAX_LIFE = 60;
 
@@ -65,5 +68,19 @@ public class ShieldEffectEntity extends Entity {
     @Override
     public boolean shouldRenderAtSqrDistance(double dist) {
         return true;
+    }
+
+    @Override
+    public boolean effectExpired(double now) {
+        return isRemoved() || (level().isClientSide() && tickCount >= MAX_LIFE);
+    }
+
+    /** Client-only effect drawer registration, initialized by EffectDrawerInit. */
+    public static final class DrawerRegistration {
+        static {
+            EffectDrawers.register(ShieldEffectEntity.class, (ent, ctx) ->
+                    ShieldEffectRenderer.draw((ShieldEffectEntity) ent, ctx));
+        }
+        public static void init() {}
     }
 }

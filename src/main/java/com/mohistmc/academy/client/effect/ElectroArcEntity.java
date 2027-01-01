@@ -1,5 +1,10 @@
 package com.mohistmc.academy.client.effect;
 
+import cn.lambdalib2.util.ViewOptimize;
+import com.mohistmc.academy.client.render.ACEffect;
+import com.mohistmc.academy.client.render.EffectDrawCtx;
+import com.mohistmc.academy.client.render.EffectDrawers;
+
 import com.mohistmc.academy.AcademyCraft;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -8,7 +13,9 @@ import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.math.Axis;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.Random;
+import java.util.UUID;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderStateShard;
 import net.minecraft.client.renderer.RenderType;
@@ -23,7 +30,9 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
@@ -31,7 +40,7 @@ import org.joml.Matrix4f;
  * 电弧特效实体 —— 1.12.2 EntityArc / EntitySurroundArc / EntityIntensifyEffect 的统一移植。
  * 渲染采用旧 ArcFactory 的带纹理电弧带（textures/effects/arc/line_segment.png）。
  */
-public class ElectroArcEntity extends Entity {
+public class ElectroArcEntity extends Entity implements ACEffect, ViewOptimize.IAssociatePlayer {
 
     private static final ResourceLocation ARC_TEXTURE =
             ResourceLocation.fromNamespaceAndPath(AcademyCraft.MODID, "textures/effects/arc/line_segment.png");
@@ -69,6 +78,8 @@ public class ElectroArcEntity extends Entity {
             SynchedEntityData.defineId(ElectroArcEntity.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Float> DATA_VIEW_PITCH =
             SynchedEntityData.defineId(ElectroArcEntity.class, EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<Optional<UUID>> DATA_OWNER =
+            SynchedEntityData.defineId(ElectroArcEntity.class, EntityDataSerializers.OPTIONAL_UUID);
 
     // 旧 EntityIntensifyEffect 的定时电弧组 (afterTick -> height)
     private static final int[] INTENSIFY_TICKS = {0, 1, 3, 4, 6, 7, 8};
@@ -140,6 +151,23 @@ public class ElectroArcEntity extends Entity {
         return this;
     }
 
+    /** 1.12.2 EntityArc 构造函数持有 player，用于 ViewOptimize 手部偏移修正。 */
+    public ElectroArcEntity setOwner(Player player) {
+        this.entityData.set(DATA_OWNER, Optional.of(player.getUUID()));
+        return this;
+    }
+
+    @Override
+    public Player getPlayer() {
+        Optional<UUID> id = this.entityData.get(DATA_OWNER);
+        if (id.isEmpty() || level() == null) return null;
+        var box = new AABB(-3e7, -3e7, -3e7, 3e7, 3e7, 3e7);
+        for (Player p : level().getEntitiesOfClass(Player.class, box)) {
+            if (p.getUUID().equals(id.get())) return p;
+        }
+        return null;
+    }
+
     public ElectroArcEntity followEntity(Entity entity) {
         this.entityData.set(DATA_TARGET_ID, entity.getId());
         return this;
@@ -182,6 +210,7 @@ public class ElectroArcEntity extends Entity {
         builder.define(DATA_TARGET_ID, -1);
         builder.define(DATA_VIEW_YAW, 0.0f);
         builder.define(DATA_VIEW_PITCH, 0.0f);
+        builder.define(DATA_OWNER, Optional.empty());
     }
 
     @Override
@@ -386,6 +415,20 @@ public class ElectroArcEntity extends Entity {
 
     // ==================== Renderer ====================
 
+    @Override
+    public boolean effectExpired(double now) {
+        return isRemoved() || (level().isClientSide() && tickCount >= getLife());
+    }
+
+    /** Client-only effect drawer registration, initialized by EffectDrawerInit. */
+    public static final class DrawerRegistration {
+        static {
+            EffectDrawers.register(ElectroArcEntity.class, (ent, ctx) ->
+                    Renderer.draw((ElectroArcEntity) ent, ctx));
+        }
+        public static void init() {}
+    }
+
     public static class Renderer extends EntityRenderer<ElectroArcEntity> {
 
         private static RenderType arcRenderType(String name, RenderStateShard.WriteMaskStateShard writeMask) {
@@ -408,18 +451,16 @@ public class ElectroArcEntity extends Entity {
         }
 
         // 旧 EntityArc 未关闭深度写入；旧 EntitySurroundArc / SubArcHandler.drawAll 使用 glDepthMask(false)
-        private final RenderType beamRenderType =
+        private static final RenderType beamRenderType =
                 arcRenderType("academy_electro_arc_beam", RenderStateShard.COLOR_DEPTH_WRITE);
-        private final RenderType surroundRenderType =
+        private static final RenderType surroundRenderType =
                 arcRenderType("academy_electro_arc_surround", RenderStateShard.COLOR_WRITE);
 
         public Renderer(EntityRendererProvider.Context context) {
             super(context);
         }
 
-        @Override
-        public void render(ElectroArcEntity entity, float yaw, float partialTick,
-                           PoseStack poseStack, MultiBufferSource buffer, int packedLight) {
+        public static void draw(ElectroArcEntity entity, EffectDrawCtx ctx) {
             if (!entity.isDrawEnabled()) return;
             entity.ensureClientState();
 
@@ -429,33 +470,42 @@ public class ElectroArcEntity extends Entity {
                 if (idx == null || idx.length == 0) return;
                 ArcFactory.Arc[] patterns = ArcPatterns.get(entity.getBeamPattern());
 
-                poseStack.pushPose();
+                ctx.pose().pushPose();
                 // old EntityArc.Renderer: glRotatef(yaw + 90, 0, -1, 0); glRotatef(pitch, 0, 0, -1);
-                poseStack.mulPose(Axis.YN.rotationDegrees(entity.getBeamYaw() + 90.0f));
-                poseStack.mulPose(Axis.ZN.rotationDegrees(entity.getBeamPitch()));
+                ctx.pose().mulPose(Axis.YN.rotationDegrees(entity.getBeamYaw() + 90.0f));
+                ctx.pose().mulPose(Axis.ZN.rotationDegrees(entity.getBeamPitch()));
+                // 1.12.2 EntityArc.Renderer: if(viewOptimize) ViewOptimize.fix(arc)
+                if (entity.getPlayer() != null) {
+                    ViewOptimize.fix(ctx.pose(), entity);
+                }
 
-                VertexConsumer vc = buffer.getBuffer(beamRenderType);
-                Matrix4f matrix = poseStack.last().pose();
+                VertexConsumer vc = ctx.buffers().getBuffer(beamRenderType);
+                Matrix4f matrix = ctx.pose().last().pose();
                 double limit = entity.isLengthFixed() ? 23333333.0 : entity.getBeamLength();
                 for (int i : idx) {
                     patterns[i].draw(vc, matrix, limit);
                 }
-                poseStack.popPose();
+                ctx.pose().popPose();
             } else {
-                poseStack.pushPose();
+                ctx.pose().pushPose();
                 // old EntitySurroundArc.Renderer: glRotatef(-rotationYaw, 0, 1, 0);
-                poseStack.mulPose(Axis.YP.rotationDegrees(-entity.getBeamYaw()));
+                ctx.pose().mulPose(Axis.YP.rotationDegrees(-entity.getBeamYaw()));
 
-                VertexConsumer vc = buffer.getBuffer(surroundRenderType);
+                VertexConsumer vc = ctx.buffers().getBuffer(surroundRenderType);
                 ArcFactory.Arc[] templates = ArcPatterns.templates(
                         entity.isIntensify() ? ArcPatterns.SurroundType.THIN : entity.getSurroundType());
                 for (SubArc sa : entity.subArcs) {
-                    sa.draw(poseStack, vc, templates);
+                    sa.draw(ctx.pose(), vc, templates);
                 }
-                poseStack.popPose();
+                ctx.pose().popPose();
             }
         }
 
+
+        @Override
+        public void render(ElectroArcEntity entity, float yaw, float partialTick,
+                           PoseStack poseStack, MultiBufferSource buffer, int packedLight) {
+        }
         @Override
         public ResourceLocation getTextureLocation(ElectroArcEntity entity) {
             return ARC_TEXTURE;

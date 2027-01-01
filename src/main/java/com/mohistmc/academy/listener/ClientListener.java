@@ -1,5 +1,6 @@
 package com.mohistmc.academy.listener;
 
+import cn.lambdalib2.particle.Particle;
 import com.mohistmc.academy.AcademyCraft;
 import com.mohistmc.academy.client.ChargingHudOverlay;
 import com.mohistmc.academy.config.ClientSettings;
@@ -12,14 +13,17 @@ import com.mohistmc.academy.client.gui.NotifyOverlay;
 import com.mohistmc.academy.client.gui.ScreenMaskOverlay;
 import com.mohistmc.academy.client.gui.VecWaveHudOverlay;
 import com.mohistmc.academy.client.block.entity.render.CatEngineRender;
+import com.mohistmc.academy.client.block.entity.render.MatrixShieldRender;
 import com.mohistmc.academy.client.block.entity.render.PhaseLiquidRender;
 import com.mohistmc.academy.client.block.entity.render.WindGenFanRender;
+import com.mohistmc.academy.client.render.EffectDrawerInit;
 import com.mohistmc.academy.client.effect.ElectroArcEntity;
 import com.mohistmc.academy.client.effect.MdBallEntity;
 import com.mohistmc.academy.client.effect.MdRayBarrageEntity;
 import com.mohistmc.academy.client.effect.MdRayEntity;
 import com.mohistmc.academy.client.effect.MdShieldEntity;
 import com.mohistmc.academy.client.effect.ParabolaEffectEntity;
+import com.mohistmc.academy.client.effect.PlasmaBodyEffectEntity;
 import com.mohistmc.academy.client.effect.TornadoVisualEntity;
 import com.mohistmc.academy.client.effect.RippleMarkEntity;
 import com.mohistmc.academy.client.effect.SpriteEffectEntity;
@@ -37,6 +41,10 @@ import com.mohistmc.academy.world.entity.MagHookEntity;
 import com.mohistmc.academy.world.entity.MagManipEntityBlock;
 import com.mohistmc.academy.world.entity.SilbarnEntity;
 import com.mohistmc.academy.world.entity.TPMarkEntity;
+import com.mohistmc.academy.world.entity.MarkerEffectEntity;
+import com.mohistmc.academy.world.entity.BloodSplashEffectEntity;
+import com.mohistmc.academy.world.entity.BloodSprayEffectEntity;
+import com.mohistmc.academy.world.entity.SmokeEffectEntity;
 import com.mojang.logging.LogUtils;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
@@ -88,18 +96,24 @@ public class ClientListener {
         event.registerBlockEntityRenderer(AcademyBlockEntities.CAT_ENGINE.get(), CatEngineRender::new);
         event.registerBlockEntityRenderer(AcademyBlockEntities.PHASE_LIQUID.get(), PhaseLiquidRender::new);
         event.registerBlockEntityRenderer(AcademyBlockEntities.WINDGEN_MAIN.get(), WindGenFanRender::new);
+        event.registerBlockEntityRenderer(AcademyBlockEntities.MATRIX.get(), MatrixShieldRender::new);
 
         event.registerEntityRenderer(AcademyEntities.COIN_ENTITY.get(), CoinRenderer::new);
         event.registerEntityRenderer(AcademyEntities.RAILGUN_BEAM.get(), RailgunBeamRenderer::new);
         event.registerEntityRenderer(AcademyEntities.WAVE_EFFECT.get(), WaveEffectEntity.Renderer::new);
         event.registerEntityRenderer(AcademyEntities.PARABOLA_EFFECT.get(), ParabolaEffectEntity.Renderer::new);
         event.registerEntityRenderer(AcademyEntities.TORNADO_VISUAL.get(), TornadoVisualEntity.Renderer::new);
+        event.registerEntityRenderer(AcademyEntities.PLASMA_BODY_EFFECT.get(), PlasmaBodyEffectEntity.Renderer::new);
         event.registerEntityRenderer(AcademyEntities.ELECTRO_ARC.get(), ElectroArcEntity.Renderer::new);
         event.registerEntityRenderer(AcademyEntities.RIPPLE_MARK.get(), RippleMarkEntity.Renderer::new);
         event.registerEntityRenderer(AcademyEntities.SPRITE_EFFECT.get(), SpriteEffectEntity.Renderer::new);
         event.registerEntityRenderer(AcademyEntities.MELTDOWN_BEAM.get(), MeltdownBeamRenderer::new);
         event.registerEntityRenderer(AcademyEntities.SHIELD_EFFECT.get(), ShieldEffectRenderer::new);
         event.registerEntityRenderer(AcademyEntities.TP_MARK.get(), TPMarkEntity.Renderer::new);
+        event.registerEntityRenderer(AcademyEntities.TP_MARKER.get(), MarkerEffectEntity.Renderer::new);
+        event.registerEntityRenderer(AcademyEntities.BLOOD_SPLASH.get(), BloodSplashEffectEntity.Renderer::new);
+        event.registerEntityRenderer(AcademyEntities.BLOOD_SPRAY_EFFECT.get(), BloodSprayEffectEntity.Renderer::new);
+        event.registerEntityRenderer(AcademyEntities.SMOKE_EFFECT.get(), SmokeEffectEntity.Renderer::new);
         event.registerEntityRenderer(AcademyEntities.MAG_HOOK.get(), MagHookEntity.Renderer::new);
         event.registerEntityRenderer(AcademyEntities.MAG_HOOK_PROJECTILE.get(), MagHookProjectileRenderer::new);
         event.registerEntityRenderer(AcademyEntities.MAG_MANIP_BLOCK.get(), MagManipEntityBlock.Renderer::new);
@@ -108,6 +122,8 @@ public class ClientListener {
         event.registerEntityRenderer(AcademyEntities.MD_RAY_BARRAGE.get(), MdRayBarrageEntity.Renderer::new);
         event.registerEntityRenderer(AcademyEntities.MD_SHIELD.get(), MdShieldEntity.Renderer::new);
         event.registerEntityRenderer(AcademyEntities.SILBARN.get(), SilbarnEntity.Renderer::new);
+        event.registerEntityRenderer(AcademyEntities.PARTICLE.get(), Particle.Renderer::new);
+        EffectDrawerInit.registerAll();
     }
 
     @SubscribeEvent

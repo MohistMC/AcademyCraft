@@ -48,7 +48,7 @@ public abstract class AcademyMenu extends AbstractContainerMenu {
         container.reloadItems();
     }
 
-    /** 返回方块位置(与 Return 框架的 getPos 一致) */
+    /** 返回方块位置 */
     public BlockPos getPos() {
         return pos;
     }

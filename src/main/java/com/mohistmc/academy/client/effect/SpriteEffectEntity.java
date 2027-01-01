@@ -1,6 +1,9 @@
 package com.mohistmc.academy.client.effect;
 
 import com.mohistmc.academy.AcademyCraft;
+import com.mohistmc.academy.client.render.ACEffect;
+import com.mohistmc.academy.client.render.EffectDrawCtx;
+import com.mohistmc.academy.client.render.EffectDrawers;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -21,7 +24,7 @@ import org.joml.Matrix4f;
 /**
  * 通用粒子精灵特效实体 —— 使用自定义纹理渲染单个 billboard 粒子。
  */
-public class SpriteEffectEntity extends Entity {
+public class SpriteEffectEntity extends Entity implements ACEffect {
 
     private static final EntityDataAccessor<String> TEXTURE_PATH =
             SynchedEntityData.defineId(SpriteEffectEntity.class, EntityDataSerializers.STRING);
@@ -168,15 +171,27 @@ public class SpriteEffectEntity extends Entity {
 
     // ==================== Renderer ====================
 
+    @Override
+    public boolean effectExpired(double now) {
+        return isRemoved() || (level().isClientSide() && tickCount >= getLifeTicks());
+    }
+
+    /** Client-only effect drawer registration, initialized by EffectDrawerInit. */
+    public static final class DrawerRegistration {
+        static {
+            EffectDrawers.register(SpriteEffectEntity.class, (ent, ctx) ->
+                    Renderer.draw((SpriteEffectEntity) ent, ctx));
+        }
+        public static void init() {}
+    }
+
     public static class Renderer extends EntityRenderer<SpriteEffectEntity> {
 
         public Renderer(EntityRendererProvider.Context context) {
             super(context);
         }
 
-        @Override
-        public void render(SpriteEffectEntity entity, float yaw, float partialTick,
-                           PoseStack poseStack, MultiBufferSource buffer, int packedLight) {
+        public static void draw(SpriteEffectEntity entity, EffectDrawCtx ctx) {
             float progress = entity.getLifeProgress();
             if (progress >= 1.0f) return;
 
@@ -200,10 +215,10 @@ public class SpriteEffectEntity extends Entity {
                     ? RenderType.entityTranslucentEmissive(texture)
                     : RenderType.entityTranslucent(texture);
 
-            VertexConsumer vc = buffer.getBuffer(renderType);
-            Matrix4f matrix = poseStack.last().pose();
+            VertexConsumer vc = ctx.buffers().getBuffer(renderType);
+            Matrix4f matrix = ctx.pose().last().pose();
 
-            poseStack.pushPose();
+            ctx.pose().pushPose();
             float halfSize = entity.getSpriteSize() / 2;
 
             // Billboard quad: always faces camera
@@ -220,9 +235,14 @@ public class SpriteEffectEntity extends Entity {
                     .setColor(r, g, b, alpha).setUv(1, 1)
                     .setOverlay(OverlayTexture.NO_OVERLAY).setUv2(0xF0, 0xF0).setNormal(0, 0, 1);
 
-            poseStack.popPose();
+            ctx.pose().popPose();
         }
 
+
+        @Override
+        public void render(SpriteEffectEntity entity, float yaw, float partialTick,
+                           PoseStack poseStack, MultiBufferSource buffer, int packedLight) {
+        }
         @Override
         public ResourceLocation getTextureLocation(SpriteEffectEntity entity) {
             return ResourceLocation.fromNamespaceAndPath(AcademyCraft.MODID,

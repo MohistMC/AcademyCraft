@@ -10,6 +10,7 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.items.IItemHandler;
 
@@ -29,6 +30,7 @@ public class MatrixBlockEntity extends AcademyContainerBlockEntity implements IW
     private String password = "";
     private String placerName = "";
     private boolean initialized = false;
+    private int updateTicker;
 
     public MatrixBlockEntity(BlockPos pos, BlockState state) {
         super(AcademyBlockEntities.MATRIX.get(), pos, state);
@@ -116,6 +118,21 @@ public class MatrixBlockEntity extends AcademyContainerBlockEntity implements IW
 
     public boolean isInitialized() { return initialized; }
     public void setInitialized(boolean init) { this.initialized = init; setChanged(); }
+
+    /** 1.12.2 TileMatrix.update: 每 15 tick 调用一次 sync()，向周围广播 plateCount 与 placerName。 */
+    public void serverTick() {
+        if (++updateTicker >= 15) {
+            updateTicker = 0;
+            sync();
+        }
+    }
+
+    /** 1.12.2 TileMatrix.sync: 将 plateCount 与 placerName 同步给附近客户端。 */
+    public void sync() {
+        if (level != null) {
+            level.sendBlockUpdated(getBlockPos(), getBlockState(), getBlockState(), Block.UPDATE_ALL);
+        }
+    }
 
     // ==================== Side automation ====================
 

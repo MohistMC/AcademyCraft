@@ -1,8 +1,10 @@
 package com.mohistmc.academy.skill.ability.meltdowner;
 
+import cn.lambdalib2.util.RandUtils;
 import com.mohistmc.academy.AcademyCraft;
 import com.mohistmc.academy.client.effect.MdShieldEntity;
 import com.mohistmc.academy.client.effect.RippleMarkEntity;
+import com.mohistmc.academy.network.MdParticleEmitter;
 import com.mohistmc.academy.skill.ChargingSkillEffect;
 import com.mohistmc.academy.skill.PlayerAbilityData;
 import com.mohistmc.academy.skill.ability.PassiveSkillHandler;
@@ -17,7 +19,9 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -181,6 +185,20 @@ public class JetEngineEffect implements ChargingSkillEffect {
                 player.moveTo(pos.x, pos.y, pos.z);
                 player.hurtMarked = true;
                 player.fallDistance = 0;
+
+                // 1.12.2 JetEngine.c_tUpdateEffect：飞行中每 tick 11 个 MdParticle
+                List<double[]> parts = new ArrayList<>(11);
+                for (int i = 0; i <= 10; i++) {
+                    parts.add(new double[]{
+                            player.getX() + RandUtils.ranged(-.3, .3),
+                            player.getY() + RandUtils.ranged(-.3, .3),
+                            player.getZ() + RandUtils.ranged(-.3, .3),
+                            RandUtils.ranged(-.02, .02),
+                            RandUtils.ranged(-.02, .02),
+                            RandUtils.ranged(-.02, .02)});
+                }
+                MdParticleEmitter.emit(level, player.getX(), player.getY(), player.getZ(),
+                        parts, MdParticleEmitter.STYLE_DEFAULT);
 
                 // 旧 s_triggerTick：lastTickPos→pos 途中的活体受 lerp(7,20) 伤害
                 Vec3 delta = pos.subtract(oldPos);

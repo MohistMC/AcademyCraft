@@ -94,6 +94,10 @@ public class DirBlastEffect implements ChargingSkillEffect {
         PacketDistributor.sendToPlayersTrackingEntityAndSelf(player, new VmEffectPacket(
                 VmEffectPacket.KIND_WAVE, position.x, position.y, position.z,
                 player.getYRot(), player.getXRot(), 1.0, 2));
+        // 旧 DirectedBlastwave.effectAt：ACSounds.playClient(world, pos, directed_blast, AMBIENT, 0.5f, 1.0f)
+        PacketDistributor.sendToPlayersTrackingEntityAndSelf(player, new VmEffectPacket(
+                VmEffectPacket.KIND_SOUND, position.x, position.y, position.z,
+                0, 0, 0, VmEffectPacket.SND_DIRECTED_BLAST));
 
         float breakProb = lerpf(0.5f, 0.8f, exp);
         float breakHardness = exp < 0.25f ? 2.9f : (exp < 0.5f ? 25f : 55f);

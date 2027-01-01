@@ -1,13 +1,14 @@
 package com.mohistmc.academy.client.renderer;
 
+import cn.lambdalib2.util.ViewOptimize;
 import com.mohistmc.academy.AcademyCraft;
+import com.mohistmc.academy.client.render.EffectDrawCtx;
 import com.mohistmc.academy.entity.RailgunBeamEntity;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.EntityRenderer;
@@ -39,9 +40,7 @@ public class RailgunBeamRenderer extends EntityRenderer<RailgunBeamEntity> {
         super(context);
     }
 
-    @Override
-    public void render(RailgunBeamEntity entity, float entityYaw, float partialTick,
-                       PoseStack poseStack, MultiBufferSource bufferSource, int packedLight) {
+    public static void draw(RailgunBeamEntity entity, EffectDrawCtx ctx) {
         if (entity.getBeamLength() <= 0) return;
 
         Vec3 dir = entity.getBeamDirection().normalize();
@@ -54,17 +53,20 @@ public class RailgunBeamRenderer extends EntityRenderer<RailgunBeamEntity> {
         alpha = Mth.clamp(alpha, 0.0f, 1.0f);
 
         Vec3 startPos = entity.getStartPos();
-
+        PoseStack poseStack = ctx.pose();
         poseStack.pushPose();
 
         // Entity position is already in PoseStack, translate relative to beam start
         poseStack.translate(startPos.x - entity.getX(), startPos.y - entity.getY(), startPos.z - entity.getZ());
+        Vec3 viewFix = ViewOptimize.isFirstPerson(entity)
+                ? ViewOptimize.worldFixVector(entity, entity.getYRot())
+                : Vec3.ZERO;
+        poseStack.translate(viewFix.x, viewFix.y, viewFix.z);
 
         Matrix4f matrix = poseStack.last().pose();
 
         // Compute camera-facing billboard right vector
-        Vec3 cameraPos = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
-        Vec3 toCamera = cameraPos.subtract(startPos).normalize();
+        Vec3 toCamera = ctx.cam().subtract(startPos.add(viewFix)).normalize();
 
         Vec3 billboardRight = dir.cross(toCamera).normalize();
         if (billboardRight.length() < 0.001) {
@@ -78,77 +80,25 @@ public class RailgunBeamRenderer extends EntityRenderer<RailgunBeamEntity> {
         ArcData arcData = getOrCreateArcData(entity, dir, length);
         arcData.tick(entity.tickCount);
 
-        // === Render outer glow beam (wider, soft, warm white) ===
-        RenderType glowType = RenderType.entityTranslucentEmissive(BEAM_TEXTURE);
-        VertexConsumer glowConsumer = bufferSource.getBuffer(glowType);
-        renderBillboardBeam(matrix, glowConsumer, dir, length, billboardRight,
-                0.3f * alpha,
-                241f / 255f, 240f / 255f, 222f / 255f, alpha * 0.8f, packedLight);
-
-        // === Render inner core beam (narrower, bright orange) ===
-        VertexConsumer coreConsumer = bufferSource.getBuffer(glowType);
-        renderBillboardBeam(matrix, coreConsumer, dir, length, billboardRight,
-                0.09f * alpha,
-                236f / 255f, 170f / 255f, 93f / 255f, alpha * 0.6f, packedLight);
-
-        // === Render electric arcs (initial burst, cleared at tick 30) ===
+        // 主光束与伴随电弧统一在 EffectRenderStage 的透明通道绘制
         if (!arcData.isCleared() && !arcData.segments.isEmpty()) {
-            VertexConsumer arcConsumer = bufferSource.getBuffer(glowType);
+            RenderType glowType = RenderType.entityTranslucentEmissive(BEAM_TEXTURE);
+            VertexConsumer arcConsumer = ctx.buffers().getBuffer(glowType);
             renderArcQuads(matrix, arcConsumer, arcData, billboardRight, alpha);
         }
 
         poseStack.popPose();
-
-        super.render(entity, entityYaw, partialTick, poseStack, bufferSource, packedLight);
     }
 
-    /**
-     * Renders a camera-facing (billboarded) glow beam as a series of quads.
-     * Each quad runs along the beam direction and faces the camera.
-     */
-    private void renderBillboardBeam(Matrix4f matrix, VertexConsumer consumer,
-                                      Vec3 dir, double length, Vec3 billboardRight,
-                                      float width, float r, float g, float b, float alpha, int packedLight) {
-        int segments = Math.max(2, (int) (length / 0.5));
-        float bx = (float) (billboardRight.x * width);
-        float by = (float) (billboardRight.y * width);
-        float bz = (float) (billboardRight.z * width);
-
-        for (int i = 0; i < segments; i++) {
-            float t0 = (float) i / segments;
-            float t1 = (float) (i + 1) / segments;
-
-            float s0 = (float) (dir.x * length * t0);
-            float s1 = (float) (dir.y * length * t0);
-            float s2 = (float) (dir.z * length * t0);
-            float e0 = (float) (dir.x * length * t1);
-            float e1 = (float) (dir.y * length * t1);
-            float e2 = (float) (dir.z * length * t1);
-
-            // Front face (toward camera): CCW winding
-            consumer.addVertex(matrix, s0 + bx, s1 + by, s2 + bz)
-                    .setColor(r, g, b, alpha)
-                    .setUv(t0, 0).setOverlay(OverlayTexture.NO_OVERLAY).setUv2(packedLight, packedLight)
-                    .setNormal(0, 1, 0);
-            consumer.addVertex(matrix, s0 - bx, s1 - by, s2 - bz)
-                    .setColor(r, g, b, alpha)
-                    .setUv(t0, 1).setOverlay(OverlayTexture.NO_OVERLAY).setUv2(packedLight, packedLight)
-                    .setNormal(0, 1, 0);
-            consumer.addVertex(matrix, e0 - bx, e1 - by, e2 - bz)
-                    .setColor(r, g, b, alpha)
-                    .setUv(t1, 1).setOverlay(OverlayTexture.NO_OVERLAY).setUv2(packedLight, packedLight)
-                    .setNormal(0, 1, 0);
-            consumer.addVertex(matrix, e0 + bx, e1 + by, e2 + bz)
-                    .setColor(r, g, b, alpha)
-                    .setUv(t1, 0).setOverlay(OverlayTexture.NO_OVERLAY).setUv2(packedLight, packedLight)
-                    .setNormal(0, 1, 0);
-        }
+    @Override
+    public void render(RailgunBeamEntity entity, float entityYaw, float partialTick,
+                       PoseStack poseStack, MultiBufferSource bufferSource, int packedLight) {
     }
 
     /**
      * Renders electric arc segments as thin camera-facing quads.
      */
-    private void renderArcQuads(Matrix4f matrix, VertexConsumer consumer,
+    private static void renderArcQuads(Matrix4f matrix, VertexConsumer consumer,
                                  ArcData arcData, Vec3 billboardRight, float alpha) {
         float arcWidth = 0.02f;
         float bx = (float) (billboardRight.x * arcWidth);
@@ -185,7 +135,7 @@ public class RailgunBeamRenderer extends EntityRenderer<RailgunBeamEntity> {
         }
     }
 
-    private ArcData getOrCreateArcData(RailgunBeamEntity entity, Vec3 dir, double length) {
+    private static ArcData getOrCreateArcData(RailgunBeamEntity entity, Vec3 dir, double length) {
         ArcData data = (ArcData) entity.arcData;
         if (data == null || data.length != length) {
             data = new ArcData(dir, length, entity.getId());

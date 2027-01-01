@@ -1,6 +1,8 @@
 package com.mohistmc.academy.skill.ability.meltdowner;
 
+import cn.lambdalib2.util.RandUtils;
 import com.mohistmc.academy.client.effect.MdRayEntity;
+import com.mohistmc.academy.network.MdParticleEmitter;
 import com.mohistmc.academy.skill.AcademyAttachments;
 import com.mohistmc.academy.skill.ChargingSkillEffect;
 import com.mohistmc.academy.skill.PlayerAbilityData;
@@ -101,6 +103,9 @@ public class MeltdownerEffect implements ChargingSkillEffect {
         if (!data.consume(0, lerpf(10f, 15f, state.exp)) || ticks > TICKS_TOLE) {
             return false;
         }
+        // 1.12.2 Meltdowner.c_tick：围绕施法者的 MdParticle（r .7~1, h -1.2~0, vel ±.03 / .01~.05）
+        MdParticleEmitter.surround(player, RandUtils.rangei(2, 3),
+                0.7, 1, -1.2, 0, 0.03, 0.01, 0.05, true);
         return true;
     }
 

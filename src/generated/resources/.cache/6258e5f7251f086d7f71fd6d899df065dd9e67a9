@@ -1,2 +1,4 @@
-// 1.21.1	2026-12-31T06:14:51.5961619	Tags for minecraft:block mod id academy
-96872f26ce69bf80ed7243db87cfdebf1f961d0c data/minecraft/tags/block/mineable/pickaxe.json
+// 1.21.1	2027-01-01T14:29:46.1569405	Tags for minecraft:block mod id academy
+3c677a3b1d31b33bb3bbdd93f845a5aceab6b693 data/minecraft/tags/block/mineable/pickaxe.json
+0e764bcc934e4adde3fb234cef0c562a334ed223 data/minecraft/tags/block/needs_iron_tool.json
+2a9946db5c89868c5d262915fd7b51960e46a2ea data/minecraft/tags/block/needs_stone_tool.json

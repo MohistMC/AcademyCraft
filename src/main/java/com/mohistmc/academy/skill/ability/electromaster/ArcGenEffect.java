@@ -54,7 +54,7 @@ public class ArcGenEffect implements SkillEffect {
 
         ElectroArcEntity arc = new ElectroArcEntity(AcademyEntities.ELECTRO_ARC.get(), level);
         arc.setPos(player.getX(), player.getY() + player.getEyeHeight(), player.getZ());
-        arc.setBeamRotation(player.getYRot(), player.getXRot());
+        arc.setOwner(player).setBeamRotation(player.getYRot(), player.getXRot());
         arc.setBeamPattern(ArcPatterns.Pattern.WEAK).setLengthFixed(false).setBeam(range)
                 .setLife(10).setWiggle(0.7f, 0.1f, 0.4f);
         level.addFreshEntity(arc);

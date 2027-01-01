@@ -1,12 +1,12 @@
 package com.mohistmc.academy.client.block.entity.render;
 
+import cn.lambdalib2.util.GameTimer;
 import com.mohistmc.academy.utils.Resources;
 import com.mohistmc.academy.world.block.entity.PhaseLiquidBlockEntity;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
-import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -26,8 +26,6 @@ public class PhaseLiquidRender implements BlockEntityRenderer<PhaseLiquidBlockEn
     /** 液面贴图序列(帧动画) */
     private static final ResourceLocation[] LIQUID_TEXTURES = Resources.getEffectSeq("imag_proj_liquid", 3);
 
-    /** 顶点颜色不透明度 */
-    private static final float ALPHA = 0.7f;
     /** 单个液面四边形在贴图上的 UV 跨度 */
     private static final float UV_SPAN = 0.7f;
     /** 距离过远时不再渲染的透明度下限 */
@@ -85,32 +83,32 @@ public class PhaseLiquidRender implements BlockEntityRenderer<PhaseLiquidBlockEn
         float liquidHeight = HEIGHT_SCALE * (float) Math.sqrt(fluidState.getHeight(level, pos));
 
         // 三层液面,高度偏移为相对液体深度的比例,速度控制贴图滚动方向与快慢
-        drawLayer(poseStack, bufferSource, 0, -0.30f * liquidHeight, 0.30f, 0.20f);
-        drawLayer(poseStack, bufferSource, 1, 0.35f * liquidHeight, 0.30f, 0.05f);
+        drawLayer(poseStack, bufferSource, 0, -0.30f * liquidHeight, 0.30f, 0.20f, alpha);
+        drawLayer(poseStack, bufferSource, 1, 0.35f * liquidHeight, 0.30f, 0.05f, alpha);
         if (liquidHeight > TOP_LAYER_THRESHOLD) {
-            drawLayer(poseStack, bufferSource, 2, 0.70f * liquidHeight, 0.10f, 0.25f);
+            drawLayer(poseStack, bufferSource, 2, 0.70f * liquidHeight, 0.10f, 0.25f, alpha);
         }
     }
 
     private void drawLayer(PoseStack poseStack, MultiBufferSource bufferSource, int layer,
-                           float height, float speedU, float speedV) {
-        double elapsedSeconds = Util.getMillis() / 1000.0;
+                           float height, float speedU, float speedV, float alpha) {
+        double elapsedSeconds = GameTimer.getTime();
         float uOffset = (float) ((elapsedSeconds * speedU) % 1);
         float vOffset = (float) ((elapsedSeconds * speedV) % 1);
 
         VertexConsumer vertexConsumer = bufferSource.getBuffer(LIQUID_RENDER_TYPES[layer]);
         PoseStack.Pose pose = poseStack.last();
 
-        addVertex(vertexConsumer, pose, 0.0F, height, 0.0F, uOffset, vOffset);
-        addVertex(vertexConsumer, pose, 1.0F, height, 0.0F, uOffset + UV_SPAN, vOffset);
-        addVertex(vertexConsumer, pose, 1.0F, height, 1.0F, uOffset + UV_SPAN, vOffset + UV_SPAN);
-        addVertex(vertexConsumer, pose, 0.0F, height, 1.0F, uOffset, vOffset + UV_SPAN);
+        addVertex(vertexConsumer, pose, 0.0F, height, 0.0F, uOffset, vOffset, alpha);
+        addVertex(vertexConsumer, pose, 1.0F, height, 0.0F, uOffset + UV_SPAN, vOffset, alpha);
+        addVertex(vertexConsumer, pose, 1.0F, height, 1.0F, uOffset + UV_SPAN, vOffset + UV_SPAN, alpha);
+        addVertex(vertexConsumer, pose, 0.0F, height, 1.0F, uOffset, vOffset + UV_SPAN, alpha);
     }
 
     private void addVertex(VertexConsumer vertexConsumer, PoseStack.Pose pose,
-                           float x, float y, float z, float u, float v) {
+                           float x, float y, float z, float u, float v, float alpha) {
         vertexConsumer.addVertex(pose, x, y, z)
-                .setColor(1f, 1f, 1f, ALPHA)
+                .setColor(1f, 1f, 1f, alpha)
                 .setUv(u, v)
                 .setOverlay(OverlayTexture.NO_OVERLAY)
                 .setLight(LightTexture.FULL_BRIGHT)

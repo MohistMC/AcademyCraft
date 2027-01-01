@@ -9,6 +9,7 @@ import com.mohistmc.academy.client.gui.LocationTeleportGui;
 import com.mohistmc.academy.client.gui.SkillSlotGui;
 import com.mohistmc.academy.client.sound.ClientSoundUtils;
 import com.mohistmc.academy.network.CoinQtePacket;
+import com.mohistmc.academy.network.PenetrateTeleportPacket;
 import com.mohistmc.academy.network.SkillKeyDownPacket;
 import com.mohistmc.academy.network.SkillKeyUpPacket;
 import com.mohistmc.academy.network.SwitchPresetPacket;
@@ -126,6 +127,7 @@ public class KeyInputHandler {
     public static void resetChargingSlot(int slotIndex) {
         if (slotIndex >= 0 && slotIndex < CHARGING_SLOTS.length) {
             CHARGING_SLOTS[slotIndex] = false;
+            TeleporterView.onChargingStop();
         }
     }
 
@@ -218,6 +220,12 @@ public class KeyInputHandler {
                         if (!CHARGING_SLOTS[i]) {
                             CHARGING_SLOTS[i] = true;
                             PacketDistributor.sendToServer(new SkillKeyDownPacket(i));
+                            if (skillId != null && (skillId.equals("threatening_teleport")
+                                    || skillId.equals("shift_tp") || skillId.equals("flesh_ripping")
+                                    || skillId.equals("mark_teleport")
+                                    || skillId.equals("penetrate_teleport"))) {
+                                TeleporterView.onChargingStart(skillId);
+                            }
                             // 1.12.2 Railgun.Delegate.onKeyDown: 持铁锭/铁块按下时本地播放手部特效
                             if ("railgun".equals(skillId)
                                     && RailgunEffect.isAccepted(mc.player.getMainHandItem())) {
@@ -240,9 +248,16 @@ public class KeyInputHandler {
             }
             if (!down && WAS_DOWN[i] && CHARGING_SLOTS[i]) {
                 CHARGING_SLOTS[i] = false;
+                TeleporterView.onChargingStop();
                 Skill skill = data.getSlotSkill(data.getCurrentPresetIndex(), i);
+                String skillId = data.getCurrentPreset().getSlot(i);
                 if (skill != null && skill.getEffect() instanceof ChargingSkillEffect) {
-                    PacketDistributor.sendToServer(new SkillKeyUpPacket(i));
+                    if ("penetrate_teleport".equals(skillId)) {
+                        PacketDistributor.sendToServer(new PenetrateTeleportPacket(
+                                TeleporterView.getPenetrateDistance()));
+                    } else {
+                        PacketDistributor.sendToServer(new SkillKeyUpPacket(i));
+                    }
                 }
             }
             WAS_DOWN[i] = down;

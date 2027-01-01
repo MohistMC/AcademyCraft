@@ -5,6 +5,7 @@ import com.mohistmc.academy.crafting.AcademyRecipeSerializers;
 import com.mohistmc.academy.crafting.AcademyRecipeTypes;
 import com.mohistmc.academy.listener.ServerListener;
 import com.mohistmc.academy.network.CoinQtePacket;
+import com.mohistmc.academy.network.MdParticlePacket;
 import com.mohistmc.academy.network.MineDetectPacket;
 import com.mohistmc.academy.network.ConnectToNodePacket;
 import com.mohistmc.academy.network.DisconnectFromNodePacket;
@@ -50,6 +51,7 @@ import com.mohistmc.academy.world.AcademyFluids;
 import com.mohistmc.academy.world.AcademyItems;
 import com.mohistmc.academy.world.AcademyMenus;
 import com.mohistmc.academy.world.AcademySounds;
+import com.mohistmc.academy.worldgen.AcademyFeatures;
 import com.mohistmc.academy.world.block.entity.AbilityInterfererBlockEntity;
 import com.mohistmc.academy.world.block.entity.BaseNodeBlockEntity;
 import com.mohistmc.academy.world.block.entity.DevMachineBlockEntity;
@@ -87,6 +89,7 @@ public class AcademyCraft {
         AcademyFluids.FLUID_TYPES.register(modEventBus);
         AcademyFluids.FLUIDS.register(modEventBus);
         AcademyEntities.ENTITIES.register(modEventBus);
+        AcademyFeatures.FEATURES.register(modEventBus);
         AcademyBlockEntities.BLOCK_ENTITIES.register(modEventBus);
         AcademySounds.SOUND_EVENTS.register(modEventBus);
         AcademyAttachments.ATTACHMENT_TYPES.register(modEventBus);
@@ -308,6 +311,11 @@ public class AcademyCraft {
                 VmEffectPacket.TYPE,
                 VmEffectPacket.STREAM_CODEC,
                 VmEffectPacket::handle
+        );
+        registrar.playToClient(
+                MdParticlePacket.TYPE,
+                MdParticlePacket.STREAM_CODEC,
+                MdParticlePacket::handle
         );
     }
 }

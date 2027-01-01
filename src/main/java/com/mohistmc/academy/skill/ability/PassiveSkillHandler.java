@@ -1,11 +1,13 @@
 package com.mohistmc.academy.skill.ability;
 
+import cn.lambdalib2.util.RandUtils;
 import com.mohistmc.academy.AcademyCraft;
 import com.mohistmc.academy.skill.AcademyAttachments;
 import com.mohistmc.academy.skill.PlayerAbilityData;
 import com.mohistmc.academy.skill.ability.teleporter.TPSkillHelper;
 import com.mohistmc.academy.skill.ability.vecmanip.VecDeviationEffect;
 import com.mohistmc.academy.skill.ability.vecmanip.VecReflectionEffect;
+import com.mohistmc.academy.network.MdParticleEmitter;
 import com.mohistmc.academy.network.VmEffectPacket;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -15,7 +17,12 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /** Server-side passive skill effects: radiation intensify, space crit and vector deviation. */
 @EventBusSubscriber(modid = AcademyCraft.MODID)
@@ -46,6 +53,25 @@ public final class PassiveSkillHandler {
         int tick = entity.getPersistentData().getInt(RAD_MARK_TICK);
         if (tick > 0) {
             entity.getPersistentData().putInt(RAD_MARK_TICK, tick - 1);
+            // 1.12.2 MDDamageHelper.onUpdateClient：标记期间每 tick 0~3 个 MdParticle 环绕目标
+            if (entity.level() instanceof ServerLevel level) {
+                int times = RandUtils.rangei(0, 3);
+                List<double[]> parts = new ArrayList<>(times);
+                while (times-- > 0) {
+                    double r = RandUtils.ranged(.6, .7) * entity.getBbWidth();
+                    double theta = level.random.nextDouble() * Math.PI * 2;
+                    double h = RandUtils.ranged(0, entity.getBbHeight());
+                    Vec3 vel = new Vec3(level.random.nextDouble() * 2 - 1,
+                            level.random.nextDouble() * 2 - 1,
+                            level.random.nextDouble() * 2 - 1).normalize().scale(0.02);
+                    parts.add(new double[]{
+                            entity.getX() + r * Math.sin(theta), entity.getY() + h,
+                            entity.getZ() + r * Math.cos(theta),
+                            vel.x, vel.y, vel.z});
+                }
+                MdParticleEmitter.emit(level, entity.getX(), entity.getY(), entity.getZ(),
+                        parts, MdParticleEmitter.STYLE_DEFAULT);
+            }
         }
     }
 

@@ -1,10 +1,13 @@
 package com.mohistmc.academy.client.effect;
 
 import com.mohistmc.academy.AcademyCraft;
+import com.mohistmc.academy.client.render.ACRenderTypes;
+import com.mohistmc.academy.client.render.ACEffect;
+import com.mohistmc.academy.client.render.EffectDrawCtx;
+import com.mohistmc.academy.client.render.EffectDrawers;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.texture.OverlayTexture;
@@ -21,10 +24,10 @@ import org.joml.Matrix4f;
 /**
  * 波纹标记实体 —— 地面上的脉冲波纹标记。
  */
-public class RippleMarkEntity extends Entity {
+public class RippleMarkEntity extends Entity implements ACEffect {
 
     private static final ResourceLocation TEXTURE =
-            ResourceLocation.fromNamespaceAndPath(AcademyCraft.MODID, "textures/effects/glow_circle.png");
+            ResourceLocation.fromNamespaceAndPath(AcademyCraft.MODID, "textures/effects/ripple.png");
 
     private static final EntityDataAccessor<Integer> DATA_LIFE =
             SynchedEntityData.defineId(RippleMarkEntity.class, EntityDataSerializers.INT);
@@ -82,57 +85,81 @@ public class RippleMarkEntity extends Entity {
 
     // ==================== Renderer ====================
 
+    @Override
+    public boolean effectExpired(double now) {
+        return isRemoved() || (level().isClientSide() && tickCount >= getLife());
+    }
+
+    /** Client-only effect drawer registration, initialized by EffectDrawerInit. */
+    public static final class DrawerRegistration {
+        static {
+            EffectDrawers.register(RippleMarkEntity.class, (ent, ctx) ->
+                    Renderer.draw((RippleMarkEntity) ent, ctx));
+        }
+        public static void init() {}
+    }
+
     public static class Renderer extends EntityRenderer<RippleMarkEntity> {
 
         public Renderer(EntityRendererProvider.Context context) {
             super(context);
         }
 
+        /** 1.12.2 RippleMarkRender：CYCLE 3.6s、三层错时水平波纹、逐层上浮并淡入淡出。 */
+        private static final double CYCLE = 3.6;
+        private static final double[] TIME_OFFSETS = {0, -1.2, -2.4};
+        private static final float BIN = 1.6f;
+        private static final float BOUT = 1.6f;
+
+        private static float alphaCurve(double mod) {
+            if (mod < BIN) return (float) mod / BIN;
+            if (mod > CYCLE - BOUT) return (float) (1 - (mod - (CYCLE - BOUT)) / BOUT);
+            return 1.0f;
+        }
+
+        private static float sizeCurve(double mod) {
+            return 1.9f + (1.4f - 1.9f) * (float) (mod / CYCLE);
+        }
+
+        public static void draw(RippleMarkEntity entity, EffectDrawCtx ctx) {
+            double dt = (entity.tickCount + ctx.pt()) * 0.05;
+            int color = entity.getColor();
+            float r = ((color >> 16) & 0xFF) / 255f;
+            float g = ((color >> 8) & 0xFF) / 255f;
+            float b = (color & 0xFF) / 255f;
+            float baseAlpha = ((color >> 24) & 0xFF) / 255f;
+
+            VertexConsumer vc = ctx.buffers().getBuffer(ACRenderTypes.rippleMark(TEXTURE));
+            for (double offset : TIME_OFFSETS) {
+                double mod = (dt - offset) % CYCLE;
+                if (mod < 0) mod += CYCLE;
+                float alpha = alphaCurve(mod) * baseAlpha;
+                if (alpha <= 0.005f) continue;
+                float size = sizeCurve(mod);
+                float y = (float) (mod * 0.3);
+
+                ctx.pose().pushPose();
+                ctx.pose().translate(0, y, 0);
+                ctx.pose().scale(size, 1, size);
+                Matrix4f matrix = ctx.pose().last().pose();
+                // 1.12.2 RippleMarkRender 水平 quad：y=0，UV (0,0)(0,1)(1,1)(1,0)
+                vc.addVertex(matrix, -0.5f, 0, -0.5f).setColor(r, g, b, alpha)
+                        .setUv(0, 0).setOverlay(OverlayTexture.NO_OVERLAY).setUv2(0xF0, 0xF0).setNormal(0, 1, 0);
+                vc.addVertex(matrix, -0.5f, 0, 0.5f).setColor(r, g, b, alpha)
+                        .setUv(0, 1).setOverlay(OverlayTexture.NO_OVERLAY).setUv2(0xF0, 0xF0).setNormal(0, 1, 0);
+                vc.addVertex(matrix, 0.5f, 0, 0.5f).setColor(r, g, b, alpha)
+                        .setUv(1, 1).setOverlay(OverlayTexture.NO_OVERLAY).setUv2(0xF0, 0xF0).setNormal(0, 1, 0);
+                vc.addVertex(matrix, 0.5f, 0, -0.5f).setColor(r, g, b, alpha)
+                        .setUv(1, 0).setOverlay(OverlayTexture.NO_OVERLAY).setUv2(0xF0, 0xF0).setNormal(0, 1, 0);
+                ctx.pose().popPose();
+            }
+        }
+
+
         @Override
         public void render(RippleMarkEntity entity, float yaw, float partialTick,
                            PoseStack poseStack, MultiBufferSource buffer, int packedLight) {
-            int life = Math.max(1, entity.getLife());
-            float progress = (entity.tickCount + partialTick) / (float) life;
-            if (progress >= 1.0f) return;
-
-            float alpha = 1.0f;
-            if (progress < 0.1f) alpha = progress / 0.1f;
-            else if (progress > 0.7f) alpha = (1.0f - progress) / 0.3f;
-
-            int color = entity.getColor();
-            int a = (color >> 24) & 0xFF;
-            int r = (color >> 16) & 0xFF;
-            int g = (color >> 8) & 0xFF;
-            int b = color & 0xFF;
-
-            float finalAlpha = alpha * (a / 255f);
-
-            // Expanding rings
-            RenderType renderType = RenderType.entityTranslucentEmissive(TEXTURE);
-            VertexConsumer vc = buffer.getBuffer(renderType);
-            Matrix4f matrix = poseStack.last().pose();
-
-            poseStack.pushPose();
-            poseStack.translate(0, 0.01, 0); // Just above ground
-
-            // Render expanding ring
-            float ringOuter = progress * 3.0f;
-            float ringAlpha = finalAlpha * (1.0f - progress);
-
-            // Simple billboarded ring quad
-            float halfSize = ringOuter;
-            vc.addVertex(matrix, -halfSize, -halfSize, 0).setColor(r / 255f, g / 255f, b / 255f, ringAlpha)
-                    .setUv(0, 1).setOverlay(OverlayTexture.NO_OVERLAY).setUv2(0xF0, 0xF0).setNormal(0, 0, 1);
-            vc.addVertex(matrix, -halfSize, halfSize, 0).setColor(r / 255f, g / 255f, b / 255f, ringAlpha)
-                    .setUv(0, 0).setOverlay(OverlayTexture.NO_OVERLAY).setUv2(0xF0, 0xF0).setNormal(0, 0, 1);
-            vc.addVertex(matrix, halfSize, halfSize, 0).setColor(r / 255f, g / 255f, b / 255f, ringAlpha)
-                    .setUv(1, 0).setOverlay(OverlayTexture.NO_OVERLAY).setUv2(0xF0, 0xF0).setNormal(0, 0, 1);
-            vc.addVertex(matrix, halfSize, -halfSize, 0).setColor(r / 255f, g / 255f, b / 255f, ringAlpha)
-                    .setUv(1, 1).setOverlay(OverlayTexture.NO_OVERLAY).setUv2(0xF0, 0xF0).setNormal(0, 0, 1);
-
-            poseStack.popPose();
         }
-
         @Override
         public ResourceLocation getTextureLocation(RippleMarkEntity entity) {
             return TEXTURE;

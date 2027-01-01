@@ -1,5 +1,10 @@
 package com.mohistmc.academy.client.effect;
 
+import com.mohistmc.academy.client.render.ACEffect;
+import com.mohistmc.academy.client.render.EffectDrawCtx;
+import com.mohistmc.academy.client.render.EffectDrawers;
+
+import com.mohistmc.academy.client.render.ACRenderTypes;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -27,7 +32,7 @@ import org.joml.Quaternionf;
  * 位置 = 施法者位置 + look*1 + (0,1.1,0)，yaw=headYaw、pitch=pitch。
  * 渲染：公告牌纹理（mdshield / diamond_shield），自转 + 缩放淡入。
  */
-public class MdShieldEntity extends Entity {
+public class MdShieldEntity extends Entity implements ACEffect {
 
     private static final EntityDataAccessor<Integer> DATA_OWNER =
             SynchedEntityData.defineId(MdShieldEntity.class, EntityDataSerializers.INT);
@@ -109,6 +114,20 @@ public class MdShieldEntity extends Entity {
 
     // ==================== Renderer ====================
 
+    @Override
+    public boolean effectExpired(double now) {
+        return isRemoved() || (level().isClientSide() && entityData.get(DATA_LIFE) <= 0);
+    }
+
+    /** Client-only effect drawer registration, initialized by EffectDrawerInit. */
+    public static final class DrawerRegistration {
+        static {
+            EffectDrawers.register(MdShieldEntity.class, (ent, ctx) ->
+                    Renderer.draw((MdShieldEntity) ent, ctx));
+        }
+        public static void init() {}
+    }
+
     public static class Renderer extends EntityRenderer<MdShieldEntity> {
 
         private static final ResourceLocation TEX_MD = ResourceLocation.fromNamespaceAndPath(
@@ -120,13 +139,46 @@ public class MdShieldEntity extends Entity {
             super(context);
         }
 
-        @Override
-        public void render(MdShieldEntity entity, float yaw, float partialTick,
-                           PoseStack poseStack, MultiBufferSource buffer, int packedLight) {
+        /** 1.12.2 RenderDiamondShield 的四棱锥顶点与 UV。 */
+        private static final float[][] DIAMOND_VERTS = {
+                {-1, 0, 0}, {0, -1, 0}, {1, 0, 0}, {0, 1, 0}, {0, 0, 1}
+        };
+        private static final float[][] DIAMOND_UVS = {
+                {0, 0}, {1, 1}, {0, 0}, {1, 1}, {0, 1}
+        };
+        private static final int[] DIAMOND_TRIS = {
+                0, 1, 4, 1, 2, 4, 2, 3, 4, 3, 0, 4
+        };
+
+        private static void drawDiamond(MdShieldEntity entity, EffectDrawCtx ctx) {
+            ctx.pose().pushPose();
+            ctx.pose().mulPose(new Quaternionf().rotationY(
+                    (float) Math.toRadians(-entity.getYRot())));
+            ctx.pose().mulPose(new Quaternionf().rotationX(
+                    (float) Math.toRadians(entity.getXRot())));
+            ctx.pose().scale(1.5f, 1.5f, 1.5f);
+            Matrix4f matrix = ctx.pose().last().pose();
+            VertexConsumer vc = ctx.buffers().getBuffer(ACRenderTypes.diamondShield(TEX_DIAMOND));
+            for (int i : DIAMOND_TRIS) {
+                vc.addVertex(matrix, DIAMOND_VERTS[i][0], DIAMOND_VERTS[i][1], DIAMOND_VERTS[i][2])
+                        .setColor(1f, 1f, 1f, 1f)
+                        .setUv(DIAMOND_UVS[i][0], DIAMOND_UVS[i][1])
+                        .setOverlay(OverlayTexture.NO_OVERLAY).setUv2(0xF0, 0xF0).setNormal(0, 0, 1);
+            }
+            ctx.pose().popPose();
+        }
+
+        public static void draw(MdShieldEntity entity, EffectDrawCtx ctx) {
+            if (entity.getStyle() == STYLE_DIAMOND) {
+                drawDiamond(entity, ctx);
+                return;
+            }
             // 旧 RenderMdShield：自转速度 lerp(0.8,2, ticks/30)，缩放 lerp(0.2,1, ticks/15)，alpha ticks/6
-            float ticks = entity.tickCount + partialTick;
-            float rotationSpeed = Mth.lerp(Math.min(ticks / 30f, 1f), 0.8f, 2f);
-            float rotation = rotationSpeed * (entity.tickCount + partialTick) * 0.05f * 20f;
+            float ticks = entity.tickCount + ctx.pt();
+            float speedT = Math.min(ticks / 30f, 1f);
+            float rotationSpeed = Mth.lerp(speedT, 0.8f, 2f);
+            // 1.12.2 RenderMdShield: rotation += rotationSpeed * dt（dt 为秒）
+            float rotation = rotationSpeed * ticks * 0.05f;
             rotation %= 360f;
             float size = SIZE * Mth.lerp(Math.min(ticks / 15f, 1f), 0.2f, 1f);
             float alpha = Math.min(ticks / 6f, 1f);
@@ -134,18 +186,18 @@ public class MdShieldEntity extends Entity {
 
             ResourceLocation tex = entity.getStyle() == STYLE_DIAMOND ? TEX_DIAMOND : TEX_MD;
 
-            poseStack.pushPose();
+            ctx.pose().pushPose();
             // 旧：rotate(-yawHead) → rotate(pitch) → rotate(rotation, Z)；公告牌中心即实体位置
-            poseStack.mulPose(new Quaternionf().rotationY(
+            ctx.pose().mulPose(new Quaternionf().rotationY(
                     (float) Math.toRadians(-entity.getYRot())));
-            poseStack.mulPose(new Quaternionf().rotationX(
+            ctx.pose().mulPose(new Quaternionf().rotationX(
                     (float) Math.toRadians(entity.getXRot())));
-            poseStack.mulPose(new Quaternionf().rotationZ(
+            ctx.pose().mulPose(new Quaternionf().rotationZ(
                     (float) Math.toRadians(rotation)));
-            poseStack.scale(size, size, 1);
+            ctx.pose().scale(size, size, 1);
 
-            Matrix4f matrix = poseStack.last().pose();
-            VertexConsumer vc = buffer.getBuffer(RenderType.entityTranslucentEmissive(tex));
+            Matrix4f matrix = ctx.pose().last().pose();
+            VertexConsumer vc = ctx.buffers().getBuffer(RenderType.entityTranslucentEmissive(tex));
             float half = 0.5f;
             vc.addVertex(matrix, -half, -half, 0).setColor(1f, 1f, 1f, alpha)
                     .setUv(0, 0).setOverlay(OverlayTexture.NO_OVERLAY).setUv2(0xF0, 0xF0).setNormal(0, 0, 1);
@@ -156,10 +208,14 @@ public class MdShieldEntity extends Entity {
             vc.addVertex(matrix, half, -half, 0).setColor(1f, 1f, 1f, alpha)
                     .setUv(1, 0).setOverlay(OverlayTexture.NO_OVERLAY).setUv2(0xF0, 0xF0).setNormal(0, 0, 1);
 
-            poseStack.popPose();
-            super.render(entity, yaw, partialTick, poseStack, buffer, packedLight);
+            ctx.pose().popPose();
         }
 
+
+        @Override
+        public void render(MdShieldEntity entity, float yaw, float partialTick,
+                           PoseStack poseStack, MultiBufferSource buffer, int packedLight) {
+        }
         @Override
         public ResourceLocation getTextureLocation(MdShieldEntity entity) {
             return entity.getStyle() == STYLE_DIAMOND ? TEX_DIAMOND : TEX_MD;

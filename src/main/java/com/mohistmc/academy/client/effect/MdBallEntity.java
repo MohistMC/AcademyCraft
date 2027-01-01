@@ -1,11 +1,14 @@
 package com.mohistmc.academy.client.effect;
 
+import com.mohistmc.academy.client.render.ACEffect;
+import com.mohistmc.academy.client.render.EffectDrawCtx;
+import com.mohistmc.academy.client.render.EffectDrawers;
+
 import com.mohistmc.academy.AcademyCraft;
 import com.mohistmc.academy.skill.ability.PassiveSkillHandler;
 import com.mohistmc.academy.world.AcademyEntities;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.EntityRenderer;
@@ -28,7 +31,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
-import org.joml.Quaternionf;
 
 import java.util.Random;
 
@@ -37,7 +39,7 @@ import java.util.Random;
  * 服务端 tick：跟随 spawner、life 倒计时；life-2 时执行命中回调（electron_bomb）。
  * 客户端渲染：glow + 核心 5 帧纹理，alpha/尺寸按旧 getAlpha/getSize 曲线。
  */
-public class MdBallEntity extends Entity {
+public class MdBallEntity extends Entity implements ACEffect {
 
     private static final EntityDataAccessor<Integer> SPAWNER_ID =
             SynchedEntityData.defineId(MdBallEntity.class, EntityDataSerializers.INT);
@@ -225,12 +227,26 @@ public class MdBallEntity extends Entity {
 
     // ==================== Renderer ====================
 
+    @Override
+    public boolean effectExpired(double now) {
+        return isRemoved() || (level().isClientSide() && tickCount >= getLife());
+    }
+
+    /** Client-only effect drawer registration, initialized by EffectDrawerInit. */
+    public static final class DrawerRegistration {
+        static {
+            EffectDrawers.register(MdBallEntity.class, (ent, ctx) ->
+                    Renderer.draw((MdBallEntity) ent, ctx));
+        }
+        public static void init() {}
+    }
+
     public static class Renderer extends EntityRenderer<MdBallEntity> {
 
         private static final ResourceLocation GLOW =
                 ResourceLocation.fromNamespaceAndPath(AcademyCraft.MODID, "textures/effects/mdball/glow.png");
 
-        private final ResourceLocation[] textures = new ResourceLocation[MAX_TEXTURES];
+        private static final ResourceLocation[] textures = new ResourceLocation[MAX_TEXTURES];
 
         public Renderer(EntityRendererProvider.Context context) {
             super(context);
@@ -240,10 +256,8 @@ public class MdBallEntity extends Entity {
             }
         }
 
-        @Override
-        public void render(MdBallEntity entity, float yaw, float partialTick,
-                           PoseStack poseStack, MultiBufferSource buffer, int packedLight) {
-            double timeSec = (entity.tickCount + partialTick) * 0.05;
+        public static void draw(MdBallEntity entity, EffectDrawCtx ctx) {
+            double timeSec = (entity.tickCount + ctx.pt()) * 0.05;
             float alpha = entity.getAlpha(timeSec);
             float size = entity.getSize(timeSec);
             if (alpha <= 0.01f || size <= 0.01f) return;
@@ -254,34 +268,31 @@ public class MdBallEntity extends Entity {
 
             Vec3 offset = entity.getRenderOffset(timeSec);
 
-            poseStack.pushPose();
-            poseStack.translate(offset.x, offset.y, offset.z);
-            // Billboard 对齐相机
-            Quaternionf camRot = Minecraft.getInstance().gameRenderer.getMainCamera().rotation();
-            poseStack.mulPose(camRot);
-            Matrix4f matrix = poseStack.last().pose();
+            ctx.pose().pushPose();
+            ctx.pose().translate(offset.x, offset.y, offset.z);
+            // EffectRenderStage 已左乘相机旋转矩阵，局部 billboard 直接绘制
+            Matrix4f matrix = ctx.pose().last().pose();
 
             RenderType type = RenderType.entityTranslucentEmissive(GLOW);
 
             // Glow
-            drawSprite(matrix, buffer.getBuffer(type), 0.7f * size,
+            drawSprite(matrix, ctx.buffers().getBuffer(type), 0.7f * size,
                     alpha * (0.3f + alphaWiggle * 0.7f), GLOW);
             // Core（不同纹理需要独立 RenderType buffer）
             ResourceLocation coreTex = textures[texID];
-            drawSprite(matrix, buffer.getBuffer(RenderType.entityTranslucentEmissive(coreTex)),
+            drawSprite(matrix, ctx.buffers().getBuffer(RenderType.entityTranslucentEmissive(coreTex)),
                     0.5f * size, alpha * (0.8f + 0.2f * alphaWiggle), coreTex);
 
-            poseStack.popPose();
-            super.render(entity, yaw, partialTick, poseStack, buffer, packedLight);
+            ctx.pose().popPose();
         }
 
-        private void drawSprite(Matrix4f matrix, VertexConsumer vc, float half, float alpha,
+        private static void drawSprite(Matrix4f matrix, VertexConsumer vc, float half, float alpha,
                                 ResourceLocation tex) {
             // 使用逐顶点 setUv；纹理切换通过切换 RenderType 实现——简化为共用 buffer 时需分两次
             addQuad(matrix, vc, half, alpha);
         }
 
-        private void addQuad(Matrix4f matrix, VertexConsumer vc, float half, float alpha) {
+        private static void addQuad(Matrix4f matrix, VertexConsumer vc, float half, float alpha) {
             vc.addVertex(matrix, -half, -half, 0).setColor(1f, 1f, 1f, alpha)
                     .setUv(0, 0).setOverlay(OverlayTexture.NO_OVERLAY).setUv2(0xF0, 0xF0).setNormal(0, 0, 1);
             vc.addVertex(matrix, -half, half, 0).setColor(1f, 1f, 1f, alpha)
@@ -292,6 +303,11 @@ public class MdBallEntity extends Entity {
                     .setUv(1, 0).setOverlay(OverlayTexture.NO_OVERLAY).setUv2(0xF0, 0xF0).setNormal(0, 0, 1);
         }
 
+
+        @Override
+        public void render(MdBallEntity entity, float yaw, float partialTick,
+                           PoseStack poseStack, MultiBufferSource buffer, int packedLight) {
+        }
         @Override
         public ResourceLocation getTextureLocation(MdBallEntity entity) {
             return GLOW;
