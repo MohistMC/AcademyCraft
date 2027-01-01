@@ -58,4 +58,12 @@ public class ElementList extends CGUIComponent {
     public void draw(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         // Rendering and clipping are handled by Widget.draw for the owner widget.
     }
+
+    /** Copies the empty list state; runtime rows are rebuilt after the copy is mounted. */
+    @Override
+    public ElementList copy() {
+        ElementList c = new ElementList();
+        copyShared(c);
+        return c;
+    }
 }

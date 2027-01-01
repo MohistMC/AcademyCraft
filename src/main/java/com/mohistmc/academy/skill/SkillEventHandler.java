@@ -2,12 +2,14 @@ package com.mohistmc.academy.skill;
 
 import com.mohistmc.academy.AcademyCraft;
 import com.mohistmc.academy.advancement.AcademyAchievements;
+import com.mohistmc.academy.config.ACConfig;
 import com.mohistmc.academy.network.LearnSkillPacket;
 import com.mohistmc.academy.network.SyncChargingStatePacket;
 import com.mohistmc.academy.skill.ability.vecmanip.PlasmaCannonEffect;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -104,6 +106,18 @@ public class SkillEventHandler {
 
             player.setData(AcademyAttachments.PLAYER_ABILITY, data);
         }
+    }
+
+    /** 1.12.2 ac.ability.calc_global.damage_scale：所有玩家技能伤害统一乘算。 */
+    @SubscribeEvent
+    public static void onSkillDamageScale(LivingIncomingDamageEvent event) {
+        if (event.getEntity().level().isClientSide()) return;
+        if (!(event.getSource().getEntity() instanceof ServerPlayer player)) return;
+        if (event.getAmount() > 9999) return; // 瞬杀/反射标记不受缩放
+        PlayerAbilityData data = player.getData(AcademyAttachments.PLAYER_ABILITY);
+        if (!data.hasAbility()) return;
+        float scale = (float) ACConfig.Server.damageMul();
+        if (Math.abs(scale - 1.0f) > 1e-6f) event.setAmount(event.getAmount() * scale);
     }
 
     @SubscribeEvent

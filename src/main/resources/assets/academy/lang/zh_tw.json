@@ -650,5 +650,8 @@
     "ac.command.aimp.maxout": "/aimp <player name> maxout: 將當前等級陞級進度設定為100%%。",
     "ac.command.aimp.nocomm": "該指令不存在。使用/aimp help以列出當前可用的所有指令。",
     "ac.command.aimp.nonecathint": "你還未學習能力！",
-    "ac.command.aimp.invalidnum": "§cInvalid number: %s."
+    "ac.command.aimp.invalidnum": "§cInvalid number: %s.",
+    "chat.academy.matrix.not_initialized": "§c矩陣尚未初始化",
+    "chat.academy.node.owner_only": "§c只有所有者可以修改節點配置",
+    "chat.academy.node.config_updated": "§a節點配置已更新"
 }

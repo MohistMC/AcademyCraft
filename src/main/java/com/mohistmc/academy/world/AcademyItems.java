@@ -1,6 +1,7 @@
 package com.mohistmc.academy.world;
 
 import com.mohistmc.academy.AcademyCraft;
+import com.mohistmc.academy.world.AcademyDataComponents;
 import com.mohistmc.academy.world.item.AppFreqTransmitter;
 import com.mohistmc.academy.world.item.AppMediaPlayer;
 import com.mohistmc.academy.world.item.AppSettings;
@@ -149,7 +150,7 @@ public class AcademyItems {
                 ).forEach(item -> {
                     if (item.get() == ENERGY_UNIT.get()) {
                         ItemStack empty_energy_unit = ENERGY_UNIT.get().getDefaultInstance();
-                        empty_energy_unit.setDamageValue(EnergyUnit.MAX_ENERGY);
+                        empty_energy_unit.set(AcademyDataComponents.ENERGY.get(), 0);
                         output.accept(empty_energy_unit);
                     }
                     if (item.get() == DEVELOPER_PORTABLE.get()) {

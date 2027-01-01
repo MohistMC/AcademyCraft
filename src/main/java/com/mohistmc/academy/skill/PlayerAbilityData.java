@@ -1,5 +1,6 @@
 package com.mohistmc.academy.skill;
 
+import com.mohistmc.academy.config.ACConfig;
 import com.mohistmc.academy.network.LearnSkillPacket;
 import com.mohistmc.academy.skill.develop.DevelopProgress;
 import com.mohistmc.academy.terminal.AppRegistry;
@@ -177,7 +178,7 @@ public class PlayerAbilityData {
 
     public void addOverload(float amount) {
         this.currentOverload = Math.min(currentOverload + amount, getMaxOverload());
-        this.untilOverloadRecover = OVERLOAD_RECOVER_COOLDOWN;
+        this.untilOverloadRecover = ACConfig.Server.overloadRecoverCooldown();
         if (currentOverload >= getMaxOverload()) {
             this.overloadFine = false;
             queueAchievement("ac_overload");
@@ -227,7 +228,7 @@ public class PlayerAbilityData {
 
     public void addProficiency(String skillId, float amount) {
         float current = skillProficiency.getOrDefault(skillId, 0.0f);
-        float next = Math.min(1.0f, current + amount);
+        float next = Math.min(1.0f, current + amount * ACConfig.Server.progIncrRate());
         skillProficiency.put(skillId, next);
         if (next >= 1.0f) queueAchievement("ac_exp_full");
     }
@@ -318,7 +319,7 @@ public class PlayerAbilityData {
         if (!canUseSkill(skill)) return;
         if (!isDevMode()) {
             currentCp -= skill.getBaseCpCost();
-            untilRecover = CP_RECOVER_COOLDOWN;
+            untilRecover = ACConfig.Server.cpRecoverCooldown();
             addOverload(skill.getBaseOverload());
         }
     }
@@ -333,7 +334,7 @@ public class PlayerAbilityData {
         if (currentCp < cp && !isDevMode()) return false;
         if (!isDevMode()) {
             currentCp -= cp;
-            untilRecover = CP_RECOVER_COOLDOWN;
+            untilRecover = ACConfig.Server.cpRecoverCooldown();
             addOverload(overload);
         }
         growFromUsage(overload, cp);
@@ -346,7 +347,7 @@ public class PlayerAbilityData {
     public void consumeForced(float overload, float cp) {
         if (!isDevMode()) {
             currentCp = Math.max(0f, currentCp - cp);
-            untilRecover = CP_RECOVER_COOLDOWN;
+            untilRecover = ACConfig.Server.cpRecoverCooldown();
             addOverload(overload);
         }
         growFromUsage(overload, cp);
@@ -354,8 +355,8 @@ public class PlayerAbilityData {
 
     /** 1.12.2 CPData.performInternal -> addMaxCP(cp) + addMaxOverload(overload). */
     private void growFromUsage(float overload, float cp) {
-        setAddMaxCp(addMaxCp + cp * MAX_CP_INCR_RATE);
-        float add = Math.clamp(overload * MAX_OVERLOAD_INCR_RATE, 0f, 10f);
+        setAddMaxCp(addMaxCp + cp * ACConfig.Server.maxCpIncrRate());
+        float add = Math.clamp(overload * ACConfig.Server.maxOverloadIncrRate(), 0f, 10f);
         setAddMaxOverload(addMaxOverload + add);
     }
 
@@ -518,7 +519,8 @@ public class PlayerAbilityData {
     public void tick() {
         if (hasAbility()) {
             if (untilRecover == 0) {
-                float recover = cpRegenRate * 0.0003f * maxCp * (1f + currentCp / maxCp);
+                float recover = cpRegenRate * ACConfig.Server.cpRecoverSpeed() * 0.0003f
+                        * maxCp * (1f + currentCp / maxCp);
                 currentCp = Math.min(currentCp + recover, getMaxCp());
             } else {
                 untilRecover--;
@@ -526,7 +528,8 @@ public class PlayerAbilityData {
 
             if (untilOverloadRecover == 0) {
                 float x = currentOverload / maxOverload / 2f;
-                float recover = Math.max(0.002f * maxOverload,
+                float recover = ACConfig.Server.overloadRecoverSpeed()
+                        * Math.max(0.002f * maxOverload,
                         0.007f * maxOverload * (1f - 0.5f * x));
                 currentOverload -= recover;
                 if (currentOverload <= 0) {

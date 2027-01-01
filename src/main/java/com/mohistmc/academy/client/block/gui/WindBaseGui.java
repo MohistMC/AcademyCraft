@@ -1,8 +1,9 @@
 package com.mohistmc.academy.client.block.gui;
 
-import cn.lambdalib2.cgui.Widget;
 import cn.lambdalib2.cgui.component.DrawTexture;
 import com.mohistmc.academy.client.gui.AcademyCGuiContainerScreen;
+import com.mohistmc.academy.client.ui.UiRef;
+import com.mohistmc.academy.client.ui.layout.PageWindbaseLayout;
 import com.mohistmc.academy.client.gui.MachineInfoArea;
 import com.mohistmc.academy.world.block.entity.WindGenBaseBlockEntity;
 import com.mohistmc.academy.world.menu.WindGenBaseMenu;
@@ -16,6 +17,7 @@ import net.neoforged.api.distmarker.OnlyIn;
 /** 1.12.2 GuiWindGenBase: tower completeness alpha + buffer histogram + altitude. */
 @OnlyIn(Dist.CLIENT)
 public class WindBaseGui extends AcademyCGuiContainerScreen<WindGenBaseMenu> {
+    private final PageWindbaseLayout layout = new PageWindbaseLayout();
 
     private MachineInfoArea infoArea;
 
@@ -25,7 +27,7 @@ public class WindBaseGui extends AcademyCGuiContainerScreen<WindGenBaseMenu> {
 
     @Override
     protected void initGui() {
-        loadContainerPages("guis/rework/page_windbase.xml");
+        loadContainerPages(layout);
         infoArea = new MachineInfoArea(183, 5,
                 List.of(MachineInfoArea.HistElement.of("gui.academy.common.hist.buffer", 0xFF25F7FF,
                         () -> {
@@ -62,18 +64,17 @@ public class WindBaseGui extends AcademyCGuiContainerScreen<WindGenBaseMenu> {
             case NO_TOP -> { mainAlpha = a0; middleAlpha = a2; }
             default -> { mainAlpha = a0; middleAlpha = a0; }
         }
-        setIconAlpha("main/ui_block/icon_base", a2);
-        setIconAlpha("main/ui_block/icon_middle", middleAlpha);
-        setIconAlpha("main/ui_block/icon_main", mainAlpha);
+        setIconAlpha(layout.mainUiBlockIconBaseTexture, a2);
+        setIconAlpha(layout.mainUiBlockIconMiddleTexture, middleAlpha);
+        setIconAlpha(layout.mainUiBlockIconMainTexture, mainAlpha);
 
         if (infoArea != null) {
             infoArea.setProperty(0, menu.pos == null ? "0" : String.valueOf(menu.pos.getY()));
         }
     }
 
-    private void setIconAlpha(String path, float alpha) {
-        Widget w = widget(path);
-        DrawTexture dt = w == null ? null : w.getComponent(DrawTexture.class);
+    private void setIconAlpha(UiRef.TextureRef ref, float alpha) {
+        DrawTexture dt = ref.component();
         if (dt != null) dt.color = (dt.color & 0x00FFFFFF) | ((int) Math.round(alpha * 255) << 24);
     }
 }

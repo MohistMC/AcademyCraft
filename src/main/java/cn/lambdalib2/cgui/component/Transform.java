@@ -38,4 +38,22 @@ public class Transform extends CGUIComponent {
         };
         return new double[]{rx, ry};
     }
+
+    @Override
+    public Transform copy() {
+        Transform c = new Transform();
+        copyShared(c);
+        c.width = width;
+        c.height = height;
+        c.x = x;
+        c.y = y;
+        c.pivotX = pivotX;
+        c.pivotY = pivotY;
+        c.scale = scale;
+        c.doesDraw = doesDraw;
+        c.doesListenKey = doesListenKey;
+        c.alignWidth = alignWidth;
+        c.alignHeight = alignHeight;
+        return c;
+    }
 }

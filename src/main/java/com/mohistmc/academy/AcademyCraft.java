@@ -5,6 +5,8 @@ import com.mohistmc.academy.crafting.AcademyRecipeSerializers;
 import com.mohistmc.academy.crafting.AcademyRecipeTypes;
 import com.mohistmc.academy.listener.ServerListener;
 import com.mohistmc.academy.network.CoinQtePacket;
+import com.mohistmc.academy.network.JetEngineFlightPacket;
+import com.mohistmc.academy.network.LoopSoundPacket;
 import com.mohistmc.academy.network.MdParticlePacket;
 import com.mohistmc.academy.network.MineDetectPacket;
 import com.mohistmc.academy.network.ConnectToNodePacket;
@@ -50,6 +52,7 @@ import com.mohistmc.academy.world.AcademyEntities;
 import com.mohistmc.academy.world.AcademyFluids;
 import com.mohistmc.academy.world.AcademyItems;
 import com.mohistmc.academy.world.AcademyMenus;
+import com.mohistmc.academy.world.AcademyDataComponents;
 import com.mohistmc.academy.world.AcademySounds;
 import com.mohistmc.academy.worldgen.AcademyFeatures;
 import com.mohistmc.academy.world.block.entity.AbilityInterfererBlockEntity;
@@ -82,6 +85,7 @@ public class AcademyCraft {
 
     public AcademyCraft(IEventBus modEventBus, ModContainer modContainer) {
 
+        AcademyDataComponents.register(modEventBus);
         AcademyMenus.MENUS.register(modEventBus);
         AcademyItems.ITEMS.register(modEventBus);
         AcademyItems.TABS.register(modEventBus);
@@ -316,6 +320,16 @@ public class AcademyCraft {
                 MdParticlePacket.TYPE,
                 MdParticlePacket.STREAM_CODEC,
                 MdParticlePacket::handle
+        );
+        registrar.playToClient(
+                JetEngineFlightPacket.TYPE,
+                JetEngineFlightPacket.STREAM_CODEC,
+                JetEngineFlightPacket::handle
+        );
+        registrar.playToClient(
+                LoopSoundPacket.TYPE,
+                LoopSoundPacket.STREAM_CODEC,
+                LoopSoundPacket::handle
         );
     }
 }

@@ -6,6 +6,7 @@ import cn.lambdalib2.cgui.component.TextBox;
 import cn.lambdalib2.cgui.component.Tint;
 import com.mohistmc.academy.AcademyCraft;
 import com.mohistmc.academy.client.gui.AcademyCGuiContainerScreen.NodeEntry;
+import com.mohistmc.academy.client.ui.layout.PageWirelessLayout;
 import com.mohistmc.academy.network.ConnectToNodePacket;
 import com.mohistmc.academy.network.DisconnectFromNodePacket;
 import com.mohistmc.academy.network.RequestNodesPacket;
@@ -33,14 +34,16 @@ public class WirelessPageView {
     private static final int VISIBLE_ROWS = 6;
 
     private final BlockPos machinePos;
+    private final PageWirelessLayout layout;
     private final Widget root;
     private int scroll = 0;
     private int pendingAuthIndex = -1;
     private String lastSignature = "";
 
-    public WirelessPageView(BlockPos machinePos, Widget root) {
+    public WirelessPageView(BlockPos machinePos, PageWirelessLayout layout) {
         this.machinePos = machinePos;
-        this.root = root;
+        this.layout = layout;
+        this.root = layout.main.widget();
         init();
     }
 
@@ -53,24 +56,21 @@ public class WirelessPageView {
     }
 
     public void setLogo(ResourceLocation texture) {
-        Widget logo = root.child("icon_logo");
-        DrawTexture dt = logo == null ? null : logo.getComponent(DrawTexture.class);
-        if (dt != null) dt.setTexture(texture);
+        layout.mainIconLogoTexture.texture(texture);
     }
 
     private void init() {
-        Widget template = root.getWidget("panel_wireless/zone_elementlist/element");
-        if (template != null) template.transform().doesDraw = false;
-        bind("panel_wireless/btn_arrowup", () -> {
+        layout.mainPanelWirelessZoneElementlistElement.visible(false);
+        layout.mainPanelWirelessBtnArrowup.onClick(() -> {
             scroll = Math.max(0, scroll - 1);
             lastSignature = "";
         });
-        bind("panel_wireless/btn_arrowdown", () -> {
+        layout.mainPanelWirelessBtnArrowdown.onClick(() -> {
             int maxScroll = Math.max(0, AcademyCGuiContainerScreen.getCachedNodes().size() - VISIBLE_ROWS);
             scroll = Math.min(maxScroll, scroll + 1);
             lastSignature = "";
         });
-        bind("panel_wireless/elem_connected/icon_connect", () -> {
+        layout.mainPanelWirelessElemConnectedIconConnect.onClick(() -> {
             if (machinePos != null) PacketDistributor.sendToServer(new DisconnectFromNodePacket(machinePos));
         });
     }
@@ -82,9 +82,9 @@ public class WirelessPageView {
         if (sig.equals(lastSignature)) return;
         lastSignature = sig;
 
-        Widget zone = root.getWidget("panel_wireless/zone_elementlist");
-        Widget template = root.getWidget("panel_wireless/zone_elementlist/element");
-        Widget connectedRow = root.getWidget("panel_wireless/elem_connected");
+        Widget zone = layout.mainPanelWirelessZoneElementlist.widget();
+        Widget template = layout.mainPanelWirelessZoneElementlistElement.widget();
+        Widget connectedRow = layout.mainPanelWirelessElemConnected.widget();
         if (zone == null || template == null) return;
 
         if (connectedRow != null) {

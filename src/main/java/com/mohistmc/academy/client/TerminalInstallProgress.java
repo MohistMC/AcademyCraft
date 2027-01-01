@@ -8,14 +8,13 @@ import cn.lambdalib2.cgui.WidgetContainer;
 import cn.lambdalib2.cgui.component.DrawTexture;
 import cn.lambdalib2.cgui.component.ProgressBar;
 import cn.lambdalib2.cgui.component.TextBox;
-import cn.lambdalib2.cgui.loader.CGUIDocument;
-import com.mohistmc.academy.AcademyCraft;
+import com.mohistmc.academy.client.ui.UiBuilder;
+import com.mohistmc.academy.client.ui.layout.TerminalInstallingLayout;
 import java.util.IdentityHashMap;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 
@@ -46,8 +45,9 @@ public class TerminalInstallProgress extends AuxGui {
         INSTANCE.startTime = System.currentTimeMillis();
         INSTANCE.gui = new CGui();
         INSTANCE.baseAlpha.clear();
-        WidgetContainer doc = CGUIDocument.read(
-                ResourceLocation.fromNamespaceAndPath(AcademyCraft.MODID, "guis/terminal_installing.xml"));
+        UiBuilder builder = new UiBuilder();
+        new TerminalInstallingLayout().build(builder);
+        WidgetContainer doc = builder.build();
         for (Widget w : doc.children.values()) {
             INSTANCE.gui.addWidget(w);
             INSTANCE.captureAlphas(w);

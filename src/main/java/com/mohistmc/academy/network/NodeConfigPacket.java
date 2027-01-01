@@ -41,7 +41,7 @@ public record NodeConfigPacket(BlockPos pos, Optional<String> name, Optional<Str
                 BlockEntity be = player.level().getBlockEntity(packet.pos());
                 if (be instanceof BaseNodeBlockEntity node) {
                     if (!node.isOwner(player)) {
-                        player.sendSystemMessage(Component.literal("§cOnly owner can modify node config"));
+                        player.sendSystemMessage(Component.translatable("chat.academy.node.owner_only"));
                         return;
                     }
                     packet.name().ifPresent(n -> {
@@ -51,7 +51,7 @@ public record NodeConfigPacket(BlockPos pos, Optional<String> name, Optional<Str
                     });
                     packet.password().ifPresent(node::setPassword);
                     node.setChanged();
-                    player.sendSystemMessage(Component.literal("§aNode config updated"));
+                    player.sendSystemMessage(Component.translatable("chat.academy.node.config_updated"));
                 }
             }
         });

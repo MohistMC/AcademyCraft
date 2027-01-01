@@ -9,14 +9,12 @@ import com.mohistmc.academy.energy.api.block.IWirelessReceiver;
 import com.mohistmc.academy.world.AcademyBlockEntities;
 import com.mohistmc.academy.world.AcademyFluids;
 import com.mohistmc.academy.world.AcademyItems;
-import com.mohistmc.academy.world.AcademySounds;
 import com.mohistmc.academy.world.block.ImagFusor;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.Level;
@@ -57,8 +55,6 @@ public class ImagFusorBlockEntity extends AcademyContainerBlockEntity implements
     private int syncCooldown = SYNC_TICKS;
     private ItemStack currentRecipeInput = ItemStack.EMPTY;
 
-    // Client-side loop sound cooldown.
-    private int soundCooldown = 0;
 
     public ImagFusorBlockEntity(BlockPos pos, BlockState state) {
         super(AcademyBlockEntities.IMAG_FUSOR.get(), pos, state);
@@ -83,7 +79,7 @@ public class ImagFusorBlockEntity extends AcademyContainerBlockEntity implements
         return isStillWorking();
     }
 
-    private boolean isStillWorking() {
+    public boolean isStillWorking() {
         if (currentRecipeInput.isEmpty()) return false;
         ItemStack input = getItems().get(INPUT_SLOT);
         return !input.isEmpty() && ItemStack.isSameItemSameComponents(input, currentRecipeInput);
@@ -128,10 +124,7 @@ public class ImagFusorBlockEntity extends AcademyContainerBlockEntity implements
     // ==================== Tick ====================
 
     public void tick(Level level, BlockPos pos, BlockState state) {
-        if (level.isClientSide) {
-            clientTick(level, pos, state);
-            return;
-        }
+        if (level.isClientSide) return;
 
         // --- 1.12.2 TileImagFusor.update ---
         if (!isStillWorking()) {
@@ -259,19 +252,6 @@ public class ImagFusorBlockEntity extends AcademyContainerBlockEntity implements
         }
         if (state.getValue(ImagFusor.FRAME) != frame) {
             level.setBlock(pos, state.setValue(ImagFusor.FRAME, frame), Block.UPDATE_CLIENTS);
-        }
-    }
-
-    /** Old TileImagFusor.updateSounds: loop machine.imag_fusor_work while actively working. */
-    private void clientTick(Level level, BlockPos pos, BlockState state) {
-        if (!isStillWorking()) {
-            soundCooldown = 0;
-            return;
-        }
-        if (--soundCooldown <= 0) {
-            soundCooldown = 19;
-            level.playLocalSound(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
-                    AcademySounds.MACHINE_IMAG_FUSOR_WORK.value(), SoundSource.BLOCKS, 0.6f, 1.0f, false);
         }
     }
 

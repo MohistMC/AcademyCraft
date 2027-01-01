@@ -19,4 +19,13 @@ public class Outline extends CGUIComponent {
         graphics.fill(0, 0, lineWidth, h, color);
         graphics.fill(w - lineWidth, 0, w, h, color);
     }
+
+    @Override
+    public Outline copy() {
+        Outline c = new Outline();
+        copyShared(c);
+        c.lineWidth = lineWidth;
+        c.color = color;
+        return c;
+    }
 }

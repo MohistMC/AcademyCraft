@@ -650,5 +650,8 @@
     "ac.command.aimp.maxout": "/aimp <player name> maxout:現在のレベルのアップグレード進度を100%%に設定します。",
     "ac.command.aimp.nocomm": "このコマンドがありません。/aimp help ですべでの使用可能のコマンドを一覧表示します。",
     "ac.command.aimp.nonecathint": "能力は習得されていません！",
-    "ac.command.aimp.invalidnum": "§cInvalid number: %s."
+    "ac.command.aimp.invalidnum": "§cInvalid number: %s.",
+    "chat.academy.matrix.not_initialized": "§cMatrix is not initialized yet",
+    "chat.academy.node.owner_only": "§cOnly owner can modify node config",
+    "chat.academy.node.config_updated": "§aNode config updated"
 }

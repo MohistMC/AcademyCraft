@@ -73,4 +73,22 @@ public class DrawTexture extends CGUIComponent {
         }
         graphics.setColor(1f, 1f, 1f, 1f);
     }
+
+    @Override
+    public DrawTexture copy() {
+        DrawTexture c = new DrawTexture();
+        copyShared(c);
+        c.texture = texture;
+        c.color = color;
+        c.writeDepth = writeDepth;
+        c.doesUseUV = doesUseUV;
+        c.u = u;
+        c.v = v;
+        c.texWidth = texWidth;
+        c.texHeight = texHeight;
+        c.uWidth = uWidth;
+        c.vHeight = vHeight;
+        c.depthTestMode = depthTestMode;
+        return c;
+    }
 }

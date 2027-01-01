@@ -5,7 +5,6 @@ import cn.lambdalib2.cgui.component.DragBar;
 import cn.lambdalib2.cgui.component.ElementList;
 import cn.lambdalib2.cgui.component.TextBox;
 import cn.lambdalib2.cgui.component.Transform;
-import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -77,15 +76,9 @@ public class Widget {
         }
         for (CGUIComponent c : components) {
             if (c instanceof Transform) continue;
-            try {
-                CGUIComponent cc = c.getClass().getDeclaredConstructor().newInstance();
-                for (Field f : c.getClass().getFields()) {
-                    f.set(cc, f.get(c));
-                }
-                cc.widget = copy;
-                copy.components.add(cc);
-            } catch (ReflectiveOperationException ignored) {
-            }
+            CGUIComponent cc = c.copy();
+            cc.widget = copy;
+            copy.components.add(cc);
         }
         for (Widget child : children.values()) copy.addWidget(child.copy());
         return copy;
@@ -196,7 +189,7 @@ public class Widget {
         if (frameHandler != null) frameHandler.accept(this);
 
         // 1.12.2 draws the DragBar thumb above its sibling track background even when
-        // the XML lists the thumb first (tutorial.xml: scroll_2 before scroll_1).
+        // the layout lists the thumb first (tutorial: scroll_2 before scroll_1).
         List<Widget> ordered = new ArrayList<>(children.values());
         ordered.sort(Comparator.comparingInt(w -> w.getComponent(DragBar.class) != null ? 1 : 0));
         boolean clip = getComponent(ElementList.class) != null && t.width > 0 && t.height > 0;

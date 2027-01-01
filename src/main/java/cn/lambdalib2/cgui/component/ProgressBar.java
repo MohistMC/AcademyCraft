@@ -48,4 +48,17 @@ public class ProgressBar extends CGUIComponent {
                     (int) Math.round(getRatio() * 100) + "%", 2, 2, 0xFFFFFFFF, false);
         }
     }
+
+    @Override
+    public ProgressBar copy() {
+        ProgressBar c = new ProgressBar();
+        copyShared(c);
+        c.lower = lower;
+        c.upper = upper;
+        c.dir = dir;
+        c.illustrating = illustrating;
+        c.progress = progress;
+        c.color = color;
+        return c;
+    }
 }

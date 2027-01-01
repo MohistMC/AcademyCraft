@@ -68,9 +68,8 @@ public class MetalFomer extends Block implements EntityBlock {
     @Override
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
         return (lvl, pos, st, be) -> {
-            if (be instanceof MetalFomerBlockEntity mfbe) {
-                if (lvl.isClientSide) mfbe.clientTick(lvl, pos);
-                else mfbe.serverTick();
+            if (be instanceof MetalFomerBlockEntity mfbe && !lvl.isClientSide) {
+                mfbe.serverTick();
             }
         };
     }

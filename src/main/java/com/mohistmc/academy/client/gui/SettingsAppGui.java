@@ -6,6 +6,7 @@ import cn.lambdalib2.cgui.component.DrawTexture;
 import cn.lambdalib2.cgui.component.ElementList;
 import cn.lambdalib2.cgui.component.TextBox;
 import com.mohistmc.academy.client.KeyInputHandler;
+import com.mohistmc.academy.client.ui.layout.SettingsLayout;
 import com.mohistmc.academy.config.ClientSettings;
 import com.mojang.blaze3d.platform.InputConstants;
 import java.util.ArrayList;
@@ -40,6 +41,7 @@ public class SettingsAppGui extends AcademyCGuiScreen {
         }
     }
 
+    private final SettingsLayout layout = new SettingsLayout();
     private final List<KeyRow> keyRows = new ArrayList<>();
     private KeyRow editing;
     private ElementList elementList;
@@ -51,15 +53,12 @@ public class SettingsAppGui extends AcademyCGuiScreen {
 
     @Override
     protected void initGui() {
-        loadGui("guis/settings.xml");
-        Widget main = widget("main");
-        Widget area = widget("main/area");
-        Widget tCheckbox = widget("t_checkbox");
-        Widget tCathead = widget("t_cathead");
-        Widget tKey = widget("t_key");
-        Widget tCallback = widget("t_callback");
-        if (main == null || area == null || tCheckbox == null || tCathead == null
-                || tKey == null || tCallback == null) return;
+        installLayout(layout);
+        Widget area = layout.mainArea.widget();
+        Widget tCheckbox = layout.tCheckbox.widget();
+        Widget tCathead = layout.tCathead.widget();
+        Widget tKey = layout.tKey.widget();
+        Widget tCallback = layout.tCallback.widget();
         // Templates stay out of the live widget tree, exactly like 1.12.2 document.getWidget("main").copy().
         gui.root.removeWidget("t_checkbox");
         gui.root.removeWidget("t_cathead");
@@ -95,12 +94,9 @@ public class SettingsAppGui extends AcademyCGuiScreen {
         addCallbackRow(tCallback, "edit_ui", () -> Minecraft.getInstance().setScreen(new HudLayoutGui()));
         addPlaceholder();
 
-        Widget barWidget = widget("main/scrollbar");
-        if (barWidget != null) {
-            scrollBar = barWidget.getComponent(DragBar.class);
-            if (scrollBar != null) {
-                barWidget.listenDrag((mx, my) -> syncScroll());
-            }
+        scrollBar = layout.mainScrollbarDragBar.component();
+        if (scrollBar != null) {
+            layout.mainScrollbar.onDrag((mx, my) -> syncScroll());
         }
         syncScroll();
     }

@@ -3,6 +3,7 @@ package com.mohistmc.academy.client.gui;
 import cn.lambdalib2.cgui.Widget;
 import cn.lambdalib2.cgui.component.TextBox;
 import com.mohistmc.academy.AcademyCraft;
+import com.mohistmc.academy.client.ui.layout.AboutLayout;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
@@ -20,6 +21,7 @@ import net.neoforged.api.distmarker.OnlyIn;
 @OnlyIn(Dist.CLIENT)
 public class TextResourceGui extends AcademyCGuiScreen {
 
+    private final AboutLayout layout = new AboutLayout();
     private final String resourcePath;
     private final List<String> lines = new ArrayList<>();
     private int scroll = 0;
@@ -31,7 +33,7 @@ public class TextResourceGui extends AcademyCGuiScreen {
 
     @Override
     protected void initGui() {
-        loadGui("guis/about.xml");
+        installLayout(layout);
         lines.clear();
         ResourceLocation id = ResourceLocation.fromNamespaceAndPath(AcademyCraft.MODID, resourcePath);
         var resOpt = Minecraft.getInstance().getResourceManager().getResource(id);
@@ -50,7 +52,7 @@ public class TextResourceGui extends AcademyCGuiScreen {
     }
 
     private void rebuildLines() {
-        Widget area = widget("main/area/scroll_area");
+        Widget area = layout.mainAreaScrollArea.widget();
         if (area == null) return;
         area.clearWidgets();
         for (int i = 0; i < Math.min(lines.size(), 24); i++) {

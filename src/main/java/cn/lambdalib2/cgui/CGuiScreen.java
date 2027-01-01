@@ -110,7 +110,7 @@ public abstract class CGuiScreen extends Screen {
             originX = centerGui ? (int) ((this.width - canvasW * uiScale) / 2 - minX * uiScale) : 0;
             originY = centerGui ? (int) ((this.height - canvasH * uiScale) / 2 - minY * uiScale) : 0;
         } else {
-            // Zero-size root (e.g. loctele_new.xml root 0x0 scale=0.24): center on screen.
+            // Zero-size root (e.g. loctele_new layout root 0x0 scale=0.24): center on screen.
             uiScale = fullscreenFit ? (float) (this.width / 480.0) : (float) rootScale;
             originX = centerGui ? this.width / 2 : 0;
             originY = centerGui ? this.height / 2 : 0;

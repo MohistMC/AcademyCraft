@@ -1,5 +1,6 @@
 package com.mohistmc.academy.skill.ability.electromaster;
 
+import com.mohistmc.academy.network.LoopSoundPacket;
 import com.mohistmc.academy.client.effect.ElectroArcEntity;
 import com.mohistmc.academy.network.IntensifyBlendPacket;
 import com.mohistmc.academy.skill.ChargingSkillEffect;
@@ -78,7 +79,7 @@ public class BodyIntensifyEffect implements ChargingSkillEffect {
         state.overload = data.getCurrentOverload();
         STATES.put(player.getUUID(), state);
 
-        AcademySounds.playSound(player, AcademySounds.EM_INTENSIFY_LOOP, 1.0f, 1.0f);
+        LoopSoundPacket.startOnEntity(player, "em.intensify_loop", 1.0f);
     }
 
     @Override
@@ -87,16 +88,15 @@ public class BodyIntensifyEffect implements ChargingSkillEffect {
         if (state == null) return false;
 
         data.keepOverload(state.overload);
-        if (ticks % 20 == 0) {
-            AcademySounds.playSound(player, AcademySounds.EM_INTENSIFY_LOOP, 1.0f, 1.0f);
-        }
 
         if (ticks <= MAX_TICKS && !data.consume(0, state.consumption)) {
             STATES.remove(player.getUUID());
+            LoopSoundPacket.stopOnEntity(player, "em.intensify_loop");
             return false;
         }
         if (ticks >= MAX_TOLERANT_TICKS) {
             STATES.remove(player.getUUID());
+            LoopSoundPacket.stopOnEntity(player, "em.intensify_loop");
             return false;
         }
         return true;
@@ -105,6 +105,7 @@ public class BodyIntensifyEffect implements ChargingSkillEffect {
     @Override
     public void onChargingRelease(ServerPlayer player, PlayerAbilityData data, int ticks) {
         STATES.remove(player.getUUID());
+        LoopSoundPacket.stopOnEntity(player, "em.intensify_loop");
         if (ticks < MIN_TICKS) {
             sendBlend(player, false);
             return;
@@ -161,6 +162,7 @@ public class BodyIntensifyEffect implements ChargingSkillEffect {
     @Override
     public void onChargingAbort(ServerPlayer player, PlayerAbilityData data) {
         STATES.remove(player.getUUID());
+        LoopSoundPacket.stopOnEntity(player, "em.intensify_loop");
         sendBlend(player, false);
     }
 

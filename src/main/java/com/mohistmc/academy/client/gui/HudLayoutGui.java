@@ -2,6 +2,7 @@ package com.mohistmc.academy.client.gui;
 
 import cn.lambdalib2.cgui.Widget;
 import cn.lambdalib2.cgui.component.TextBox;
+import com.mohistmc.academy.client.ui.layout.UiEditLayout;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.neoforged.api.distmarker.Dist;
@@ -11,6 +12,8 @@ import net.neoforged.api.distmarker.OnlyIn;
 @OnlyIn(Dist.CLIENT)
 public class HudLayoutGui extends AcademyCGuiScreen {
 
+    private final UiEditLayout layout = new UiEditLayout();
+
     public HudLayoutGui() {
         super(Component.translatable("gui.academy.hud.title"));
         returnToTerminalOnEsc();
@@ -18,17 +21,16 @@ public class HudLayoutGui extends AcademyCGuiScreen {
 
     @Override
     protected void initGui() {
-        loadGui("guis/ui_edit.xml");
-        Widget body = widget("main/body");
-        Widget template = widget("main/body/template");
-        if (body == null || template == null) return;
+        installLayout(layout);
+        Widget body = layout.mainBody.widget();
+        Widget template = layout.mainBodyTemplate.widget();
         template.transform().doesDraw = false;
 
-        setText("main/header", Component.translatable("gui.academy.hud.title").getString());
-        setText("editbox/text_x", "X-");
-        setText("editbox/text_y", "Y-");
-        setText("editbox/edit_x", "X+");
-        setText("editbox/edit_y", "Y+");
+        layout.mainHeaderText.content(Component.translatable("gui.academy.hud.title").getString());
+        layout.editboxTextXText.content("X-");
+        layout.editboxTextYText.content("Y-");
+        layout.editboxEditXText.content("X+");
+        layout.editboxEditYText.content("Y+");
 
         final String[] selected = {HudLayoutConfig.ELEMENTS[0]};
         int y = 0;
@@ -58,11 +60,11 @@ public class HudLayoutGui extends AcademyCGuiScreen {
             y += 28;
         }
 
-        bind("editbox/text_x", () -> shift(selected[0], -10, 0));
-        bind("editbox/edit_x", () -> shift(selected[0], 10, 0));
-        bind("editbox/text_y", () -> shift(selected[0], 0, -10));
-        bind("editbox/edit_y", () -> shift(selected[0], 0, 10));
-        bind("main/header", this::backToTerminal);
+        layout.editboxTextX.onClick(() -> shift(selected[0], -10, 0));
+        layout.editboxEditX.onClick(() -> shift(selected[0], 10, 0));
+        layout.editboxTextY.onClick(() -> shift(selected[0], 0, -10));
+        layout.editboxEditY.onClick(() -> shift(selected[0], 0, 10));
+        layout.mainHeader.onClick(this::backToTerminal);
     }
 
     private void shift(String id, int dx, int dy) {

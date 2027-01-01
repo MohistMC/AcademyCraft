@@ -5,6 +5,7 @@ import cn.lambdalib2.cgui.component.DrawTexture;
 import cn.lambdalib2.cgui.component.TextBox;
 import com.mohistmc.academy.AcademyCraft;
 import com.mohistmc.academy.client.gui.AcademyCGuiContainerScreen;
+import com.mohistmc.academy.client.ui.layout.PageInterfereLayout;
 import com.mohistmc.academy.client.gui.MachineInfoArea;
 import com.mohistmc.academy.network.InterfererConfigPacket;
 import com.mohistmc.academy.world.block.entity.AbilityInterfererBlockEntity;
@@ -31,6 +32,7 @@ public class AbilityInterfererGui extends AcademyCGuiContainerScreen<AbilityInte
     private static final ResourceLocation BUTTON_OFF = ResourceLocation.fromNamespaceAndPath(
             AcademyCraft.MODID, "textures/guis/button/button_switch_off.png");
 
+    private final PageInterfereLayout layout = new PageInterfereLayout();
     private MachineInfoArea infoArea;
     private final List<String> whitelist = new ArrayList<>();
     private String selected = null;
@@ -43,15 +45,15 @@ public class AbilityInterfererGui extends AcademyCGuiContainerScreen<AbilityInte
 
     @Override
     protected void initGui() {
-        loadContainerPages("guis/rework/page_interfere.xml");
+        loadContainerPages(layout);
         AbilityInterfererBlockEntity be = interferer();
         if (be == null) return;
 
-        Widget template = widget("machine_page/panel_whitelist/zone_whitelist/element");
+        Widget template = layout.mainPanelWhitelistZoneWhitelistElement.widget();
         if (template != null) template.transform().doesDraw = false;
-        bind("machine_page/panel_whitelist/btn_up", () -> moveSelected(be, -1));
-        bind("machine_page/panel_whitelist/btn_down", () -> moveSelected(be, 1));
-        bind("machine_page/panel_whitelist/btn_remove", () -> {
+        layout.mainPanelWhitelistBtnUp.onClick( () -> moveSelected(be, -1));
+        layout.mainPanelWhitelistBtnDown.onClick( () -> moveSelected(be, 1));
+        layout.mainPanelWhitelistBtnRemove.onClick( () -> {
             if (selected == null || selected.isEmpty()) return;
             Set<String> next = new LinkedHashSet<>(whitelist);
             next.remove(selected);
@@ -59,7 +61,7 @@ public class AbilityInterfererGui extends AcademyCGuiContainerScreen<AbilityInte
             sendConfig(be.isEnabled(), be.getRange(), next);
             lastWhitelistKey = "";
         });
-        bind("machine_page/panel_whitelist/btn_add", () -> addInputBox());
+        layout.mainPanelWhitelistBtnAdd.onClick( () -> addInputBox());
 
         infoArea = new MachineInfoArea(183, 5, List.of(
                 MachineInfoArea.HistElement.of("gui.academy.common.hist.energy", 0xFF25C4FF,
@@ -90,26 +92,24 @@ public class AbilityInterfererGui extends AcademyCGuiContainerScreen<AbilityInte
         if (be == null) return;
 
         // 1.12.2 GuiAbilityInterferer: switch texture + brightness (1.0 / 0.6).
-        Widget sw = widget("machine_page/panel_config/element_switch/element_btn_switch");
-        DrawTexture swTex = sw == null ? null : sw.getComponent(DrawTexture.class);
+        DrawTexture swTex = layout.mainPanelConfigElementSwitchElementBtnSwitchTexture.component();
         if (swTex != null) {
             swTex.setTexture(be.isEnabled() ? BUTTON_ON : BUTTON_OFF);
             int lum = be.isEnabled() ? 255 : 153;
             swTex.color = (swTex.color & 0xFF000000) | (lum << 16) | (lum << 8) | lum;
         }
-        setText("machine_page/panel_config/element_switch/element_name",
+        layout.mainPanelConfigElementSwitchElementNameText.content(
                 Component.translatable("gui.academy.interferer.status",
                         Component.translatable(be.isEnabled()
                                 ? "gui.academy.interferer.on" : "gui.academy.interferer.off").getString()).getString());
-        setText("machine_page/panel_config/element_range/element_text_range", String.valueOf(be.getRange()));
-        setText("machine_page/panel_config/element_name",
-                Component.translatable("gui.academy.interferer.energy", be.getEnergy()).getString());
-        bind("machine_page/panel_config/element_switch/element_btn_switch",
+        layout.mainPanelConfigElementRangeElementTextRangeText.content(String.valueOf(be.getRange()));
+        
+        layout.mainPanelConfigElementSwitchElementBtnSwitch.onClick(
                 () -> sendConfig(be.isEnabled(), be.getRange(), be.getWhitelist(), !be.isEnabled()));
-        bind("machine_page/panel_config/element_range/element_btn_left",
+        layout.mainPanelConfigElementRangeElementBtnLeft.onClick(
                 () -> sendConfig(be.isEnabled(), Math.max(AbilityInterfererBlockEntity.MIN_RANGE,
                         be.getRange() - 10), be.getWhitelist()));
-        bind("machine_page/panel_config/element_range/element_btn_right",
+        layout.mainPanelConfigElementRangeElementBtnRight.onClick(
                 () -> sendConfig(be.isEnabled(), Math.min(AbilityInterfererBlockEntity.MAX_RANGE,
                         be.getRange() + 10), be.getWhitelist()));
 
@@ -119,13 +119,13 @@ public class AbilityInterfererGui extends AcademyCGuiContainerScreen<AbilityInte
         whitelist.clear();
         whitelist.addAll(be.getWhitelist());
         rebuildList();
-        setText("machine_page/panel_whitelist/zone_whitelist/element/element_name",
+        layout.mainPanelWhitelistZoneWhitelistElementElementNameText.content(
                 String.join(", ", whitelist));
     }
 
     private void rebuildList() {
-        Widget zone = widget("machine_page/panel_whitelist/zone_whitelist");
-        Widget template = widget("machine_page/panel_whitelist/zone_whitelist/element");
+        Widget zone = layout.mainPanelWhitelistZoneWhitelist.widget();
+        Widget template = layout.mainPanelWhitelistZoneWhitelistElement.widget();
         if (zone == null || template == null) return;
         for (String key : List.copyOf(zone.children.keySet())) {
             if (key.startsWith("whitelist_row_")) zone.removeWidget(key);
@@ -169,7 +169,7 @@ public class AbilityInterfererGui extends AcademyCGuiContainerScreen<AbilityInte
     }
 
     private void addInputBox() {
-        Widget panel = widget("machine_page/panel_whitelist");
+        Widget panel = layout.mainPanelWhitelist.widget();
         if (panel == null) return;
         Widget old = panel.child("whitelist_add_box");
         if (old != null) panel.removeWidget("whitelist_add_box");

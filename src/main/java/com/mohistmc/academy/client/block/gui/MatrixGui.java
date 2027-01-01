@@ -5,6 +5,7 @@ import cn.lambdalib2.cgui.component.DrawTexture;
 import cn.lambdalib2.cgui.component.TextBox;
 import com.mohistmc.academy.AcademyCraft;
 import com.mohistmc.academy.client.gui.AcademyCGuiContainerScreen;
+import com.mohistmc.academy.client.ui.layout.PageInvLayout;
 import com.mohistmc.academy.client.gui.MachineInfoArea;
 import com.mohistmc.academy.network.InitMatrixPacket;
 import com.mohistmc.academy.network.MatrixConfigPacket;
@@ -28,6 +29,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
  */
 @OnlyIn(Dist.CLIENT)
 public class MatrixGui extends AcademyCGuiContainerScreen<MatrixMenu> {
+    private final PageInvLayout layout = new PageInvLayout();
 
     private static final ResourceLocation UI_MATRIX = ResourceLocation.fromNamespaceAndPath(
             AcademyCraft.MODID, "textures/guis/ui/ui_matrix.png");
@@ -42,8 +44,8 @@ public class MatrixGui extends AcademyCGuiContainerScreen<MatrixMenu> {
 
     @Override
     protected void initGui() {
-        loadMachineGui("guis/rework/page_inv.xml");
-        Widget block = widget("main/ui_block");
+        loadMachineGui(layout);
+        Widget block = layout.mainUiBlock.widget();
         if (block != null) {
             DrawTexture dt = block.getComponent(DrawTexture.class);
             if (dt != null) dt.setTexture(UI_MATRIX);

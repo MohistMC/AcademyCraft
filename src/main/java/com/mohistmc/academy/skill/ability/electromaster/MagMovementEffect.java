@@ -1,11 +1,11 @@
 package com.mohistmc.academy.skill.ability.electromaster;
 
+import com.mohistmc.academy.network.LoopSoundPacket;
 import com.mohistmc.academy.client.effect.ArcPatterns;
 import com.mohistmc.academy.client.effect.ElectroArcEntity;
 import com.mohistmc.academy.skill.ChargingSkillEffect;
 import com.mohistmc.academy.skill.PlayerAbilityData;
 import com.mohistmc.academy.world.AcademyEntities;
-import com.mohistmc.academy.world.AcademySounds;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -142,7 +142,7 @@ public class MagMovementEffect implements ChargingSkillEffect {
             level.addFreshEntity(arc);
             state.arc = arc;
             updateArc(player, state);
-            AcademySounds.playSound(player, AcademySounds.EM_MOVE_LOOP, 0.5f, 1.0f);
+            LoopSoundPacket.startOnEntity(player, "em.move_loop", 0.5f);
         }
     }
 
@@ -174,9 +174,6 @@ public class MagMovementEffect implements ChargingSkillEffect {
             state.target.tick();
             applyMotion(player, state);
             updateArc(player, state);
-            if (ticks % 20 == 0) {
-                AcademySounds.playSound(player, AcademySounds.EM_MOVE_LOOP, 0.5f, 1.0f);
-            }
         }
 
         if ((state.target != null && !state.target.alive()) || !data.consume(0, state.cp)) {
@@ -244,6 +241,7 @@ public class MagMovementEffect implements ChargingSkillEffect {
 
     private void finish(ServerPlayer player, PlayerAbilityData data) {
         MoveState state = STATES.remove(player.getUUID());
+        LoopSoundPacket.stopOnEntity(player, "em.move_loop");
         if (state == null) return;
 
         if (state.arc != null) state.arc.discard();

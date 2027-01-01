@@ -5,6 +5,7 @@ import cn.lambdalib2.cgui.component.DragBar;
 import cn.lambdalib2.cgui.component.DrawTexture;
 import cn.lambdalib2.cgui.component.TextBox;
 import com.mohistmc.academy.AcademyCraft;
+import com.mohistmc.academy.client.ui.layout.AboutLayout;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
@@ -76,6 +77,7 @@ public class AboutAppGui extends AcademyCGuiScreen {
         }
     }
 
+    private final AboutLayout layout = new AboutLayout();
     private final List<TextItem> credits = new ArrayList<>();
     private final List<TextItem> donate = new ArrayList<>();
     private Tab tab = Tab.CREDITS;
@@ -93,14 +95,13 @@ public class AboutAppGui extends AcademyCGuiScreen {
     @Override
     protected void initGui() {
         initTexts();
-        loadGui("guis/about.xml");
-        btnCredits = widget("main/area/btn_credits");
-        btnDonate = widget("main/area/btn_donate");
-        scrollArea = widget("main/area/scroll_area");
-        Widget bar = widget("main/area/drag_bar");
-        dragBar = bar == null ? null : bar.getComponent(DragBar.class);
-        if (btnCredits != null) btnCredits.listenClick(() -> setTab(Tab.CREDITS));
-        if (btnDonate != null) btnDonate.listenClick(() -> setTab(Tab.DONATE));
+        installLayout(layout);
+        btnCredits = layout.mainAreaBtnCredits.widget();
+        btnDonate = layout.mainAreaBtnDonate.widget();
+        scrollArea = layout.mainAreaScrollArea.widget();
+        dragBar = layout.mainAreaDragBarDragBar.component();
+        layout.mainAreaBtnCredits.onClick(() -> setTab(Tab.CREDITS));
+        layout.mainAreaBtnDonate.onClick(() -> setTab(Tab.DONATE));
         setTab(Tab.CREDITS);
     }
 

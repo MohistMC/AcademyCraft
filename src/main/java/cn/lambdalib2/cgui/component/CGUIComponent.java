@@ -21,4 +21,17 @@ public abstract class CGUIComponent {
 
     /** Draws this component in widget-local coordinates. */
     public void draw(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {}
+
+    /** Explicit deep copy (replaces reflection in Widget.copy). */
+    public CGUIComponent copy() {
+        CGUIComponent c = new CGUIComponent() {};
+        copyShared(c);
+        return c;
+    }
+
+    protected final void copyShared(CGUIComponent dst) {
+        dst.enabled = enabled;
+        dst.zLevel = zLevel;
+        dst.widget = widget;
+    }
 }

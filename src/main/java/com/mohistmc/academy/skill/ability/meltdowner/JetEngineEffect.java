@@ -4,6 +4,7 @@ import cn.lambdalib2.util.RandUtils;
 import com.mohistmc.academy.AcademyCraft;
 import com.mohistmc.academy.client.effect.MdShieldEntity;
 import com.mohistmc.academy.client.effect.RippleMarkEntity;
+import com.mohistmc.academy.network.JetEngineFlightPacket;
 import com.mohistmc.academy.network.MdParticleEmitter;
 import com.mohistmc.academy.skill.ChargingSkillEffect;
 import com.mohistmc.academy.skill.PlayerAbilityData;
@@ -17,6 +18,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 import java.util.ArrayList;
@@ -168,7 +170,8 @@ public class JetEngineEffect implements ChargingSkillEffect {
         level.addFreshEntity(shield);
         flight.shield = shield;
 
-        // 旧 isLocal → setPlayerWalkSpeed(0.07f)（触发期间），结束后恢复（近似略过）
+        // 旧 isLocal → capabilities.setPlayerWalkSpeed(0.07f)（触发期间），结束恢复 0.1f
+        PacketDistributor.sendToPlayer(player, new JetEngineFlightPacket(true));
         player.hurtMarked = true;
         data.syncTo(player);
     }
@@ -226,6 +229,9 @@ public class JetEngineEffect implements ChargingSkillEffect {
             } else {
                 FLIGHTS.remove(entry.getKey());
                 if (flight.shield != null) flight.shield.discard();
+                if (level.getEntity(entry.getKey()) instanceof ServerPlayer offline) {
+                    PacketDistributor.sendToPlayer(offline, new JetEngineFlightPacket(false));
+                }
             }
         }
     }
@@ -233,6 +239,7 @@ public class JetEngineEffect implements ChargingSkillEffect {
     private static void endFlight(ServerPlayer player, JEFlight flight) {
         FLIGHTS.remove(player.getUUID());
         if (flight.shield != null) flight.shield.discard();
+        PacketDistributor.sendToPlayer(player, new JetEngineFlightPacket(false));
     }
 
     /** 推进所有进行中的飞行（旧 MSG_TICK 服务端触发逻辑）。 */

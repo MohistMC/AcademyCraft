@@ -6,6 +6,7 @@ import cn.lambdalib2.cgui.component.DrawTexture;
 import cn.lambdalib2.cgui.component.TextBox;
 import cn.lambdalib2.cgui.component.Tint;
 import com.mohistmc.academy.AcademyCraft;
+import com.mohistmc.academy.client.ui.layout.PresetEditLayout;
 import com.mohistmc.academy.network.SetSkillSlotPacket;
 import com.mohistmc.academy.skill.AcademyAttachments;
 import com.mohistmc.academy.skill.PlayerAbilityData;
@@ -62,6 +63,7 @@ public class SkillSlotGui extends AcademyCGuiScreen {
     private static final ResourceLocation GLOW_LU = res("textures/guis/glow_lu.png");
     private static final ResourceLocation GLOW_LD = res("textures/guis/glow_ld.png");
 
+    private final PresetEditLayout layout = new PresetEditLayout();
     private final Widget[] pages = new Widget[PlayerAbilityData.PRESET_COUNT];
     private final int[] pageAlpha = new int[PlayerAbilityData.PRESET_COUNT];
 
@@ -110,8 +112,8 @@ public class SkillSlotGui extends AcademyCGuiScreen {
     @Override
     protected void initGui() {
         screenSpaceRoot = true;
-        loadGui("guis/preset_edit.xml");
-        template = gui.getWidget("template");
+        installLayout(layout);
+        template = layout.template.widget();
         if (template == null) return;
         gui.root.removeWidget("template");
 

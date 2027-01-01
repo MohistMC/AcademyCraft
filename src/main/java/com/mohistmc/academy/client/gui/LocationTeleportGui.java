@@ -2,6 +2,7 @@ package com.mohistmc.academy.client.gui;
 
 import cn.lambdalib2.cgui.Widget;
 import cn.lambdalib2.cgui.component.TextBox;
+import com.mohistmc.academy.client.ui.layout.LocteleNewLayout;
 import com.mohistmc.academy.network.LocTeleportActionPacket;
 import com.mohistmc.academy.skill.AcademyAttachments;
 import com.mohistmc.academy.skill.PlayerAbilityData;
@@ -17,7 +18,9 @@ import net.neoforged.neoforge.network.PacketDistributor;
 @OnlyIn(Dist.CLIENT)
 public class LocationTeleportGui extends AcademyCGuiScreen {
 
+    private final LocteleNewLayout layout = new LocteleNewLayout();
     private String inputName = "";
+    private Widget inputWidget;
 
     public LocationTeleportGui() {
         super(Component.translatable("gui.academy.loctele.title"));
@@ -25,12 +28,11 @@ public class LocationTeleportGui extends AcademyCGuiScreen {
 
     @Override
     protected void initGui() {
-        loadGui("guis/loctele_new.xml");
-        Widget root = widget("root");
-        Widget list = widget("root/menu/list");
-        Widget elemTemplate = widget("root/menu/list/elem_template");
-        Widget addTemplate = widget("root/menu/list/add_template");
-        if (root == null || list == null || elemTemplate == null || addTemplate == null) return;
+        installLayout(layout);
+        Widget list = layout.rootMenuList.widget();
+        Widget elemTemplate = layout.rootMenuListElemTemplate.widget();
+        Widget addTemplate = layout.rootMenuListAddTemplate.widget();
+        if (list == null || elemTemplate == null || addTemplate == null) return;
         elemTemplate.transform().doesDraw = false;
         addTemplate.transform().doesDraw = false;
 
@@ -65,6 +67,7 @@ public class LocationTeleportGui extends AcademyCGuiScreen {
         add.transform().doesDraw = true;
         add.transform().y = y;
         Widget input = add.child("input_text");
+        inputWidget = input;
         if (input != null) {
             TextBox box = input.getComponent(TextBox.class);
             if (box != null) {
@@ -81,17 +84,14 @@ public class LocationTeleportGui extends AcademyCGuiScreen {
             Minecraft.getInstance().setScreen(new LocationTeleportGui());
         });
         list.addWidget(add);
-        setText("root/info", locations.isEmpty()
-                ? Component.translatable("gui.academy.loctele.empty").getString() : "");
     }
 
     @Override
     public boolean charTyped(char chr, int modifiers) {
-        Widget input = widget("root/menu/list/add/input_text");
-        if (gui.focusedWidget == input) {
+        if (gui.focusedWidget == inputWidget) {
             if (chr >= 32 && inputName.length() < 32) {
                 inputName += chr;
-                TextBox box = input.getComponent(TextBox.class);
+                TextBox box = inputWidget.getComponent(TextBox.class);
                 if (box != null) box.setContent(inputName);
                 return true;
             }
@@ -101,10 +101,9 @@ public class LocationTeleportGui extends AcademyCGuiScreen {
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (keyCode == 259 && gui.focusedWidget == widget("root/menu/list/add/input_text")
-                && !inputName.isEmpty()) {
+        if (keyCode == 259 && gui.focusedWidget == inputWidget && !inputName.isEmpty()) {
             inputName = inputName.substring(0, inputName.length() - 1);
-            TextBox box = widget("root/menu/list/add/input_text").getComponent(TextBox.class);
+            TextBox box = inputWidget.getComponent(TextBox.class);
             if (box != null) box.setContent(inputName);
             return true;
         }

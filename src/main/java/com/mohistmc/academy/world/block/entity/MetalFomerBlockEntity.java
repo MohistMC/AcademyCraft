@@ -7,13 +7,11 @@ import com.mohistmc.academy.crafting.MetalFormingRecipeInput;
 import com.mohistmc.academy.crafting.MetalFormerRecipes.Mode;
 import com.mohistmc.academy.energy.api.block.IWirelessReceiver;
 import com.mohistmc.academy.world.AcademyBlockEntities;
-import com.mohistmc.academy.world.AcademySounds;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.Containers;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeHolder;
@@ -46,7 +44,6 @@ public class MetalFomerBlockEntity extends AcademyContainerBlockEntity implement
 
     private boolean clientWorking = false;
     private boolean lastWorking = false;
-    private int soundCooldown = 0;
 
     public MetalFomerBlockEntity(BlockPos pos, BlockState state) {
         super(AcademyBlockEntities.METAL_FORMER.get(), pos, state);
@@ -133,20 +130,6 @@ public class MetalFomerBlockEntity extends AcademyContainerBlockEntity implement
         setChanged();
         if (level != null && !level.isClientSide) {
             level.sendBlockUpdated(getBlockPos(), getBlockState(), getBlockState(), Block.UPDATE_ALL);
-        }
-    }
-
-    /** 1.12.2 TileMetalFormer.updateSounds: loop machine.machine_work while working (client). */
-    public void clientTick(Level level, BlockPos pos) {
-        if (!isWorkInProgress()) {
-            soundCooldown = 0;
-            return;
-        }
-        if (--soundCooldown <= 0) {
-            soundCooldown = 19;
-            level.playLocalSound(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
-                    AcademySounds.MACHINE_MACHINE_WORK.value(),
-                    SoundSource.BLOCKS, 0.6f, 1.0f, false);
         }
     }
 

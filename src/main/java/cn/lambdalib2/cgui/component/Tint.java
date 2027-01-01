@@ -24,4 +24,14 @@ public class Tint extends CGUIComponent {
         Transform t = widget.transform();
         graphics.fill(0, 0, (int) Math.round(t.width), (int) Math.round(t.height), color);
     }
+
+    @Override
+    public Tint copy() {
+        Tint c = new Tint();
+        copyShared(c);
+        c.idleColor = idleColor;
+        c.hoverColor = hoverColor;
+        c.affectTexture = affectTexture;
+        return c;
+    }
 }

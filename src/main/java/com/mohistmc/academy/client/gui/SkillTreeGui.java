@@ -1,10 +1,6 @@
 package com.mohistmc.academy.client.gui;
 
 import cn.lambdalib2.cgui.Widget;
-import cn.lambdalib2.cgui.component.CGUIComponent;
-import cn.lambdalib2.cgui.component.DrawTexture;
-import cn.lambdalib2.cgui.component.ProgressBar;
-import cn.lambdalib2.cgui.component.TextBox;
 import cn.lambdalib2.cgui.component.Transform;
 import cn.lambdalib2.util.GameTimer;
 import com.mohistmc.academy.AcademyCraft;
@@ -17,6 +13,7 @@ import com.mohistmc.academy.skill.develop.DevelopProgress;
 import com.mohistmc.academy.world.AcademyItems;
 import com.mohistmc.academy.network.DevelopCommandPacket;
 import com.mohistmc.academy.world.block.DevMachineType;
+import com.mohistmc.academy.client.ui.layout.PageDeveloperLayout;
 import com.mohistmc.academy.world.item.DeveloperPortable;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -65,6 +62,7 @@ public class SkillTreeGui extends AcademyCGuiScreen {
     private static final double BACK_TEX_W = 512.0;
     private static final double BACK_TEX_H = 279.0;
 
+    private final PageDeveloperLayout layout = new PageDeveloperLayout();
     private final boolean readOnly;
     private final DevMachineType devType;
     private final int energy, maxEnergy;
@@ -112,57 +110,51 @@ public class SkillTreeGui extends AcademyCGuiScreen {
 
     @Override
     protected void initGui() {
-        loadGui("guis/rework/page_developer.xml");
+        installLayout(layout);
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) return;
         PlayerAbilityData data = mc.player.getData(AcademyAttachments.PLAYER_ABILITY);
 
         String categoryId = data.hasAbility() ? data.getCurrentAbility().id() : null;
-        DrawTexture icon = component("main/parent_left/panel_ability/logo_ability", DrawTexture.class);
-        if (icon != null) icon.setTexture(categoryId == null ? TEX_NO_CATEGORY : developerIcon(categoryId));
-        setText("main/parent_left/panel_ability/text_abilityname", data.hasAbility()
+        layout.mainParentLeftPanelAbilityLogoAbilityTexture.texture(
+                categoryId == null ? TEX_NO_CATEGORY : developerIcon(categoryId));
+        layout.mainParentLeftPanelAbilityTextAbilitynameText.content(data.hasAbility()
                 ? Component.translatable(data.getCurrentAbility().getTranslationKey()).getString()
                 : "N/A");
         // Keep EXP and level description on one line without overlapping (1.12.2 panel_ability).
-        TextBox expBox = component("main/parent_left/panel_ability/text_exp", TextBox.class);
-        if (expBox != null) expBox.fontSize = 7;
-        Widget levelWidget = widget("main/parent_left/panel_ability/text_level");
-        if (levelWidget != null) {
-            levelWidget.transform().alignWidth = Transform.Align.RIGHT;
-            levelWidget.transform().x = 0;
-            levelWidget.transform().width = 52;
-            TextBox levelBox = levelWidget.getComponent(TextBox.class);
-            if (levelBox != null) levelBox.fontSize = 7;
-        }
+        layout.mainParentLeftPanelAbilityTextExpText.fontSize(7);
+        Widget levelWidget = layout.mainParentLeftPanelAbilityTextLevel.widget();
+        levelWidget.transform().alignWidth = Transform.Align.RIGHT;
+        levelWidget.transform().x = 0;
+        levelWidget.transform().width = 52;
+        layout.mainParentLeftPanelAbilityTextLevelText.fontSize(7);
 
         // Only TileDeveloper exposes the "Current Node" wireless button; portable has none.
         boolean isTile = devPos != null && devType != DevMachineType.PORTABLE;
-        setVisible("main/parent_left/panel_machine/text_wireless", isTile);
-        setVisible("main/parent_left/panel_machine/button_wireless", isTile);
+        layout.mainParentLeftPanelMachineTextWireless.visible(isTile);
+        layout.mainParentLeftPanelMachineButtonWireless.visible(isTile);
         // 1.12.2 page_developer.xml ships hardcoded English labels; localize them at runtime.
-        setLocalized("main/parent_left/panel_machine/text_wireless", "gui.academy.dev.current_node");
-        setLocalized("main/parent_left/panel_machine/text_power", "gui.academy.dev.power");
-        setLocalized("main/parent_left/panel_machine/text_syncrate", "gui.academy.dev.sync_rate");
+        layout.mainParentLeftPanelMachineTextWirelessText.localized("gui.academy.dev.current_node");
+        layout.mainParentLeftPanelMachineTextPowerText.localized("gui.academy.dev.power");
+        layout.mainParentLeftPanelMachineTextSyncrateText.localized("gui.academy.dev.sync_rate");
         if (isTile) {
-            bind("main/parent_left/panel_machine/button_wireless", () ->
+            layout.mainParentLeftPanelMachineButtonWireless.onClick(() ->
                     wirelessOverlay = new DevWirelessOverlay(devPos, this::rebuildGui));
-            setText("main/parent_left/panel_machine/button_wireless/text_nodename", connectedNodeName());
+            layout.mainParentLeftPanelMachineButtonWirelessTextNodenameText.content(connectedNodeName());
             AcademyCGuiContainerScreen.clearNodeCache();
             PacketDistributor.sendToServer(new RequestNodesPacket(devPos));
         }
 
-        Widget upgrade = widget("main/parent_left/panel_ability/btn_upgrade");
+        Widget upgrade = layout.mainParentLeftPanelAbilityBtnUpgrade.widget();
         List<Skill> allSkills = data.hasAbility()
                 ? SkillRegistry.getSkillsByCategory(data.getCurrentAbility()) : List.of();
         boolean canUpgrade = !readOnly && devType != null && isTile
                 && data.hasAbility() && data.getPlayerLevel() < 5
                 && levelProgress(data, allSkills) >= 1.0f;
-        if (upgrade != null) {
-            upgrade.transform().doesDraw = canUpgrade;
-            if (canUpgrade) upgrade.listenClick(() -> overlay = new DevOverlay(
-                    DevOverlay.Kind.LEVEL_UP, null, devType, devPos, readOnly, uiScale));
-        }
-        setVisible("main/parent_left/panel_ability/text_level", !canUpgrade);
+        upgrade.transform().doesDraw = canUpgrade;
+        if (canUpgrade) upgrade.listenClick(() -> overlay = new DevOverlay(
+                DevOverlay.Kind.LEVEL_UP, null, devType, devPos, readOnly, uiScale));
+        layout.mainParentLeftPanelAbilityTextLevel.visible(!canUpgrade);
 
         boolean holdingCoil = mc.player.getMainHandItem().is(AcademyItems.MAGNETIC_COIL.get());
         Optional<BlockPos> pos = devPos == null ? Optional.empty() : Optional.of(devPos);
@@ -176,8 +168,7 @@ public class SkillTreeGui extends AcademyCGuiScreen {
             console = null;
         }
 
-        Widget area = widget("main/parent_right/area");
-        if (area != null) area.clearWidgets();
+        layout.mainParentRightArea.clearWidgets();
         // 1.12.2 SkillTree.scala Common.initialize never binds main to a back action;
         // doing so makes every panel click bubble up and reopen the terminal.
         refreshLiveStatus();
@@ -201,16 +192,6 @@ public class SkillTreeGui extends AcademyCGuiScreen {
         ResourceLocation direct = tex("guis/icons/icon_" + categoryId);
         if (Minecraft.getInstance().getResourceManager().getResource(direct).isPresent()) return direct;
         return tex("abilities/" + categoryId + "/icon.png");
-    }
-
-    private <T extends CGUIComponent> T component(String path, Class<T> cls) {
-        Widget w = widget(path);
-        return w == null ? null : w.getComponent(cls);
-    }
-
-    private void setVisible(String path, boolean visible) {
-        Widget w = widget(path);
-        if (w != null) w.transform().doesDraw = visible;
     }
 
     private static String connectedNodeName() {
@@ -243,7 +224,7 @@ public class SkillTreeGui extends AcademyCGuiScreen {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) return;
         PlayerAbilityData data = mc.player.getData(AcademyAttachments.PLAYER_ABILITY);
-        Widget area = widget("main/parent_right/area");
+        Widget area = layout.mainParentRightArea.widget();
         if (area == null) return;
 
         double s = uiScale;
@@ -545,30 +526,27 @@ public class SkillTreeGui extends AcademyCGuiScreen {
         List<Skill> skills = data.hasAbility()
                 ? SkillRegistry.getSkillsByCategory(data.getCurrentAbility()) : List.of();
         float levelProgress = levelProgress(data, skills);
-        ProgressBar abilityBar = component("main/parent_left/panel_ability/logo_progress", ProgressBar.class);
-        if (abilityBar != null) abilityBar.progress = Math.max(0.02f, levelProgress);
-        setText("main/parent_left/panel_ability/text_exp",
+        layout.mainParentLeftPanelAbilityLogoProgressProgress.progress(Math.max(0.02f, levelProgress));
+        layout.mainParentLeftPanelAbilityTextExpText.content(
                 "EXP " + (int) (levelProgress * 100) + "%");
-        setText("main/parent_left/panel_ability/text_level",
+        layout.mainParentLeftPanelAbilityTextLevelText.content(
                 Component.translatable("item.academy.factor_level" + data.getPlayerLevel()).getString());
 
         if (devType == null) return;
         if (devPos != null && devType != DevMachineType.PORTABLE) {
-            setText("main/parent_left/panel_machine/button_wireless/text_nodename", connectedNodeName());
+            layout.mainParentLeftPanelMachineButtonWirelessTextNodenameText.content(connectedNodeName());
         }
         int curEnergy = energy;
         if (devType == DevMachineType.PORTABLE && devPos == null
                 && mc.player.getMainHandItem().getItem() instanceof DeveloperPortable portable) {
             curEnergy = portable.getEnergyStored(mc.player.getMainHandItem());
         }
-        ProgressBar power = component("main/parent_left/panel_machine/progress_power", ProgressBar.class);
-        if (power != null) power.progress = maxEnergy > 0 ? (double) curEnergy / maxEnergy : 0;
-        ProgressBar sync = component("main/parent_left/panel_machine/progress_syncrate", ProgressBar.class);
-        if (sync != null) {
-            DevelopProgress progress = data.getDevelopProgress();
-            sync.progress = progress != null && progress.state == DevelopProgress.DevState.DEVELOPING
-                    ? progress.getProgress() : devType.syncRate;
-        }
+        layout.mainParentLeftPanelMachineProgressPowerProgress.progress(
+                maxEnergy > 0 ? (double) curEnergy / maxEnergy : 0);
+        DevelopProgress progress = data.getDevelopProgress();
+        layout.mainParentLeftPanelMachineProgressSyncrateProgress.progress(
+                progress != null && progress.state == DevelopProgress.DevState.DEVELOPING
+                        ? progress.getProgress() : devType.syncRate);
     }
 
     private static float levelProgress(PlayerAbilityData data, List<Skill> skills) {

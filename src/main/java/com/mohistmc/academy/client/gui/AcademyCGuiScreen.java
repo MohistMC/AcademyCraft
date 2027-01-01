@@ -4,11 +4,10 @@ import cn.lambdalib2.cgui.CGuiScreen;
 import cn.lambdalib2.cgui.Widget;
 import cn.lambdalib2.cgui.WidgetContainer;
 import cn.lambdalib2.cgui.component.TextBox;
-import cn.lambdalib2.cgui.loader.CGUIDocument;
-import com.mohistmc.academy.AcademyCraft;
+import com.mohistmc.academy.client.ui.UiBuilder;
+import com.mohistmc.academy.client.ui.UiLayout;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 
@@ -35,10 +34,11 @@ public abstract class AcademyCGuiScreen extends CGuiScreen {
         return true;
     }
 
-    /** Loads an old 1.12.2 CGUI XML document into this screen's widget tree. */
-    protected WidgetContainer loadGui(String xmlPath) {
-        WidgetContainer doc = CGUIDocument.read(
-                ResourceLocation.fromNamespaceAndPath(AcademyCraft.MODID, xmlPath));
+    /** Installs a Java-declared UiLayout into the CGUI widget tree (P3 replacement for loadGui). */
+    protected final WidgetContainer installLayout(UiLayout layout) {
+        UiBuilder builder = new UiBuilder();
+        layout.build(builder);
+        WidgetContainer doc = builder.build();
         for (Widget widget : doc.children.values()) {
             gui.addWidget(widget);
         }

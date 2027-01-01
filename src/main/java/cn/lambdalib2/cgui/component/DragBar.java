@@ -63,4 +63,16 @@ public class DragBar extends CGUIComponent {
     @Override
     public void draw(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
     }
+
+    @Override
+    public DragBar copy() {
+        DragBar c = new DragBar();
+        copyShared(c);
+        c.lower = lower;
+        c.upper = upper;
+        c.axis = axis;
+        c.axisExplicit = axisExplicit;
+        c.value = value;
+        return c;
+    }
 }

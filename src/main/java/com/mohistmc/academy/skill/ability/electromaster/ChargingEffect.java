@@ -1,5 +1,6 @@
 package com.mohistmc.academy.skill.ability.electromaster;
 
+import com.mohistmc.academy.network.LoopSoundPacket;
 import com.mohistmc.academy.capability.EnergyItemHelper;
 import com.mohistmc.academy.client.effect.ArcPatterns;
 import com.mohistmc.academy.client.effect.ElectroArcEntity;
@@ -8,7 +9,6 @@ import com.mohistmc.academy.energy.api.block.IWirelessReceiver;
 import com.mohistmc.academy.skill.ChargingSkillEffect;
 import com.mohistmc.academy.skill.PlayerAbilityData;
 import com.mohistmc.academy.world.AcademyEntities;
-import com.mohistmc.academy.world.AcademySounds;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -100,7 +100,7 @@ public class ChargingEffect implements ChargingSkillEffect {
             state.surround = surround;
         }
 
-        AcademySounds.playSound(player, AcademySounds.EM_CHARGE_LOOP, 0.3f, 1.0f);
+        LoopSoundPacket.startOnEntity(player, "em.charge_loop", 0.3f);
         STATES.put(player.getUUID(), state);
     }
 
@@ -111,9 +111,6 @@ public class ChargingEffect implements ChargingSkillEffect {
 
         data.keepOverload(state.overload);
 
-        if (ticks % 20 == 0) {
-            AcademySounds.playSound(player, AcademySounds.EM_CHARGE_LOOP, 0.3f, 1.0f);
-        }
 
         float exp = state.exp;
         int chargeSpeed = (int) Math.floor(lerpf(15, 35, exp));
@@ -232,6 +229,7 @@ public class ChargingEffect implements ChargingSkillEffect {
 
     private void cleanup(ServerPlayer player) {
         ChannelState state = STATES.remove(player.getUUID());
+        LoopSoundPacket.stopOnEntity(player, "em.charge_loop");
         if (state != null) {
             if (state.arc != null) state.arc.discard();
             if (state.surround != null) state.surround.discard();

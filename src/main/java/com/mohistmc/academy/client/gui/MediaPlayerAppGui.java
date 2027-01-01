@@ -2,9 +2,9 @@ package com.mohistmc.academy.client.gui;
 
 import cn.lambdalib2.cgui.Widget;
 import cn.lambdalib2.cgui.component.DrawTexture;
-import cn.lambdalib2.cgui.component.ProgressBar;
 import cn.lambdalib2.cgui.component.TextBox;
 import com.mohistmc.academy.client.MediaPlayerManager;
+import com.mohistmc.academy.client.ui.layout.MediaPlayerLayout;
 import com.mohistmc.academy.terminal.MediaTrack;
 import com.mohistmc.academy.terminal.MediaTrackRegistry;
 import java.util.List;
@@ -19,6 +19,7 @@ import org.lwjgl.glfw.GLFW;
 @OnlyIn(Dist.CLIENT)
 public class MediaPlayerAppGui extends AcademyCGuiScreen {
 
+    private final MediaPlayerLayout layout = new MediaPlayerLayout();
     private static final int ROW_HEIGHT = 60;
     private int scroll = 0;
 
@@ -28,12 +29,12 @@ public class MediaPlayerAppGui extends AcademyCGuiScreen {
 
     @Override
     protected void initGui() {
-        loadGui("guis/media_player.xml");
-        Widget template = widget("back/t_one");
-        Widget area = widget("back/area");
-        if (template != null) template.transform().doesDraw = false;
-        bind("back/stop", MediaPlayerManager::stop);
-        bind("back/pop", this::playNext);
+        installLayout(layout);
+        Widget template = layout.backTOne.widget();
+        Widget area = layout.backArea.widget();
+        template.transform().doesDraw = false;
+        layout.backStop.onClick(MediaPlayerManager::stop);
+        layout.backPop.onClick(this::playNext);
         List<MediaTrack> tracks = MediaTrackRegistry.getAllTracks();
         if (area != null && template != null) {
             int row = 0;
@@ -90,17 +91,15 @@ public class MediaPlayerAppGui extends AcademyCGuiScreen {
         String title = current == null
                 ? Component.translatable("gui.academy.media.click_play").getString()
                 : Component.translatable(current.nameKey()).getString();
-        setText("back/title", title);
-        setText("back/play_time", current == null ? "00:00"
+        layout.backTitleText.content(title);
+        layout.backPlayTimeText.content(current == null ? "00:00"
                 : MediaPlayerManager.formatTime(MediaPlayerManager.getElapsedSeconds())
                 + " / " + MediaPlayerManager.formatTime(current.durationSeconds()));
-        Widget bar = widget("back/progress");
-        ProgressBar pb = bar == null ? null : bar.getComponent(ProgressBar.class);
-        if (pb != null) pb.progress = MediaPlayerManager.getProgress();
+        layout.backProgressProgress.progress(MediaPlayerManager.getProgress());
     }
 
     private void updateRows() {
-        Widget area = widget("back/area");
+        Widget area = layout.backArea.widget();
         if (area == null) return;
         int maxScroll = Math.max(0, area.children.size() - 4);
         scroll = Math.clamp(scroll, 0, maxScroll);

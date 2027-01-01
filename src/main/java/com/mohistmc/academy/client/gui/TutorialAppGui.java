@@ -4,6 +4,7 @@ import cn.lambdalib2.cgui.Widget;
 import cn.lambdalib2.cgui.component.DragBar;
 import cn.lambdalib2.cgui.component.DrawTexture;
 import cn.lambdalib2.cgui.component.TextBox;
+import com.mohistmc.academy.client.ui.layout.TutorialLayout;
 import com.mohistmc.academy.client.gui.tutorial.RecipeViews;
 import com.mohistmc.academy.tutorial.ACTutorial;
 import com.mohistmc.academy.tutorial.TutorialRegistry;
@@ -42,6 +43,7 @@ public class TutorialAppGui extends AcademyCGuiScreen {
     private int contentScroll = 0;
     private int selected = -1;
     private final Map<Widget, Integer> lineBaseY = new HashMap<>();
+    private final TutorialLayout layout = new TutorialLayout();
     private final List<ViewGroup> previews = new ArrayList<>();
     private int previewIndex = 0;
     private DragBar scrollBar;
@@ -56,12 +58,12 @@ public class TutorialAppGui extends AcademyCGuiScreen {
 
     @Override
     protected void initGui() {
-        loadGui("guis/tutorial.xml");
-        Widget scrollWidget = widget("frame/rightPart/centerPart/scroll_2");
+        installLayout(layout);
+        Widget scrollWidget = layout.frameRightPartCenterPartScroll2.widget();
         scrollBar = scrollWidget == null ? null : scrollWidget.getComponent(DragBar.class);
         if (scrollBar != null) scrollBar.axis = "y";
-        Widget frame = widget("frame");
-        Widget list = widget("frame/leftPart/list");
+        Widget frame = layout.frame.widget();
+        Widget list = layout.frameLeftPartList.widget();
         if (frame == null || list == null) return;
 
         Map<String, ResourceLocation> available = new HashMap<>();
@@ -102,8 +104,8 @@ public class TutorialAppGui extends AcademyCGuiScreen {
         updateListScroll();
         showWelcome();
         // 1.12.2 GuiTutorial does not close on frame clicks; ESC handles exit.
-        bind("frame/rightPart/showWindow/btn_left", () -> cyclePreview(-1));
-        bind("frame/rightPart/showWindow/btn_right", () -> cyclePreview(1));
+        layout.frameRightPartShowWindowBtnLeft.onClick( () -> cyclePreview(-1));
+        layout.frameRightPartShowWindowBtnRight.onClick( () -> cyclePreview(1));
     }
 
     /** Initial 1.12.2 page: Academy Tech logo only, no tutorial content. */
@@ -112,12 +114,12 @@ public class TutorialAppGui extends AcademyCGuiScreen {
         previews.clear();
         previewIndex = 0;
         for (String name : new String[]{"logo0", "logo1", "logo2", "logo3"}) {
-            Widget w = widget("frame/rightPart/" + name);
+            Widget w = layout.frameRightPart.widget().child(name);
             if (w != null) w.transform().doesDraw = true;
         }
-        Widget center = widget("frame/rightPart/centerPart");
-        Widget rightWindow = widget("frame/rightPart/rightWindow");
-        Widget showWindow = widget("frame/rightPart/showWindow");
+        Widget center = layout.frameRightPartCenterPart.widget();
+        Widget rightWindow = layout.frameRightPartRightWindow.widget();
+        Widget showWindow = layout.frameRightPartShowWindow.widget();
         if (center != null) center.transform().doesDraw = false;
         if (rightWindow != null) rightWindow.transform().doesDraw = false;
         if (showWindow != null) showWindow.transform().doesDraw = false;
@@ -129,14 +131,14 @@ public class TutorialAppGui extends AcademyCGuiScreen {
         selected = index;
         contentScroll = 0;
         for (String name : new String[]{"logo0", "logo1", "logo2", "logo3"}) {
-            Widget w = widget("frame/rightPart/" + name);
+            Widget w = layout.frameRightPart.widget().child(name);
             if (w != null) w.transform().doesDraw = false;
         }
-        Widget center = widget("frame/rightPart/centerPart");
-        Widget rightWindow = widget("frame/rightPart/rightWindow");
-        Widget showWindow = widget("frame/rightPart/showWindow");
-        Widget centerText = widget("frame/rightPart/centerPart/text");
-        Widget briefText = widget("frame/rightPart/rightWindow/text");
+        Widget center = layout.frameRightPartCenterPart.widget();
+        Widget rightWindow = layout.frameRightPartRightWindow.widget();
+        Widget showWindow = layout.frameRightPartShowWindow.widget();
+        Widget centerText = layout.frameRightPartCenterPartText.widget();
+        Widget briefText = layout.frameRightPartRightWindowText.widget();
         if (center != null) center.transform().doesDraw = true;
         if (rightWindow != null) rightWindow.transform().doesDraw = true;
 
@@ -237,7 +239,7 @@ public class TutorialAppGui extends AcademyCGuiScreen {
     }
 
     private void buildPreviewTags() {
-        Widget tagArea = widget("frame/rightPart/showWindow/tag_area");
+        Widget tagArea = layout.frameRightPartShowWindowTagArea.widget();
         if (tagArea == null) return;
         tagArea.clearWidgets();
         for (int i = 0; i < previews.size(); i++) {
@@ -431,7 +433,7 @@ public class TutorialAppGui extends AcademyCGuiScreen {
     }
 
     private void updateListScroll() {
-        Widget list = widget("frame/leftPart/list");
+        Widget list = layout.frameLeftPartList.widget();
         if (list == null) return;
         listScroll = Math.clamp(listScroll, 0, Math.max(0, list.children.size() - LIST_VISIBLE_ROWS));
         int i = 0;
@@ -443,7 +445,7 @@ public class TutorialAppGui extends AcademyCGuiScreen {
     }
 
     private void updateContentScroll() {
-        Widget centerText = widget("frame/rightPart/centerPart/text");
+        Widget centerText = layout.frameRightPartCenterPartText.widget();
         if (centerText == null) return;
         int maxScroll = 0;
         for (Widget row : centerText.children.values()) {
@@ -467,7 +469,7 @@ public class TutorialAppGui extends AcademyCGuiScreen {
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.render(graphics, mouseX, mouseY, partialTick);
         if (selected < 0 || previews.isEmpty() || previewIndex >= previews.size()) return;
-        Widget area = widget("frame/rightPart/showWindow/area");
+        Widget area = layout.frameRightPartShowWindowArea.widget();
         if (area == null || !area.transform().doesDraw) return;
         double s = uiScale;
         double ax = originX + area.absX * s;
@@ -503,7 +505,7 @@ public class TutorialAppGui extends AcademyCGuiScreen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        Widget list = widget("frame/leftPart/list");
+        Widget list = layout.frameLeftPartList.widget();
         boolean inList = false;
         if (list != null) {
             double lx = localX(mouseX), ly = localY(mouseY);

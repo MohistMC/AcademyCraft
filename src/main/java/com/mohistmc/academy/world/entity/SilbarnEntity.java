@@ -1,9 +1,12 @@
 package com.mohistmc.academy.world.entity;
 
+import cn.lambdalib2.util.GameTimer;
 import com.mohistmc.academy.client.effect.SpriteEffectEntity;
+import com.mohistmc.academy.client.renderer.ObjMesh;
 import com.mohistmc.academy.world.AcademyEntities;
 import com.mohistmc.academy.world.AcademySounds;
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -26,8 +29,10 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Matrix4f;
+import java.util.Map;
+import java.util.WeakHashMap;
 import org.joml.Quaternionf;
+import org.joml.Vector3f;
 
 /**
  * 1.12.2 EntitySilbarn 1:1 —— 投掷弹体（RayBarrage 标记 / Silbarn 物品）。
@@ -155,36 +160,43 @@ public class SilbarnEntity extends Entity {
 
     // ==================== Renderer ====================
 
-    /** 旧 ObjLegacyRender "silbarn" 模型的公告牌近似：silbarn_model.png 自转缩小贴图。 */
+    /** 1.12.2 RenderSibarn 1:1：ObjLegacyRender("silbarn") + 0.03 deg/ms 随机轴自转。 */
     public static class Renderer extends EntityRenderer<SilbarnEntity> {
 
         private static final ResourceLocation TEX = ResourceLocation.fromNamespaceAndPath(
                 "academy", "textures/effects/silbarn_model.png");
+        private static final ResourceLocation MODEL = ResourceLocation.fromNamespaceAndPath(
+                "academy", "models/silbarn.obj");
+
+        private final ObjMesh model;
+        private final Map<SilbarnEntity, Spin> spins = new WeakHashMap<>();
+
+        private record Spin(double createTime, Vector3f axis) {}
 
         public Renderer(EntityRendererProvider.Context context) {
             super(context);
+            this.model = ObjMesh.load(MODEL);
         }
 
         @Override
         public void render(SilbarnEntity entity, float yaw, float partialTick,
                            PoseStack poseStack, MultiBufferSource buffer, int packedLight) {
-            if (!entity.isHit()) {
-                // 旧：0.03ms^-1 绕随机轴自转 → 近似绕 Y 轴
+            if (!entity.isHit() && !model.isEmpty()) {
+                Spin spin = spins.computeIfAbsent(entity, e -> {
+                    Vector3f axis = new Vector3f(e.level().random.nextInt(),
+                            e.level().random.nextInt(), e.level().random.nextInt());
+                    if (axis.lengthSquared() < 1e-6f) axis.set(0, 1, 0);
+                    return new Spin(GameTimer.getTime(), axis.normalize());
+                });
+                double degrees = 0.03 * (long) ((GameTimer.getTime() - spin.createTime()) * 1000.0);
                 poseStack.pushPose();
-                poseStack.mulPose(new Quaternionf().rotationY(
-                        (float) Math.toRadians((entity.tickCount + partialTick) * 6)));
-                poseStack.scale(0.15f, 0.15f, 0.15f);
-                Matrix4f matrix = poseStack.last().pose();
-                VertexConsumer vc = buffer.getBuffer(RenderType.entityTranslucentEmissive(TEX));
-                float half = 0.5f;
-                vc.addVertex(matrix, -half, -half, 0).setColor(1f, 1f, 1f, 1f)
-                        .setUv(0, 0).setOverlay(OverlayTexture.NO_OVERLAY).setUv2(0xF0, 0xF0).setNormal(0, 0, 1);
-                vc.addVertex(matrix, -half, half, 0).setColor(1f, 1f, 1f, 1f)
-                        .setUv(0, 1).setOverlay(OverlayTexture.NO_OVERLAY).setUv2(0xF0, 0xF0).setNormal(0, 0, 1);
-                vc.addVertex(matrix, half, half, 0).setColor(1f, 1f, 1f, 1f)
-                        .setUv(1, 1).setOverlay(OverlayTexture.NO_OVERLAY).setUv2(0xF0, 0xF0).setNormal(0, 0, 1);
-                vc.addVertex(matrix, half, -half, 0).setColor(1f, 1f, 1f, 1f)
-                        .setUv(1, 0).setOverlay(OverlayTexture.NO_OVERLAY).setUv2(0xF0, 0xF0).setNormal(0, 0, 1);
+                poseStack.scale(0.05f, 0.05f, 0.05f);
+                poseStack.mulPose(new Quaternionf().fromAxisAngleRad(
+                        spin.axis(), (float) Math.toRadians(degrees)));
+                poseStack.mulPose(Axis.YP.rotationDegrees(-entity.getYRot()));
+                poseStack.mulPose(Axis.XP.rotationDegrees(90f));
+                VertexConsumer vc = buffer.getBuffer(RenderType.entityTranslucent(TEX));
+                model.render(vc, poseStack.last(), packedLight, OverlayTexture.NO_OVERLAY);
                 poseStack.popPose();
             }
             super.render(entity, yaw, partialTick, poseStack, buffer, packedLight);

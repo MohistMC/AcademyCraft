@@ -4,6 +4,7 @@ import cn.lambdalib2.cgui.Widget;
 import cn.lambdalib2.cgui.component.DrawTexture;
 import com.mohistmc.academy.AcademyCraft;
 import com.mohistmc.academy.client.gui.AcademyCGuiContainerScreen;
+import com.mohistmc.academy.client.ui.layout.PageSolarLayout;
 import com.mohistmc.academy.client.gui.MachineInfoArea;
 import com.mohistmc.academy.world.block.entity.SolarGenBlockEntity;
 import com.mohistmc.academy.world.menu.SolarGenMenu;
@@ -18,6 +19,7 @@ import net.neoforged.api.distmarker.OnlyIn;
 /** 1.12.2 GuiSolarGen: weather/time status icon frame + buffer histogram + gen_speed. */
 @OnlyIn(Dist.CLIENT)
 public class SolarGenGui extends AcademyCGuiContainerScreen<SolarGenMenu> {
+    private final PageSolarLayout layout = new PageSolarLayout();
 
     private static final ResourceLocation EFFECT_SOLAR =
             ResourceLocation.fromNamespaceAndPath(AcademyCraft.MODID, "textures/guis/effect/effect_solar.png");
@@ -31,10 +33,10 @@ public class SolarGenGui extends AcademyCGuiContainerScreen<SolarGenMenu> {
     @Override
     protected void initGui() {
         // 1.12.2 ContainerUI: inventory page + wireless node page, switched by left-side tabs.
-        loadContainerPages("guis/rework/page_solar.xml");
+        loadContainerPages(layout);
         // Keep the XML transform (104x70, scale 0.6); 1.12.2 GuiSolarGen draws
         // one 104x70 row of the 104x210 effect_solar.png atlas per status.
-        Widget frame = widget("machine_page/ui_block/anim_frame");
+        Widget frame = layout.mainUiBlockAnimFrame.widget();
         if (frame != null) {
             DrawTexture dt = new DrawTexture();
             dt.setTexture(EFFECT_SOLAR);
@@ -74,7 +76,7 @@ public class SolarGenGui extends AcademyCGuiContainerScreen<SolarGenMenu> {
     }
 
     private void refresh() {
-        Widget frame = widget("machine_page/ui_block/anim_frame");
+        Widget frame = layout.mainUiBlockAnimFrame.widget();
         DrawTexture dt = frame == null ? null : frame.getComponent(DrawTexture.class);
         if (dt != null && solar() != null) dt.v = solar().getStatus().ordinal() * 70;
     }

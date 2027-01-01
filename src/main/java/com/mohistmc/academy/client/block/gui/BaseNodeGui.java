@@ -6,6 +6,7 @@ import cn.lambdalib2.cgui.component.DrawTexture;
 import cn.lambdalib2.cgui.component.TextBox;
 import com.mohistmc.academy.AcademyCraft;
 import com.mohistmc.academy.client.gui.AcademyCGuiContainerScreen;
+import com.mohistmc.academy.client.ui.layout.PageInvLayout;
 import com.mohistmc.academy.client.gui.MachineInfoArea;
 import com.mohistmc.academy.network.NodeConfigPacket;
 import com.mohistmc.academy.world.block.entity.BaseNodeBlockEntity;
@@ -29,6 +30,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
  */
 @OnlyIn(Dist.CLIENT)
 public abstract class BaseNodeGui<T extends BaseNodeMenu> extends AcademyCGuiContainerScreen<T> {
+    private final PageInvLayout layout = new PageInvLayout();
 
     private static final ResourceLocation UI_NODE =
             ResourceLocation.fromNamespaceAndPath(AcademyCraft.MODID, "textures/guis/ui/ui_node.png");
@@ -48,17 +50,17 @@ public abstract class BaseNodeGui<T extends BaseNodeMenu> extends AcademyCGuiCon
 
     @Override
     protected void initGui() {
-        loadContainerPages("guis/rework/page_inv.xml");
+        loadContainerPages(layout);
 
         // InventoryPage("node"): page_inv.xml with ui_node.png background.
-        Widget uiBlock = widget("machine_page/ui_block");
+        Widget uiBlock = layout.mainUiBlock.widget();
         if (uiBlock != null) {
             DrawTexture dt = uiBlock.getComponent(DrawTexture.class);
             if (dt != null) dt.setTexture(UI_NODE);
         }
         // 1.12.2 GuiNode: animArea at (42, 35.5), size 186x75, scale 0.5,
         // 10-frame effect_node atlas (linked 8 frames/800ms, unlinked 2 frames/3000ms).
-        Widget machinePage = widget("machine_page");
+        Widget machinePage = layout.main.widget();
         if (machinePage != null) {
             Widget animArea = new Widget("node_anim");
             animArea.transform().x = 42;

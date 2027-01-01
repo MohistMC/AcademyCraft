@@ -3,12 +3,11 @@ package com.mohistmc.academy.client.gui;
 import cn.lambdalib2.cgui.CGui;
 import cn.lambdalib2.cgui.Widget;
 import cn.lambdalib2.cgui.component.Transform;
-import cn.lambdalib2.cgui.loader.CGUIDocument;
-import com.mohistmc.academy.AcademyCraft;
+import com.mohistmc.academy.client.ui.UiBuilder;
+import com.mohistmc.academy.client.ui.layout.PageWirelessLayout;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.ResourceLocation;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 
@@ -18,9 +17,6 @@ import net.neoforged.api.distmarker.OnlyIn;
  */
 @OnlyIn(Dist.CLIENT)
 public class DevWirelessOverlay {
-
-    private static final ResourceLocation PAGE_WIRELESS =
-            ResourceLocation.fromNamespaceAndPath(AcademyCraft.MODID, "guis/rework/page_wireless.xml");
 
     private final CGui gui = new CGui();
     private final Widget root;
@@ -32,7 +28,10 @@ public class DevWirelessOverlay {
 
     public DevWirelessOverlay(BlockPos machinePos, Runnable onClose) {
         this.onClose = onClose;
-        this.root = CGUIDocument.read(PAGE_WIRELESS).getWidget("main");
+        PageWirelessLayout layout = new PageWirelessLayout();
+        UiBuilder builder = new UiBuilder();
+        layout.build(builder);
+        this.root = builder.build().children.get("main");
         this.root.name = "wireless_page";
         // 1.12.2 WirelessPage.window.centered(): center relative to the screen,
         // not to a zero-size origin. Anchor LEFT/TOP and apply the centered offset ourselves.
@@ -43,7 +42,7 @@ public class DevWirelessOverlay {
         t.alignHeight = Transform.VAlign.TOP;
         t.scale = 1.0f;
         gui.addWidget(root);
-        this.view = new WirelessPageView(machinePos, root);
+        this.view = new WirelessPageView(machinePos, layout);
         AcademyCGuiContainerScreen.clearNodeCache();
         view.request();
         lastRequest = System.currentTimeMillis();

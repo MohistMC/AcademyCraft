@@ -3,6 +3,7 @@ package com.mohistmc.academy.client.block.gui;
 import cn.lambdalib2.cgui.Widget;
 import cn.lambdalib2.cgui.component.ProgressBar;
 import com.mohistmc.academy.client.gui.AcademyCGuiContainerScreen;
+import com.mohistmc.academy.client.ui.layout.PageImagfusorLayout;
 import com.mohistmc.academy.client.gui.MachineInfoArea;
 import com.mohistmc.academy.crafting.AcademyRecipeTypes;
 import com.mohistmc.academy.crafting.ImagFusorRecipe;
@@ -22,6 +23,7 @@ import net.neoforged.api.distmarker.OnlyIn;
 /** 1.12.2 GuiImagFusor: wireless + energy/liquid dual histogram + IDLE/consumeLiquid. */
 @OnlyIn(Dist.CLIENT)
 public class ImagFusorGui extends AcademyCGuiContainerScreen<ImagFusorMenu> {
+    private final PageImagfusorLayout layout = new PageImagfusorLayout();
 
     private MachineInfoArea infoArea;
 
@@ -31,7 +33,7 @@ public class ImagFusorGui extends AcademyCGuiContainerScreen<ImagFusorMenu> {
 
     @Override
     protected void initGui() {
-        loadContainerPages("guis/rework/page_imagfusor.xml");
+        loadContainerPages(layout);
         infoArea = new MachineInfoArea(183, 5, List.of(
                 MachineInfoArea.HistElement.of("gui.academy.common.hist.energy", 0xFF25C4FF,
                         () -> {
@@ -65,8 +67,8 @@ public class ImagFusorGui extends AcademyCGuiContainerScreen<ImagFusorMenu> {
     private void refresh() {
         ImagFusorBlockEntity fusor = imagFusor();
         if (fusor == null) return;
-        setText("machine_page/text_imagneeded", requiredLiquidText());
-        Widget bar = widget("machine_page/progress");
+        layout.mainTextImagneededText.content(requiredLiquidText());
+        Widget bar = layout.mainProgress.widget();
         ProgressBar pb = bar == null ? null : bar.getComponent(ProgressBar.class);
         if (pb != null) {
             pb.progress = fusor.getProcessingDuration() > 0

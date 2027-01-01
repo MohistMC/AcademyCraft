@@ -4,6 +4,7 @@ import cn.lambdalib2.cgui.Widget;
 import cn.lambdalib2.cgui.component.DrawTexture;
 import com.mohistmc.academy.AcademyCraft;
 import com.mohistmc.academy.client.gui.AcademyCGuiContainerScreen;
+import com.mohistmc.academy.client.ui.layout.PageInvLayout;
 import com.mohistmc.academy.client.gui.MachineInfoArea;
 import com.mohistmc.academy.world.block.entity.PhaseGenBlockEntity;
 import com.mohistmc.academy.world.menu.PhaseGenMenu;
@@ -17,6 +18,7 @@ import net.neoforged.api.distmarker.OnlyIn;
 /** 1.12.2 GuiPhaseGen: InventoryPage("phasegen") + wireless + energy/liquid dual histogram. */
 @OnlyIn(Dist.CLIENT)
 public class PhaseGenGui extends AcademyCGuiContainerScreen<PhaseGenMenu> {
+    private final PageInvLayout layout = new PageInvLayout();
 
     private static final ResourceLocation UI_PHASEGEN = ResourceLocation.fromNamespaceAndPath(
             AcademyCraft.MODID, "textures/guis/ui/ui_phasegen.png");
@@ -29,8 +31,8 @@ public class PhaseGenGui extends AcademyCGuiContainerScreen<PhaseGenMenu> {
 
     @Override
     protected void initGui() {
-        loadContainerPages("guis/rework/page_inv.xml");
-        Widget block = widget("machine_page/ui_block");
+        loadContainerPages(layout);
+        Widget block = layout.mainUiBlock.widget();
         if (block != null) {
             DrawTexture dt = block.getComponent(DrawTexture.class);
             if (dt != null) dt.setTexture(UI_PHASEGEN);

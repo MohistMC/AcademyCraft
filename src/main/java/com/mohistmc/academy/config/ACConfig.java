@@ -20,9 +20,16 @@ public final class ACConfig {
     public static final class Server {
         public static final ModConfigSpec SPEC;
         public static final ModConfigSpec.DoubleValue ENERGY_MULTIPLIER;
-        public static final ModConfigSpec.DoubleValue SKILL_DAMAGE_MULTIPLIER;
         public static final ModConfigSpec.DoubleValue SKILL_RANGE_MULTIPLIER;
         public static final ModConfigSpec.BooleanValue PVP_ENABLED;
+        public static final ModConfigSpec.DoubleValue DAMAGE_SCALE;
+        public static final ModConfigSpec.IntValue CP_RECOVER_COOLDOWN;
+        public static final ModConfigSpec.DoubleValue CP_RECOVER_SPEED;
+        public static final ModConfigSpec.IntValue OVERLOAD_RECOVER_COOLDOWN;
+        public static final ModConfigSpec.DoubleValue OVERLOAD_RECOVER_SPEED;
+        public static final ModConfigSpec.DoubleValue MAX_CP_INCR_RATE;
+        public static final ModConfigSpec.DoubleValue MAX_OVERLOAD_INCR_RATE;
+        public static final ModConfigSpec.DoubleValue PROG_INCR_RATE;
         public static final ModConfigSpec.BooleanValue GENERATE_ORES;
         public static final ModConfigSpec.BooleanValue GENERATE_PHASE_LIQUID;
         public static final ModConfigSpec.ConfigValue<List<? extends String>> ORES_WHITELISTED;
@@ -37,16 +44,42 @@ public final class ACConfig {
             builder.pop();
 
             builder.push("skill");
-            SKILL_DAMAGE_MULTIPLIER = builder
-                    .comment("Global skill damage multiplier. 1.0 = default.")
-                    .defineInRange("skillDamageMultiplier", 1.0, 0.1, 10.0);
             SKILL_RANGE_MULTIPLIER = builder
                     .comment("Global skill range multiplier. 1.0 = default.")
                     .defineInRange("skillRangeMultiplier", 1.0, 0.5, 5.0);
             PVP_ENABLED = builder
                     .comment("Whether skills can damage other players.")
                     .define("pvpEnabled", true);
+            // 1.12.2 default.conf ac.ability.calc_global.damage_scale
+            DAMAGE_SCALE = builder
+                    .comment("Global skill damage scale (1.12.2 ac.ability.calc_global.damage_scale).")
+                    .defineInRange("damageScale", 1.0, 0.1, 10.0);
             builder.pop();
+
+            // 1.12.2 default.conf ac.ability.data
+            builder.push("ability").push("data");
+            CP_RECOVER_COOLDOWN = builder
+                    .comment("Ticks before CP starts recovering after consumption (cp_recover_cooldown).")
+                    .defineInRange("cpRecoverCooldown", 15, 0, 1000);
+            CP_RECOVER_SPEED = builder
+                    .comment("Global CP recovery speed multiplier (cp_recover_speed).")
+                    .defineInRange("cpRecoverSpeed", 1.0, 0.0, 10.0);
+            OVERLOAD_RECOVER_COOLDOWN = builder
+                    .comment("Ticks before overload starts recovering (overload_recover_cooldown).")
+                    .defineInRange("overloadRecoverCooldown", 32, 0, 1000);
+            OVERLOAD_RECOVER_SPEED = builder
+                    .comment("Global overload recovery speed multiplier (overload_recover_speed).")
+                    .defineInRange("overloadRecoverSpeed", 1.0, 0.0, 10.0);
+            MAX_CP_INCR_RATE = builder
+                    .comment("Max CP increase per CP consumed (maxcp_incr_rate).")
+                    .defineInRange("maxCpIncrRate", 0.0025, 0.0, 1.0);
+            MAX_OVERLOAD_INCR_RATE = builder
+                    .comment("Max overload increase per overload consumed (maxo_incr_rate).")
+                    .defineInRange("maxOverloadIncrRate", 0.0058, 0.0, 1.0);
+            PROG_INCR_RATE = builder
+                    .comment("Global skill proficiency growth multiplier (prog_incr_rate).")
+                    .defineInRange("progIncrRate", 1.0, 0.0, 10.0);
+            builder.pop().pop();
 
             builder.push("generic");
             GENERATE_ORES = builder
@@ -65,13 +98,25 @@ public final class ACConfig {
             SPEC = builder.build();
         }
 
-        public static double energyMul() { return ENERGY_MULTIPLIER.get(); }
-        public static double damageMul() { return SKILL_DAMAGE_MULTIPLIER.get(); }
-        public static double rangeMul() { return SKILL_RANGE_MULTIPLIER.get(); }
-        public static boolean pvpEnabled() { return PVP_ENABLED.get(); }
-        public static boolean generateOres() { return GENERATE_ORES.get(); }
-        public static boolean generatePhaseLiquid() { return GENERATE_PHASE_LIQUID.get(); }
-        public static List<? extends String> oresWhitelisted() { return ORES_WHITELISTED.get(); }
+        /** Falls back to the spec default when running outside a loaded mod (offline tests). */
+        private static <T> T value(ModConfigSpec.ConfigValue<T> v) {
+            return SPEC.isLoaded() ? v.get() : v.getDefault();
+        }
+
+        public static double energyMul() { return value(ENERGY_MULTIPLIER); }
+        public static double damageMul() { return value(DAMAGE_SCALE); }
+        public static double rangeMul() { return value(SKILL_RANGE_MULTIPLIER); }
+        public static boolean pvpEnabled() { return value(PVP_ENABLED); }
+        public static int cpRecoverCooldown() { return value(CP_RECOVER_COOLDOWN); }
+        public static float cpRecoverSpeed() { return value(CP_RECOVER_SPEED).floatValue(); }
+        public static int overloadRecoverCooldown() { return value(OVERLOAD_RECOVER_COOLDOWN); }
+        public static float overloadRecoverSpeed() { return value(OVERLOAD_RECOVER_SPEED).floatValue(); }
+        public static float maxCpIncrRate() { return value(MAX_CP_INCR_RATE).floatValue(); }
+        public static float maxOverloadIncrRate() { return value(MAX_OVERLOAD_INCR_RATE).floatValue(); }
+        public static float progIncrRate() { return value(PROG_INCR_RATE).floatValue(); }
+        public static boolean generateOres() { return value(GENERATE_ORES); }
+        public static boolean generatePhaseLiquid() { return value(GENERATE_PHASE_LIQUID); }
+        public static List<? extends String> oresWhitelisted() { return value(ORES_WHITELISTED); }
     }
 
     // ==================== 客户端配置 ====================

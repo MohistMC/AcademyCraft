@@ -67,4 +67,26 @@ public class TextBox extends CGUIComponent {
         graphics.drawString(Minecraft.getInstance().font, text, (int) (tx / scale), (int) (ty / scale), color, false);
         graphics.pose().popPose();
     }
+
+    @Override
+    public TextBox copy() {
+        TextBox c = new TextBox();
+        copyShared(c);
+        c.content = content;
+        c.font = font;
+        c.fontSize = fontSize;
+        c.align = align;
+        c.heightAlign = heightAlign;
+        c.color = color;
+        c.localized = localized;
+        c.allowEdit = allowEdit;
+        c.onSubmit = onSubmit;
+        c.emit = emit;
+        c.doesEcho = doesEcho;
+        c.echoChar = echoChar;
+        c.xOffset = xOffset;
+        c.yOffset = yOffset;
+        c.maxLength = maxLength;
+        return c;
+    }
 }

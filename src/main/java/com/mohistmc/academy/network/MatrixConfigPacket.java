@@ -51,7 +51,7 @@ public record MatrixConfigPacket(BlockPos pos, Optional<String> ssid, Optional<S
                 return;
             }
             if (!matrix.isInitialized()) {
-                player.sendSystemMessage(Component.literal("§cMatrix is not initialized yet"));
+                player.sendSystemMessage(Component.translatable("chat.academy.matrix.not_initialized"));
                 return;
             }
 

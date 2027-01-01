@@ -5,6 +5,7 @@ import cn.lambdalib2.cgui.component.DrawTexture;
 import cn.lambdalib2.cgui.component.ProgressBar;
 import com.mohistmc.academy.AcademyCraft;
 import com.mohistmc.academy.client.gui.AcademyCGuiContainerScreen;
+import com.mohistmc.academy.client.ui.layout.PageMetalformerLayout;
 import com.mohistmc.academy.client.gui.MachineInfoArea;
 import com.mohistmc.academy.crafting.MetalFormerRecipes.Mode;
 import com.mohistmc.academy.network.MetalFormerActionMessage;
@@ -22,6 +23,7 @@ import net.neoforged.api.distmarker.OnlyIn;
 /** 1.12.2 GuiMetalFormer: mode selector, progress, tooltip + wireless + energy histogram. */
 @OnlyIn(Dist.CLIENT)
 public class MetalFomerGui extends AcademyCGuiContainerScreen<MetalFomerMenu> {
+    private final PageMetalformerLayout layout = new PageMetalformerLayout();
 
     private static final ResourceLocation[] MODE_ICONS = {
             icon("icon_former_plate"), icon("icon_former_incise"),
@@ -39,11 +41,11 @@ public class MetalFomerGui extends AcademyCGuiContainerScreen<MetalFomerMenu> {
 
     @Override
     protected void initGui() {
-        loadContainerPages("guis/rework/page_metalformer.xml");
-        bind("machine_page/btn_left", () -> {
+        loadContainerPages(layout);
+        layout.mainBtnLeft.onClick( () -> {
             if (menu.pos != null) MetalFormerActionMessage.send(menu.pos, -1);
         });
-        bind("machine_page/btn_right", () -> {
+        layout.mainBtnRight.onClick( () -> {
             if (menu.pos != null) MetalFormerActionMessage.send(menu.pos, 1);
         });
         infoArea = new MachineInfoArea(183, 5, List.of(
@@ -63,7 +65,7 @@ public class MetalFomerGui extends AcademyCGuiContainerScreen<MetalFomerMenu> {
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.render(graphics, mouseX, mouseY, partialTick);
         refresh();
-        Widget icon = widget("machine_page/icon_mode");
+        Widget icon = layout.mainIconMode.widget();
         if (icon != null && icon.hovered) {
             Mode mode = menu.getMode();
             String text = Component.translatable(
@@ -82,12 +84,12 @@ public class MetalFomerGui extends AcademyCGuiContainerScreen<MetalFomerMenu> {
     }
 
     private void refresh() {
-        Widget icon = widget("machine_page/icon_mode");
+        Widget icon = layout.mainIconMode.widget();
         if (icon != null) {
             DrawTexture dt = icon.getComponent(DrawTexture.class);
             if (dt != null) dt.setTexture(MODE_ICONS[menu.getMode().ordinal()]);
         }
-        Widget bar = widget("machine_page/progress");
+        Widget bar = layout.mainProgress.widget();
         if (bar != null) {
             ProgressBar pb = bar.getComponent(ProgressBar.class);
             if (pb != null) pb.progress = Math.clamp(menu.getProgress(), 0, 1);

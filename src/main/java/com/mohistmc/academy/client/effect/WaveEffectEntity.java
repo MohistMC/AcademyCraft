@@ -5,6 +5,7 @@ import com.mohistmc.academy.client.render.ACEffect;
 import com.mohistmc.academy.client.render.ACRenderTypes;
 import com.mohistmc.academy.client.render.EffectDrawCtx;
 import com.mohistmc.academy.client.render.EffectDrawers;
+import com.mohistmc.academy.utils.CubicCurve;
 import com.mojang.math.Axis;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -91,19 +92,36 @@ public class WaveEffectEntity extends Entity implements ACEffect {
         return true;
     }
 
-    /** 旧 alphaCurve CubicCurve 分段线性近似：(0,0)(.2,1)(.5,1)(.8,1)(1,0)。 */
-    public static float alphaCurve(double x) {
-        if (x <= 0 || x >= 1) return 0;
-        if (x < 0.2) return (float) (x / 0.2);
-        if (x < 0.8) return 1f;
-        return (float) ((1 - x) / 0.2);
+    /** 1.12.2 WaveEffect.alphaCurve: CubicCurve (0,0)(.2,1)(.5,1)(.8,1)(1,0) + clampd(0,1)。 */
+    private static final CubicCurve ALPHA_CURVE = createAlphaCurve();
+
+    /** 1.12.2 WaveEffect.sizeCurve: CubicCurve (0,.4)(.2,.8)(2.5,1.5)，输入 clampd(0,1.62)。 */
+    private static final CubicCurve SIZE_CURVE = createSizeCurve();
+
+    private static CubicCurve createAlphaCurve() {
+        CubicCurve c = new CubicCurve();
+        c.addPoint(0, 0);
+        c.addPoint(0.2, 1);
+        c.addPoint(0.5, 1);
+        c.addPoint(0.8, 1);
+        c.addPoint(1, 0);
+        return c;
     }
 
-    /** 旧 sizeCurve CubicCurve 分段线性近似（0→.4, .2→.8, 1.62→1.5）。 */
+    private static CubicCurve createSizeCurve() {
+        CubicCurve c = new CubicCurve();
+        c.addPoint(0, 0.4);
+        c.addPoint(0.2, 0.8);
+        c.addPoint(2.5, 1.5);
+        return c;
+    }
+
+    public static float alphaCurve(double x) {
+        return (float) Math.clamp(ALPHA_CURVE.valueAt(x), 0, 1);
+    }
+
     public static float sizeCurve(double x) {
-        double c = Math.max(0, Math.min(1.62, x));
-        if (c < 0.2) return (float) (0.4 + c * 2.0);
-        return (float) (0.8 + (c - 0.2) / 1.42 * 0.7);
+        return (float) SIZE_CURVE.valueAt(Math.clamp(x, 0, 1.62));
     }
 
     @Override

@@ -4,6 +4,7 @@ import cn.lambdalib2.cgui.Widget;
 import cn.lambdalib2.cgui.component.DrawTexture;
 import cn.lambdalib2.cgui.component.TextBox;
 import com.mohistmc.academy.client.sound.ClientSoundUtils;
+import com.mohistmc.academy.client.ui.layout.TerminalLayout;
 import com.mohistmc.academy.skill.AcademyAttachments;
 import com.mohistmc.academy.skill.PlayerAbilityData;
 import com.mohistmc.academy.terminal.AppRegistry;
@@ -36,6 +37,8 @@ import org.lwjgl.opengl.GL11;
 /** Data Terminal reproducing 1.12.2 TerminalUI (terminal.xml, 3D perspective panel, virtual cursor). */
 @OnlyIn(Dist.CLIENT)
 public class DataTerminalGui extends AcademyCGuiScreen {
+
+    private final TerminalLayout layout = new TerminalLayout();
 
     /** 1.12.2 TerminalUI constants. */
     public static final int MAX_MX = 605, MAX_MY = 740;
@@ -120,7 +123,7 @@ public class DataTerminalGui extends AcademyCGuiScreen {
     @Override
     protected void initGui() {
         bindBuiltinRoutes();
-        loadGui("guis/terminal.xml");
+        installLayout(layout);
         // The panel sways continuously in perspective; nearest filtering makes the dark right-edge
         // stripe and translucent panel borders pop between texels, reading as a flickering shadow.
         useLinearFilter(ResourceLocation.fromNamespaceAndPath("academy", "textures/guis/data_terminal/back.png"));
@@ -130,28 +133,23 @@ public class DataTerminalGui extends AcademyCGuiScreen {
         useLinearFilter(ResourceLocation.fromNamespaceAndPath("academy", "textures/guis/data_terminal/logo.png"));
         useLinearFilter(ResourceLocation.fromNamespaceAndPath("academy", "textures/guis/data_terminal/arrow_up.png"));
         useLinearFilter(ResourceLocation.fromNamespaceAndPath("academy", "textures/guis/data_terminal/arrow_down.png"));
-        Widget back = widget("back");
-        Widget template = widget("back/app_template");
-        if (back == null || template == null) return;
+        Widget back = layout.back.widget();
+        Widget template = layout.backAppTemplate.widget();
         template.transform().doesDraw = false;
 
         Minecraft mc = Minecraft.getInstance();
         PlayerAbilityData data = mc.player == null ? null
                 : mc.player.getData(AcademyAttachments.PLAYER_ABILITY);
-        setText("back/text_static_0", "DATA");
-        setText("back/text_static_1", "TERMINAL");
+        layout.backTextStatic0Text.content("DATA");
+        layout.backTextStatic1Text.content("TERMINAL");
         if (data != null) {
-            setText("back/text_username", mc.player.getName().getString());
+            layout.backTextUsernameText.content(mc.player.getName().getString());
         }
-        Widget loading = widget("back/icon_loading");
-        if (loading != null) loading.transform().doesDraw = false;
-        Widget loadingText = widget("back/text_loading");
-        if (loadingText != null) loadingText.transform().doesDraw = false;
+        layout.backIconLoading.visible(false);
+        layout.backTextLoading.visible(false);
 
-        Widget up = widget("back/arrow_up");
-        arrowUp = up == null ? null : up.getComponent(DrawTexture.class);
-        Widget down = widget("back/arrow_down");
-        arrowDown = down == null ? null : down.getComponent(DrawTexture.class);
+        arrowUp = layout.backArrowUpTexture.component();
+        arrowDown = layout.backArrowDownTexture.component();
 
         cardOrder.clear();
         appByWidget.clear();
@@ -211,12 +209,12 @@ public class DataTerminalGui extends AcademyCGuiScreen {
 
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) return;
-        setText("back/text_username", mc.player.getName().getString());
+        layout.backTextUsernameText.content(mc.player.getName().getString());
         long dayTime = mc.level == null ? 0 : mc.level.getDayTime() % 24000;
         int hour = (int) (dayTime / 1000);
         int minutes = (int) ((dayTime % 1000) * 60 / 1000);
         String timeText = String.format("%02d:%02d", hour, minutes);
-        setText("back/text_appcount", Component.translatable("gui.academy.terminal.appcount",
+        layout.backTextAppcountText.content(Component.translatable("gui.academy.terminal.appcount",
                 installedAppCount).getString() + ", " + timeText);
 
         float aspect = (float) this.width / Math.max(1, this.height);

@@ -1,5 +1,6 @@
 package com.mohistmc.academy.skill.ability.meltdowner;
 
+import com.mohistmc.academy.network.LoopSoundPacket;
 import cn.lambdalib2.util.RandUtils;
 import com.mohistmc.academy.AcademyCraft;
 import com.mohistmc.academy.client.effect.MdShieldEntity;
@@ -98,6 +99,7 @@ public class LightShieldEffect implements ChargingSkillEffect {
 
         level.playSound(null, player.getX(), player.getY(), player.getZ(),
                 AcademySounds.MD_SHIELD_STARTUP, SoundSource.AMBIENT, 0.5f, 1.0f);
+        LoopSoundPacket.startOnEntity(player, "md.shield_loop", 0.5f);
         data.syncTo(player);
     }
 
@@ -142,11 +144,6 @@ public class LightShieldEffect implements ChargingSkillEffect {
                     MdParticleEmitter.STYLE_DEFAULT);
         }
 
-        // 循环音（旧 FollowEntitySound loop）
-        if (ticks % 20 == 0) {
-            level.playSound(null, player.getX(), player.getY(), player.getZ(),
-                    AcademySounds.MD_SHIELD_LOOP, SoundSource.AMBIENT, 0.5f, 1.0f);
-        }
         return true;
     }
 
@@ -163,6 +160,7 @@ public class LightShieldEffect implements ChargingSkillEffect {
     /** 旧 s_onEnd：缓慢 II + 冷却 getCooldown(ticks)。 */
     private void finish(ServerPlayer player, PlayerAbilityData data) {
         LSState state = STATES.remove(player.getUUID());
+        LoopSoundPacket.stopOnEntity(player, "md.shield_loop");
         if (state == null) return;
         if (state.shield != null) state.shield.discard();
 

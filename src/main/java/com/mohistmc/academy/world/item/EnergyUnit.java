@@ -1,8 +1,10 @@
 package com.mohistmc.academy.world.item;
 
 import com.mohistmc.academy.capability.IEnergyItem;
+import com.mohistmc.academy.world.AcademyDataComponents;
 import java.util.List;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.Mth;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
@@ -12,12 +14,15 @@ public class EnergyUnit extends AcademyItem implements IEnergyItem {
     public static final int MAX_ENERGY = 10000;
 
     public EnergyUnit() {
-        super(new Properties().durability(MAX_ENERGY));
+        // 1.12.2 ItemEnergyBase(10000, 20): capacity 10000, max stack size 20.
+        // NeoForge forbids durability + stacking, so energy lives in a data component.
+        super(new Properties().stacksTo(20)
+                .component(AcademyDataComponents.ENERGY.get(), MAX_ENERGY));
     }
 
     @Override
     public int getEnergyStored(ItemStack stack) {
-        return stack.getMaxDamage() - stack.getDamageValue();
+        return stack.getOrDefault(AcademyDataComponents.ENERGY.get(), MAX_ENERGY);
     }
 
     @Override
@@ -27,8 +32,7 @@ public class EnergyUnit extends AcademyItem implements IEnergyItem {
 
     @Override
     public void setEnergy(ItemStack stack, int energy) {
-        int newDamage = Math.max(0, getMaxEnergyStored(stack) - energy);
-        stack.setDamageValue(newDamage);
+        stack.set(AcademyDataComponents.ENERGY.get(), Mth.clamp(energy, 0, MAX_ENERGY));
     }
 
     @Override

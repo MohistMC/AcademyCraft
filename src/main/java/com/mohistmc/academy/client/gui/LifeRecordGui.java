@@ -2,6 +2,7 @@ package com.mohistmc.academy.client.gui;
 
 import cn.lambdalib2.cgui.Widget;
 import cn.lambdalib2.cgui.component.TextBox;
+import com.mohistmc.academy.client.ui.layout.LifeRecordLayout;
 import com.mohistmc.academy.skill.AcademyAttachments;
 import com.mohistmc.academy.skill.PlayerAbilityData;
 import com.mohistmc.academy.skill.Skill;
@@ -15,30 +16,29 @@ import net.neoforged.api.distmarker.OnlyIn;
 @OnlyIn(Dist.CLIENT)
 public class LifeRecordGui extends AcademyCGuiScreen {
 
+    private final LifeRecordLayout layout = new LifeRecordLayout();
+
     public LifeRecordGui() {
         super(Component.translatable("gui.academy.record.title"));
     }
 
     @Override
     protected void initGui() {
-        loadGui("guis/life_record.xml");
+        installLayout(layout);
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) return;
         PlayerAbilityData data = mc.player.getData(AcademyAttachments.PLAYER_ABILITY);
 
-        setText("t_title_acquired", Component.translatable("gui.academy.record.ability").getString());
-        setText("t_title_discovered", Component.translatable("gui.academy.record.skills", data.getLearnedSkills().size()).getString());
-        setText("t_discovered/title", data.hasAbility()
+        layout.tDiscoveredTitleText.content(data.hasAbility()
                 ? Component.translatable(data.getCurrentAbility().getTranslationKey()).getString()
                 : Component.translatable("gui.academy.record.none").getString());
-        setText("t_discovered/desc", Component.translatable("gui.academy.record.level").getString()
+        layout.tDiscoveredDescText.content(Component.translatable("gui.academy.record.level").getString()
                 + ": " + data.getPlayerLevel() + "  |  "
                 + Component.translatable("gui.academy.record.cp").getString() + ": "
                 + String.format("%.0f/%.0f", data.getCurrentCp(), data.getMaxCp()));
 
-        Widget back = widget("back");
-        if (back == null) return;
-        Widget template = widget("t_discovered");
+        Widget back = layout.back.widget();
+        Widget template = layout.tDiscovered.widget();
         back.addWidget(template.copy());
         int i = 0;
         for (String id : data.getLearnedSkills()) {
@@ -55,6 +55,6 @@ public class LifeRecordGui extends AcademyCGuiScreen {
             back.addWidget(row);
             i++;
         }
-        bind("back", this::backToTerminal);
+        layout.back.onClick(this::backToTerminal);
     }
 }

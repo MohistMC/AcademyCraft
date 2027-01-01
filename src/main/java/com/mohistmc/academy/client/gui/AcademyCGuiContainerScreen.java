@@ -3,8 +3,12 @@ package com.mohistmc.academy.client.gui;
 import cn.lambdalib2.cgui.Widget;
 import cn.lambdalib2.cgui.component.DrawTexture;
 import cn.lambdalib2.cgui.component.Transform;
-import cn.lambdalib2.cgui.loader.CGUIDocument;
 import com.mohistmc.academy.AcademyCraft;
+import com.mohistmc.academy.client.ui.UiBuilder;
+import com.mohistmc.academy.client.ui.UiLayout;
+import com.mohistmc.academy.client.ui.layout.PageInvLayout;
+import com.mohistmc.academy.client.ui.layout.PageWirelessLayout;
+import com.mohistmc.academy.client.ui.layout.PageselectLayout;
 import com.mohistmc.academy.network.RequestNodesPacket;
 import com.mohistmc.academy.world.menu.AcademyMenu;
 import java.util.ArrayList;
@@ -62,15 +66,22 @@ public abstract class AcademyCGuiContainerScreen<T extends AcademyMenu> extends 
         return menu.inv.player.level().getBlockEntity(menu.pos);
     }
 
-    /** Loads one 176x187 ContainerUI page (no tabs, no wireless page). */
-    protected void loadMachineGui(String machineXml) {
+    /** Builds the root "main" widget of a Java-declared layout, keeping its UiRef fields bound. */
+    protected static Widget rootOf(UiLayout layout) {
+        UiBuilder builder = new UiBuilder();
+        layout.build(builder);
+        return builder.build().children.get("main");
+    }
+
+    /** Loads one 176x187 ContainerUI page from a Java-declared layout. */
+    protected void loadMachineGui(UiLayout machineLayout) {
         gui.clear();
         tabs.clear();
         infoArea = null;
         pageMachine = null;
         pageWireless = null;
         activePage = 0;
-        Widget page = loadPage(machineXml, "main");
+        Widget page = rootOf(machineLayout);
         if (page == null) return;
         ensureUiInv(page);
         placeTopLevel(page, 0, 0);
@@ -78,35 +89,41 @@ public abstract class AcademyCGuiContainerScreen<T extends AcademyMenu> extends 
     }
 
     /** 1.12.2 ContainerUI: inventory + wireless pages with left-side tabs. */
-    protected void loadContainerPages(String machineXml) {
-        loadContainerUi(machineXml, true);
+    protected void loadContainerPages(UiLayout machineLayout) {
+        PageWirelessLayout wirelessLayout = new PageWirelessLayout();
+        rootOf(wirelessLayout); // binds every UiRef field before WirelessPageView uses them
+        loadContainerUi(rootOf(machineLayout), wirelessLayout,
+                rootOf(new PageselectLayout()), true);
     }
 
-    /** Unified 1.12.2 TechUI.ContainerUI assembly. */
-    protected void loadContainerUi(String machineXml, boolean withWireless) {
+    /** Unified 1.12.2 TechUI.ContainerUI assembly (Java layouts). */
+    protected void loadContainerUi(Widget machine, PageWirelessLayout wirelessLayout,
+                                   Widget tabTemplate, boolean withWireless) {
         gui.clear();
         tabs.clear();
         infoArea = null;
         wirelessView = null;
         activePage = 0;
         menu.setSlotsActive(true);
-        pageMachine = loadPage(machineXml, "machine_page");
-        pageWireless = withWireless ? loadPage("guis/rework/page_wireless.xml", "wireless_page") : null;
+        pageMachine = machine;
+        pageWireless = withWireless && wirelessLayout != null ? wirelessLayout.main.widget() : null;
         if (pageMachine != null) {
+            pageMachine.name = "machine_page";
             ensureUiInv(pageMachine);
             placeTopLevel(pageMachine, 0, 0);
             gui.addWidget(pageMachine);
         }
         if (pageWireless != null) {
             // 1.12.2 page_wireless.xml renders only parent_background.png; never inject ui_inv.
+            pageWireless.name = "wireless_page";
             placeTopLevel(pageWireless, 0, 0);
             pageWireless.transform().doesDraw = false;
             gui.addWidget(pageWireless);
-            wirelessView = new WirelessPageView(menu.pos, pageWireless);
+            wirelessView = new WirelessPageView(menu.pos, wirelessLayout);
             onWirelessPageReady(pageWireless);
         }
-        Widget tabTemplate = loadPage("guis/rework/pageselect.xml", "tab");
         if (tabTemplate != null) {
+            tabTemplate.name = "tab";
             addTab(tabTemplate, "icon_inv", 0);
             if (withWireless) addTab(tabTemplate, "icon_wireless", 1);
         }
@@ -171,17 +188,9 @@ public abstract class AcademyCGuiContainerScreen<T extends AcademyMenu> extends 
         if (activePage == 1 && wirelessView != null) wirelessView.refresh();
     }
 
-    private static Widget loadPage(String xml, String name) {
-        Widget page = CGUIDocument.read(ResourceLocation.fromNamespaceAndPath(
-                AcademyCraft.MODID, xml)).getWidget("main");
-        if (page != null) page.name = name;
-        return page;
-    }
-
     private static void ensureUiInv(Widget page) {
         if (page.children.containsKey("ui_inv")) return;
-        Widget invTemplate = CGUIDocument.read(ResourceLocation.fromNamespaceAndPath(
-                AcademyCraft.MODID, "guis/rework/page_inv.xml")).getWidget("main");
+        Widget invTemplate = rootOf(new PageInvLayout());
         Widget uiInv = invTemplate == null ? null : invTemplate.children.get("ui_inv");
         if (uiInv != null) {
             Map<String, Widget> ordered = new LinkedHashMap<>();
