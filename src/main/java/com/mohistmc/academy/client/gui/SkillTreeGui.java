@@ -6,6 +6,7 @@ import cn.lambdalib2.cgui.component.DrawTexture;
 import cn.lambdalib2.cgui.component.ProgressBar;
 import cn.lambdalib2.cgui.component.TextBox;
 import cn.lambdalib2.cgui.component.Transform;
+import cn.lambdalib2.util.GameTimer;
 import com.mohistmc.academy.AcademyCraft;
 import com.mohistmc.academy.network.RequestNodesPacket;
 import com.mohistmc.academy.skill.AcademyAttachments;
@@ -18,7 +19,9 @@ import com.mohistmc.academy.network.DevelopCommandPacket;
 import com.mohistmc.academy.world.block.DevMachineType;
 import com.mohistmc.academy.world.item.DeveloperPortable;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -53,7 +56,14 @@ public class SkillTreeGui extends AcademyCGuiScreen {
     private static final double PROG_ALIGN = (TOTAL_SIZE - PROG_SIZE) / 2;
     private static final double ICON_ALIGN = (TOTAL_SIZE - ICON_SIZE) / 2;
     private static final double LINE_END_OFFSET = 12.2;
-    private static final double PARALLAX_SKILLS = 14.0;
+    /** 1.12.2 Common.initialize: back_scale=1.01, max_du=0.01, max_du_skills=10. */
+    private static final double BACK_SCALE = 1.01;
+    private static final double BACK_SCALE_INV = 1.0 / BACK_SCALE;
+    private static final double MAX_DU = BACK_SCALE - 1.0;
+    private static final double PARALLAX_SKILLS = 10.0;
+    private static final double HOVER_TRANSIT_TIME = 0.1;
+    private static final double BACK_TEX_W = 512.0;
+    private static final double BACK_TEX_H = 279.0;
 
     private final boolean readOnly;
     private final DevMachineType devType;
@@ -61,6 +71,7 @@ public class SkillTreeGui extends AcademyCGuiScreen {
     private final BlockPos devPos;
     private Skill hoveredSkill;
     private double parallaxX, parallaxY;
+    private final Map<String, HoverState> hoverStates = new HashMap<>();
     private DevConsole console;
     private DevOverlay overlay;
     private DevWirelessOverlay wirelessOverlay;
@@ -240,11 +251,10 @@ public class SkillTreeGui extends AcademyCGuiScreen {
         double ay = originY + area.absY * s;
         double aw = area.transform().effectiveWidth() * s;
         double ah = area.transform().effectiveHeight() * s;
-        double targetX = Math.clamp(mouseX / (double) Math.max(1, this.width), 0, 1) - 0.5;
-        double targetY = Math.clamp(mouseY / (double) Math.max(1, this.height), 0, 1) - 0.5;
-        // Fast response so the parallax follows the mouse immediately (1.12.2 has no heavy damping).
-        parallaxX += (targetX - parallaxX) * 0.6;
-        parallaxY += (targetY - parallaxY) * 0.6;
+        // 1.12.2 Common.initialize FrameEvent: dx/dy are taken directly from the mouse
+        // every frame with no damping, so background and node parallax share one source.
+        parallaxX = Math.clamp(mouseX / (double) Math.max(1, this.width), 0, 1) - 0.5;
+        parallaxY = Math.clamp(mouseY / (double) Math.max(1, this.height), 0, 1) - 0.5;
 
         DevConsole activeConsole = console;
         if (activeConsole != null) {
@@ -264,8 +274,7 @@ public class SkillTreeGui extends AcademyCGuiScreen {
             return;
         }
 
-        drawAreaBackground(graphics, ax, ay, aw, ah,
-                area.transform().effectiveWidth(), area.transform().effectiveHeight());
+        drawAreaBackground(graphics, ax, ay, aw, ah);
         List<Skill> skills = potentialSkills(data);
         hoveredSkill = null;
         for (Skill skill : skills) {
@@ -312,21 +321,35 @@ public class SkillTreeGui extends AcademyCGuiScreen {
         return true;
     }
 
-    private void drawAreaBackground(GuiGraphics graphics, double ax, double ay, double aw, double ah,
-                                    double localW, double localH) {
+    /** 1.12.2 Common.initialize: scale(x) = (x - 0.5) / back_scale + 0.5. */
+    private static double backgroundScale(double x) {
+        return (x - 0.5) * BACK_SCALE_INV + 0.5;
+    }
+
+    /** 1.12.2 HudUtils.rawRect UV offset, in texture texels (no rounding or clamping). */
+    static double backgroundU(double parallax) {
+        return backgroundScale(parallax * MAX_DU) * BACK_TEX_W;
+    }
+
+    static double backgroundV(double parallax) {
+        return backgroundScale(parallax * MAX_DU) * BACK_TEX_H;
+    }
+
+    private void drawAreaBackground(GuiGraphics graphics, double ax, double ay, double aw, double ah) {
         int x = (int) Math.round(ax);
         int y = (int) Math.round(ay);
         int w = (int) Math.round(aw);
         int h = (int) Math.round(ah);
-        // Shift texture UV by the exact same screen-space amount as the skill nodes,
-        // so icons stay locked to the circuit background while the whole view follows the mouse.
-        int uOff = (int) Math.round(parallaxX * PARALLAX_SKILLS * 512.0 / Math.max(1, localW));
-        int vOff = (int) Math.round(parallaxY * PARALLAX_SKILLS * 279.0 / Math.max(1, localH));
-        int uSize = 508, vSize = 275;
-        int u = Math.clamp(2 + uOff, 0, 512 - uSize);
-        int v = Math.clamp(2 + vOff, 0, 279 - vSize);
+        // 1.12.2 draws the circuit background with rawRect(0, 0,
+        // scale(dx*max_du), scale(dy*max_du), w, h, back_scale_inv, back_scale_inv).
+        // Keep sub-texel precision so the board glides smoothly with the mouse instead
+        // of snapping/clamping at integer texels while the skill nodes keep moving.
+        int uSize = (int) Math.floor(BACK_SCALE_INV * BACK_TEX_W);
+        int vSize = (int) Math.floor(BACK_SCALE_INV * BACK_TEX_H);
         enableAlphaBlend();
-        graphics.blit(TEX_AREA_BACK, x, y, w, h, u, v, uSize, vSize, 512, 279);
+        graphics.blit(TEX_AREA_BACK, x, y, w, h,
+                (float) backgroundU(parallaxX), (float) backgroundV(parallaxY),
+                uSize, vSize, 512, 279);
     }
 
     /** 1.12.2 CGUI enables GL_BLEND with SRC_ALPHA/ONE_MINUS_SRC_ALPHA for alpha textures. */
@@ -389,34 +412,60 @@ public class SkillTreeGui extends AcademyCGuiScreen {
         graphics.pose().popPose();
     }
 
+    /** 1.12.2 per-widget hover transit state (StateIdle=0, StateHover=1). */
+    private static final class HoverState {
+        private boolean hovered = false;
+        private double lastTransit = GameTimer.getTime() - 2.0;
+    }
+
+    private double hoverScale(Skill skill, boolean hovered) {
+        HoverState st = hoverStates.computeIfAbsent(skill.getId(), id -> new HoverState());
+        double time = GameTimer.getTime();
+        double progress = Math.clamp((time - st.lastTransit) / HOVER_TRANSIT_TIME, 0, 1);
+        double scale = st.hovered
+                ? lerp(1.0, 1.2, progress)
+                : lerp(1.2, 1.0, progress);
+        if (progress == 1.0 && st.hovered != hovered) {
+            st.hovered = hovered;
+            st.lastTransit = time;
+        }
+        return scale;
+    }
+
+    private static double lerp(double a, double b, double t) {
+        return a + (b - a) * t;
+    }
+
     private void drawNode(GuiGraphics graphics, Skill skill, PlayerAbilityData data,
-                                 double ax, double ay, double s, boolean hovered) {
+                          double ax, double ay, double s, boolean hovered) {
         boolean learned = data.hasLearnedSkill(skill.getId());
         float alpha = nodeAlpha(skill, data);
         double x = ax + (skill.getGuiX() - parallaxX * PARALLAX_SKILLS) * s;
         double y = ay + (skill.getGuiY() - parallaxY * PARALLAX_SKILLS) * s;
+        // 1.12.2 translates to DrawAlign + TotalSize/2 (= WidgetSize/2), scales,
+        // then draws every layer relative to that centre. DrawAlign+ICON_ALIGN+ICON_SIZE/2
+        // and DrawAlign+PROG_ALIGN+PROG_SIZE/2 both equal the same centre, so socket,
+        // outline, icon and proficiency ring share one sub-pixel origin.
+        double cx = x + (DRAW_ALIGN + TOTAL_SIZE / 2.0) * s;
+        double cy = y + (DRAW_ALIGN + TOTAL_SIZE / 2.0) * s;
+        float scale = (float) hoverScale(skill, hovered);
 
         graphics.pose().pushPose();
-        if (hovered) {
-            double cx = x + WIDGET_SIZE * s / 2, cy = y + WIDGET_SIZE * s / 2;
-            graphics.pose().translate((float) cx, (float) cy, 0);
-            graphics.pose().scale(1.2f, 1.2f, 1f);
-            graphics.pose().translate((float) -cx, (float) -cy, 0);
-        }
+        graphics.pose().translate((float) cx, (float) cy, 0);
+        if (scale != 1.0f) graphics.pose().scale(scale, scale, 1f);
 
         enableAlphaBlend();
         // Dark circular skill socket (guis/developer/skill_back.png, alpha=102).
         int backSize = (int) Math.round(TOTAL_SIZE * s);
         graphics.setColor(1f, 1f, 1f, alpha);
-        graphics.blit(TEX_SKILL_BACK, (int) Math.round(x + DRAW_ALIGN * s),
-                (int) Math.round(y + DRAW_ALIGN * s), backSize, backSize, 0, 0, 128, 128, 128, 128);
+        graphics.blit(TEX_SKILL_BACK, -backSize / 2, -backSize / 2,
+                backSize, backSize, 0, 0, 128, 128, 128, 128);
 
         // Grey outline base (skill_outline.png tinted dark).
         int ring = (int) Math.round(PROG_SIZE * s);
-        int rx = (int) Math.round(x + (DRAW_ALIGN + PROG_ALIGN) * s);
-        int ry = (int) Math.round(y + (DRAW_ALIGN + PROG_ALIGN) * s);
         graphics.setColor(0.2f, 0.2f, 0.2f, alpha * 0.6f);
-        graphics.blit(TEX_SKILL_OUTLINE, rx, ry, ring, ring, 0, 0, 128, 128, 128, 128);
+        graphics.blit(TEX_SKILL_OUTLINE, -ring / 2, -ring / 2,
+                ring, ring, 0, 0, 128, 128, 128, 128);
 
         // Skill hint icon, desaturated/dimmed until learned (old shaderMono).
         ResourceLocation icon = skill.getIconLocation();
@@ -424,13 +473,12 @@ public class SkillTreeGui extends AcademyCGuiScreen {
             int is = Math.max(1, (int) Math.round(ICON_SIZE * s));
             graphics.setColor(learned ? 1f : 0.72f, learned ? 1f : 0.72f,
                     learned ? 1f : 0.72f, learned ? alpha : alpha * 0.72f);
-            graphics.blit(icon, (int) Math.round(x + (DRAW_ALIGN + ICON_ALIGN) * s),
-                    (int) Math.round(y + (DRAW_ALIGN + ICON_ALIGN) * s), is, is, 0, 0, is, is, is, is);
+            graphics.blit(icon, -is / 2, -is / 2, is, is, 0, 0, is, is, is, is);
         }
         graphics.setColor(1f, 1f, 1f, 1f);
 
         // Radial proficiency ring, filled clockwise in four quarters (approximates skill_progbar shader).
-        if (learned) drawProficiencyRing(graphics, rx, ry, ring, data.getProficiency(skill.getId()));
+        if (learned) drawProficiencyRing(graphics, -ring / 2, -ring / 2, ring, data.getProficiency(skill.getId()));
         graphics.pose().popPose();
     }
 
