@@ -49,6 +49,8 @@ public class BaseFactor extends AcademyItem {
 
         data.setCurrentAbility(category);
         data.setPlayerLevel(1);
+        data.recalcMaxValue();
+        data.queueLevelAchievements(1);
         data.syncTo(player);
         if (!player.isCreative()) {
             player.sendSystemMessage(Component.translatable("chat.academy.factor.learned").append(Component.translatable(category.getTranslationKey())));

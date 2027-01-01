@@ -56,13 +56,14 @@ public record SkillKeyUpPacket(int slotIndex) implements CustomPacketPayload {
             // 通知客户端停止蓄力 HUD
             PacketDistributor.sendToPlayer(player, new SyncChargingStatePacket(-1, 0, ""));
 
-            if (state.ticks >= chargingEffect.getMinChargeTicks()) {
+            if (state.ticks >= chargingEffect.getMinChargeTicks(data)) {
+                int prevCd = data.getCooldownTicks(skill.getId());
                 chargingEffect.onChargingRelease(player, data, state.ticks);
-                data.addProficiency(skill.getId(), 0.002f);
-                // 设置冷却（不重复扣 CP/Overload，由 onChargingRelease 自行处理）
-                if (!data.isDevMode()) {
+                // 旧版技能自行 setCooldown；未设置时回退到默认冷却
+                if (!data.isDevMode() && data.getCooldownTicks(skill.getId()) == prevCd
+                        && !data.isOnCooldown(skill.getId())) {
                     int cd = effect.getCooldownTicks(data.getProficiency(skill.getId()));
-                    data.setCooldown(skill.getId(), cd);
+                    if (cd > 0) data.setCooldown(skill.getId(), cd);
                 }
             } else {
                 chargingEffect.onChargingAbort(player, data);

@@ -1,9 +1,11 @@
 package com.mohistmc.academy.world.block;
 
+import com.mohistmc.academy.advancement.AcademyAchievements;
 import com.mohistmc.academy.world.AcademyFluids;
 import com.mohistmc.academy.world.AcademyItems;
 import com.mohistmc.academy.world.block.entity.PhaseLiquidBlockEntity;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.MenuProvider;
@@ -41,6 +43,7 @@ public class PhaseFluidBlock extends LiquidBlock implements EntityBlock {
                 ItemStack filled = new ItemStack(AcademyItems.MATTER_UNIT_PHASE_LIQUID.get(), stack.getCount());
                 filled.applyComponents(stack.getComponents());
                 player.setItemInHand(hand, filled);
+                AcademyAchievements.trigger((ServerPlayer) player, "getting_phase");
             }
             return ItemInteractionResult.sidedSuccess(level.isClientSide);
         }

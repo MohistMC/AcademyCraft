@@ -3,18 +3,19 @@ package com.mohistmc.academy.skill.ability;
 import com.mohistmc.academy.AcademyCraft;
 import com.mohistmc.academy.skill.AcademyAttachments;
 import com.mohistmc.academy.skill.PlayerAbilityData;
-import com.mohistmc.academy.world.AcademySounds;
+import com.mohistmc.academy.skill.ability.teleporter.TPSkillHelper;
+import com.mohistmc.academy.skill.ability.vecmanip.VecDeviationEffect;
+import com.mohistmc.academy.skill.ability.vecmanip.VecReflectionEffect;
+import com.mohistmc.academy.network.VmEffectPacket;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.projectile.Projectile;
-import net.minecraft.world.phys.AABB;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
 
 /** Server-side passive skill effects: radiation intensify, space crit and vector deviation. */
 @EventBusSubscriber(modid = AcademyCraft.MODID)
@@ -56,21 +57,29 @@ public final class PassiveSkillHandler {
         float damage = event.getAmount();
         DamageSource source = event.getSource();
 
-        // Vector deviation: passive damage reduction while CP is available.
-        if (victim instanceof ServerPlayer player) {
+        // VecDeviation / VecReflection：1.12.2 各自上下文存活时才生效。
+        if (victim instanceof ServerPlayer player && damage <= 9999) {
             PlayerAbilityData data = player.getData(AcademyAttachments.PLAYER_ABILITY);
-            if (data.getCurrentAbility() != null && "vecmanip".equals(data.getCurrentAbility().id())
-                    && data.hasLearnedSkill("vec_deviation") && damage <= 9999) {
+            if (VecDeviationEffect.isActive(player) && data.hasLearnedSkill("vec_deviation")) {
                 float prof = data.getProficiency("vec_deviation");
-                float cost = 15f - 3f * prof;
-                if (data.getCurrentCp() >= cost) {
-                    data.setCurrentCp(data.getCurrentCp() - cost);
-                    data.addProficiency("vec_deviation", damage * 0.0006f);
-                    player.playSound(AcademySounds.VM_VEC_DEVIATION.value(), 0.5f, 1.0f);
-                    damage *= 1f - lerp(0.4f, 0.9f, prof);
-                    stopNearbyProjectiles(player);
-                    data.syncTo(player);
+                float consumption = Math.min(data.getCurrentCp(), lerp(15f, 12f, prof));
+                data.consume(0, consumption);
+                data.addProficiency("vec_deviation", damage * 0.0006f);
+                damage *= 1f - lerp(0.4f, 0.9f, prof);
+                PacketDistributor.sendToPlayersTrackingEntityAndSelf(
+                        player, new VmEffectPacket(VmEffectPacket.KIND_SOUND,
+                                player.getX(), player.getY(), player.getZ(),
+                                0, 0, 0, VmEffectPacket.SND_VEC_DEVIATION));
+                data.syncTo(player);
+            }
+            if (VecReflectionEffect.isActive(player) && data.hasLearnedSkill("vec_reflection")) {
+                VecReflectionEffect.DamageReflection reflected =
+                        VecReflectionEffect.handleDamage(player, source, damage);
+                if (reflected.canceled()) {
+                    event.setCanceled(true);
+                    return;
                 }
+                damage = reflected.remaining();
             }
         }
 
@@ -89,6 +98,9 @@ public final class PassiveSkillHandler {
     }
 
     private static float applyTeleporterCrit(ServerPlayer attacker, float damage) {
+        if (attacker.getPersistentData().getBoolean(TPSkillHelper.SKILL_ATTACK_FLAG)) {
+            return damage;
+        }
         PlayerAbilityData data = attacker.getData(AcademyAttachments.PLAYER_ABILITY);
         if (data.getCurrentAbility() == null || !"teleporter".equals(data.getCurrentAbility().id())) return damage;
 
@@ -110,13 +122,6 @@ public final class PassiveSkillHandler {
             }
         }
         return damage;
-    }
-
-    private static void stopNearbyProjectiles(ServerPlayer player) {
-        AABB box = new AABB(player.position(), player.position()).inflate(5.0);
-        for (Entity entity : player.level().getEntitiesOfClass(Projectile.class, box)) {
-            entity.setDeltaMovement(0, 0, 0);
-        }
     }
 
     private static float lerp(float a, float b, float proficiency) {

@@ -21,18 +21,40 @@ import net.minecraft.nbt.Tag;
 
 public class PlayerAbilityData {
 
-    public static final float BASE_MAX_CP = 2000;
-    public static final float BASE_MAX_OVERLOAD = 500;
+    /** 1.12.2 default.conf ac.ability.data.init_cp / init_overload (index = ability level 0..5) */
+    public static final float[] INIT_CP = {1800f, 1800f, 2800f, 4000f, 5800f, 8000f};
+    public static final float[] INIT_OVERLOAD = {100f, 100f, 150f, 240f, 350f, 500f};
+    public static final float BASE_MAX_CP = INIT_CP[0];
+    public static final float BASE_MAX_OVERLOAD = INIT_OVERLOAD[0];
     public static final float BASE_CP_REGEN = 1.0f;
+    public static final int CP_RECOVER_COOLDOWN = 15;
+    public static final int OVERLOAD_RECOVER_COOLDOWN = 32;
     public static final int PRESET_COUNT = 4;
+
+    /** 1.12.2 CPData config: maxcp_incr_rate */
+    public static final float MAX_CP_INCR_RATE = 0.0025f;
+    /** 1.12.2 CPData config: maxo_incr_rate */
+    public static final float MAX_OVERLOAD_INCR_RATE = 0.0058f;
+    /** 1.12.2 CPData config: add_cp (index = ability level 0..5) */
+    public static final float[] ADD_CP_BY_LEVEL = {0f, 900f, 1000f, 1500f, 1700f, 12000f};
+    /** 1.12.2 CPData config: add_overload (index = ability level 0..5) */
+    public static final float[] ADD_OVERLOAD_BY_LEVEL = {0f, 40f, 70f, 80f, 100f, 500f};
 
     private AbilityCategory currentAbility = null;
     private int playerLevel = 0;
     private float currentCp = BASE_MAX_CP;
     private float maxCp = BASE_MAX_CP;
+    /** 1.12.2 CPData.addMaxCP: extra max CP earned by using skills */
+    private float addMaxCp = 0f;
     private float currentOverload = 0;
     private float maxOverload = BASE_MAX_OVERLOAD;
+    /** 1.12.2 CPData.addMaxOverload: extra max overload earned by using skills */
+    private float addMaxOverload = 0f;
     private float cpRegenRate = BASE_CP_REGEN;
+    /** 1.12.2 CPData: untilRecover / untilOverloadRecover / overloadFine */
+    private int untilRecover = 0;
+    private int untilOverloadRecover = 0;
+    private boolean overloadFine = true;
 
     private final Set<String> learnedSkills = new HashSet<>();
     private final Map<String, Float> skillProficiency = new HashMap<>();
@@ -54,6 +76,9 @@ public class PlayerAbilityData {
 
     /** 曾经获得过的物品(拾取/合成/烧炼记录),用于教程条件 */
     private final Set<String> obtainedItems = new HashSet<>();
+
+    /** 服务端待授予的 1.12.2 成就 ID（由 SkillEventHandler 每 tick 消费） */
+    private final List<String> pendingAchievements = new ArrayList<>();
 
 
     // ==================== 开发者模式 ====================
@@ -117,11 +142,29 @@ public class PlayerAbilityData {
     }
 
     public float getMaxCp() {
-        return maxCp;
+        return maxCp + addMaxCp;
     }
 
     public void addMaxCp(float amount) {
         this.maxCp += amount;
+    }
+
+    public float getAddMaxCp() {
+        return addMaxCp;
+    }
+
+    public void setAddMaxCp(float value) {
+        int level = Math.clamp(playerLevel, 0, ADD_CP_BY_LEVEL.length - 1);
+        this.addMaxCp = Math.min(ADD_CP_BY_LEVEL[level], value);
+    }
+
+    public float getAddMaxOverload() {
+        return addMaxOverload;
+    }
+
+    public void setAddMaxOverload(float value) {
+        int level = Math.clamp(playerLevel, 0, ADD_OVERLOAD_BY_LEVEL.length - 1);
+        this.addMaxOverload = Math.min(ADD_OVERLOAD_BY_LEVEL[level], value);
     }
 
     public float getCurrentOverload() {
@@ -134,10 +177,19 @@ public class PlayerAbilityData {
 
     public void addOverload(float amount) {
         this.currentOverload = Math.min(currentOverload + amount, getMaxOverload());
+        this.untilOverloadRecover = OVERLOAD_RECOVER_COOLDOWN;
+        if (currentOverload >= getMaxOverload()) {
+            this.overloadFine = false;
+            queueAchievement("ac_overload");
+        }
+    }
+
+    public boolean isOverloaded() {
+        return !overloadFine && untilOverloadRecover > 0;
     }
 
     public float getMaxOverload() {
-        return maxOverload;
+        return maxOverload + addMaxOverload;
     }
 
     public void addMaxOverload(float amount) {
@@ -162,6 +214,7 @@ public class PlayerAbilityData {
         if (!skillProficiency.containsKey(skillId)) {
             skillProficiency.put(skillId, 0.0f);
         }
+        queueAchievement("ac_learning_skill");
     }
 
     public Set<String> getLearnedSkills() {
@@ -174,7 +227,9 @@ public class PlayerAbilityData {
 
     public void addProficiency(String skillId, float amount) {
         float current = skillProficiency.getOrDefault(skillId, 0.0f);
-        skillProficiency.put(skillId, Math.min(1.0f, current + amount));
+        float next = Math.min(1.0f, current + amount);
+        skillProficiency.put(skillId, next);
+        if (next >= 1.0f) queueAchievement("ac_exp_full");
     }
 
     public void setProficiency(String skillId, float value) {
@@ -210,6 +265,11 @@ public class PlayerAbilityData {
         if (ticks > 0) {
             cooldowns.put(skillId, ticks);
         }
+    }
+
+    /** /aim cd_clear：清除全部技能冷却（1.12.2 CooldownData.clear） */
+    public void clearCooldowns() {
+        cooldowns.clear();
     }
 
     /** 技能是否在冷却中 */
@@ -251,20 +311,58 @@ public class PlayerAbilityData {
         if (!hasLearnedSkill(skill.getId())) return false;
         if (isOnCooldown(skill.getId())) return false;
         if (currentCp < skill.getBaseCpCost()) return false;
-        return !(currentOverload >= maxOverload);
+        return !(currentOverload >= getMaxOverload());
     }
 
     public void useSkill(Skill skill) {
         if (!canUseSkill(skill)) return;
         if (!isDevMode()) {
             currentCp -= skill.getBaseCpCost();
+            untilRecover = CP_RECOVER_COOLDOWN;
             addOverload(skill.getBaseOverload());
         }
-        addProficiency(skill.getId(), 0.002f);
+    }
 
-        if (skill.getEffect() != null) {
-            int cd = skill.getEffect().getCooldownTicks(getProficiency(skill.getId()));
-            setCooldown(skill.getId(), cd);
+    /**
+     * 1.12.2 AbilityContext.consume(overload, cp) + CPData.performInternal:
+     * checks CP only, then consumes CP and adds overload; max CP/overload still grow
+     * from usage even in creative mode (old code skips consumeCP but keeps growth).
+     * Returns false (without consuming) when CP is insufficient.
+     */
+    public boolean consume(float overload, float cp) {
+        if (currentCp < cp && !isDevMode()) return false;
+        if (!isDevMode()) {
+            currentCp -= cp;
+            untilRecover = CP_RECOVER_COOLDOWN;
+            addOverload(overload);
+        }
+        growFromUsage(overload, cp);
+        return true;
+    }
+
+    /**
+     * 1.12.2 CPData.performWithForce：不校验直接扣 CP（下限 0）并加过载，成长照常累积。
+     */
+    public void consumeForced(float overload, float cp) {
+        if (!isDevMode()) {
+            currentCp = Math.max(0f, currentCp - cp);
+            untilRecover = CP_RECOVER_COOLDOWN;
+            addOverload(overload);
+        }
+        growFromUsage(overload, cp);
+    }
+
+    /** 1.12.2 CPData.performInternal -> addMaxCP(cp) + addMaxOverload(overload). */
+    private void growFromUsage(float overload, float cp) {
+        setAddMaxCp(addMaxCp + cp * MAX_CP_INCR_RATE);
+        float add = Math.clamp(overload * MAX_OVERLOAD_INCR_RATE, 0f, 10f);
+        setAddMaxOverload(addMaxOverload + add);
+    }
+
+    /** Hold overload floor while a channeled skill is active (old ctx.cpData.getOverload snapshot). */
+    public void keepOverload(float floor) {
+        if (!isDevMode() && currentOverload < floor) {
+            currentOverload = floor;
         }
     }
 
@@ -325,6 +423,7 @@ public class PlayerAbilityData {
 
     public void setTerminalInstalled(boolean installed) {
         this.terminalInstalled = installed;
+        if (installed) queueAchievement("terminal_installed");
     }
 
     public int getMisakaId() {
@@ -347,6 +446,26 @@ public class PlayerAbilityData {
 
     public Set<String> getObtainedItems() {
         return obtainedItems;
+    }
+
+    /** 1.12.2 DispatcherAch.rgLevelChange: 1/3/5 级对应成就。 */
+    public void queueLevelAchievements(int level) {
+        if (level == 1) queueAchievement("dev_category");
+        else if (level == 3) queueAchievement("ac_level_3");
+        else if (level == 5) queueAchievement("ac_level_5");
+    }
+
+    public void queueAchievement(String id) {
+        if (id != null && !pendingAchievements.contains(id)) {
+            pendingAchievements.add(id);
+        }
+    }
+
+    public List<String> drainAchievements() {
+        if (pendingAchievements.isEmpty()) return List.of();
+        List<String> copy = List.copyOf(pendingAchievements);
+        pendingAchievements.clear();
+        return copy;
     }
 
     public List<TeleportLocation> getTeleportLocations() {
@@ -395,10 +514,29 @@ public class PlayerAbilityData {
         loadedMedia.add(mediaId);
     }
 
+    /** 1.12.2 CPData.tick: 仅在拥有能力时按冷却与旧公式恢复 CP/过载。 */
     public void tick() {
-        float overloadFactor = 1.0f - (currentOverload / maxOverload) * 0.5f;
-        currentCp = Math.min(currentCp + cpRegenRate * overloadFactor, maxCp);
-        currentOverload = Math.max(currentOverload - 0.5f, 0);
+        if (hasAbility()) {
+            if (untilRecover == 0) {
+                float recover = cpRegenRate * 0.0003f * maxCp * (1f + currentCp / maxCp);
+                currentCp = Math.min(currentCp + recover, getMaxCp());
+            } else {
+                untilRecover--;
+            }
+
+            if (untilOverloadRecover == 0) {
+                float x = currentOverload / maxOverload / 2f;
+                float recover = Math.max(0.002f * maxOverload,
+                        0.007f * maxOverload * (1f - 0.5f * x));
+                currentOverload -= recover;
+                if (currentOverload <= 0) {
+                    overloadFine = true;
+                    currentOverload = 0;
+                }
+            } else {
+                untilOverloadRecover--;
+            }
+        }
 
         cooldowns.entrySet().removeIf(entry -> {
             int remaining = entry.getValue() - 1;
@@ -408,14 +546,38 @@ public class PlayerAbilityData {
         });
     }
 
+    /** 1.12.2 CPData.recalcMaxValue + CalcEvent.MaxCP/MaxOverload (脑力课程加成)。 */
+    public void recalcMaxValue() {
+        int level = Math.clamp(playerLevel, 0, INIT_CP.length - 1);
+        this.maxCp = INIT_CP[level];
+        this.maxOverload = INIT_OVERLOAD[level];
+        if (learnedSkills.contains("brain_course")) {
+            this.maxCp += 1000f;
+        }
+        if (learnedSkills.contains("brain_course_advanced")) {
+            this.maxCp += 1500f;
+            this.maxOverload += 100f;
+        }
+        this.currentCp = getMaxCp();
+        this.currentOverload = 0f;
+        this.overloadFine = true;
+        this.untilRecover = 0;
+        this.untilOverloadRecover = 0;
+    }
+
     public void reset() {
         currentAbility = null;
         playerLevel = 0;
         currentCp = BASE_MAX_CP;
         maxCp = BASE_MAX_CP;
+        addMaxCp = 0f;
         currentOverload = 0;
         maxOverload = BASE_MAX_OVERLOAD;
+        addMaxOverload = 0f;
         cpRegenRate = BASE_CP_REGEN;
+        overloadFine = true;
+        untilRecover = 0;
+        untilOverloadRecover = 0;
         learnedSkills.clear();
         skillProficiency.clear();
         abilityActive = false;
@@ -456,9 +618,14 @@ public class PlayerAbilityData {
         tag.putInt("level", playerLevel);
         tag.putFloat("cp", currentCp);
         tag.putFloat("max_cp", maxCp);
+        tag.putFloat("add_max_cp", addMaxCp);
         tag.putFloat("overload", currentOverload);
         tag.putFloat("max_overload", maxOverload);
+        tag.putFloat("add_max_overload", addMaxOverload);
         tag.putFloat("cp_regen", cpRegenRate);
+        tag.putInt("until_recover", untilRecover);
+        tag.putInt("until_overload_recover", untilOverloadRecover);
+        tag.putBoolean("overload_fine", overloadFine);
 
         ListTag learnedList = new ListTag();
         for (String skillId : learnedSkills) {
@@ -551,11 +718,16 @@ public class PlayerAbilityData {
             if (cat != null) data.setCurrentAbility(cat);
         }
         data.setPlayerLevel(tag.getInt("level"));
-        data.setCurrentCp(tag.getFloat("cp"));
-        if (tag.contains("max_cp")) data.addMaxCp(tag.getFloat("max_cp") - BASE_MAX_CP);
-        data.setCurrentOverload(tag.getFloat("overload"));
-        if (tag.contains("max_overload")) data.addMaxOverload(tag.getFloat("max_overload") - BASE_MAX_OVERLOAD);
+        if (tag.contains("max_cp")) data.maxCp = tag.getFloat("max_cp");
+        if (tag.contains("add_max_cp")) data.setAddMaxCp(tag.getFloat("add_max_cp"));
+        if (tag.contains("max_overload")) data.maxOverload = tag.getFloat("max_overload");
+        if (tag.contains("add_max_overload")) data.setAddMaxOverload(tag.getFloat("add_max_overload"));
+        if (tag.contains("cp")) data.setCurrentCp(tag.getFloat("cp"));
+        if (tag.contains("overload")) data.setCurrentOverload(tag.getFloat("overload"));
         if (tag.contains("cp_regen")) data.addCpRegenRate(tag.getFloat("cp_regen") / BASE_CP_REGEN - 1.0f);
+        if (tag.contains("until_recover")) data.untilRecover = tag.getInt("until_recover");
+        if (tag.contains("until_overload_recover")) data.untilOverloadRecover = tag.getInt("until_overload_recover");
+        if (tag.contains("overload_fine")) data.overloadFine = tag.getBoolean("overload_fine");
 
         if (tag.contains("learned")) {
             ListTag list = tag.getList("learned", Tag.TAG_STRING);
@@ -654,6 +826,7 @@ public class PlayerAbilityData {
             data.setDevelopProgress(p);
         }
 
+        data.drainAchievements();
         return data;
     }
 }

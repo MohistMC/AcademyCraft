@@ -1,12 +1,12 @@
 package com.mohistmc.academy.network;
 
 import com.mohistmc.academy.AcademyCraft;
-import com.mohistmc.academy.client.effect.EffectHelper;
 import com.mohistmc.academy.skill.AcademyAttachments;
 import com.mohistmc.academy.skill.PlayerAbilityData;
 import com.mohistmc.academy.skill.Skill;
 import com.mohistmc.academy.skill.SkillRegistry;
 import com.mohistmc.academy.skill.TeleportLocation;
+import com.mohistmc.academy.skill.ability.teleporter.TPSkillHelper;
 import com.mohistmc.academy.world.AcademySounds;
 import io.netty.buffer.ByteBuf;
 import java.util.Set;
@@ -107,7 +107,8 @@ public record LocTeleportActionPacket(String action, int index, String name) imp
                 (player.getZ() - loc.z()) * (player.getZ() - loc.z()));
         float dimPenalty = crossDim ? 2.0f : 1.0f;
         float cpCost = lerpf(200f, 150f, exp) * dimPenalty * (float) Math.max(8.0, Math.sqrt(Math.min(800, distance)));
-        if (!data.isDevMode() && (data.getCurrentCp() < cpCost || data.getCurrentOverload() + 240 >= data.getMaxOverload())) {
+        // 旧 ctx.canConsumeCP(cp)：仅校验 CP
+        if (!data.isDevMode() && data.getCurrentCp() < cpCost) {
             player.sendSystemMessage(Component.translatable("gui.academy.loctele.err_cp"));
             return;
         }
@@ -123,30 +124,39 @@ public record LocTeleportActionPacket(String action, int index, String name) imp
             targetLevel = dest;
         }
 
-        EffectHelper.teleportBurst(player.serverLevel(), player.getX(), player.getY(), player.getZ(), 20);
+        // 旧 ctx.consume(o, cp)：先扣除再传送
+        data.consume(240, cpCost);
 
+        // 旧 teleportSelector：living 且 width²*height < 80，且排除其它玩家
         AABB area = new AABB(player.getX() - 5, player.getY() - 5, player.getZ() - 5,
                 player.getX() + 5, player.getY() + 5, player.getZ() + 5);
         for (Entity e : player.serverLevel().getEntities(player, area,
-                entity -> entity instanceof LivingEntity && !(entity instanceof ServerPlayer))) {
+                entity -> entity instanceof LivingEntity living && living.isAlive()
+                        && !(entity instanceof ServerPlayer)
+                        && entity.getBbWidth() * entity.getBbWidth() * entity.getBbHeight() < 80f)) {
+            // 旧：先下骑再带偏移传送
+            if (e.isPassenger()) {
+                e.stopRiding();
+            }
             double dx = e.getX() - player.getX();
             double dy = e.getY() - player.getY();
             double dz = e.getZ() - player.getZ();
             e.teleportTo(targetLevel, loc.x() + dx, loc.y() + dy, loc.z() + dz,
                     Set.of(), e.getYRot(), e.getXRot());
         }
+        if (player.isPassenger()) {
+            player.stopRiding();
+        }
         player.teleportTo(targetLevel, loc.x(), loc.y(), loc.z(), player.getYRot(), player.getXRot());
 
-        EffectHelper.teleportBurst(targetLevel, loc.x(), loc.y(), loc.z(), 20);
         targetLevel.playSound(null, loc.x(), loc.y(), loc.z(),
                 AcademySounds.TP_TP, SoundSource.PLAYERS, 0.5f, 1.0f);
 
         if (!data.isDevMode()) {
-            data.setCurrentCp(Math.max(0, data.getCurrentCp() - cpCost));
-            data.addOverload(240);
             data.addProficiency(skill.getId(), distance >= 200 ? 0.03f : 0.015f);
             data.setCooldown(skill.getId(), (int) lerpf(30, 20, exp));
         }
+        TPSkillHelper.incrTPCount(player);
         data.syncTo(player);
     }
 }

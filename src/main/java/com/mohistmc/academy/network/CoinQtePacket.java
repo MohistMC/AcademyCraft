@@ -13,9 +13,10 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
-import static com.mohistmc.academy.utils.MathUtils.lerpf;
-
-/** 1.12.2 Railgun.MSG_COIN_PERFORM: fire the railgun when the coin reaches progress > 0.7. */
+/**
+ * 1.12.2 Railgun.MSG_COIN_PERFORM: 客户端 QTE 在硬币 progress > 0.7 时发送。
+ * 服务端 coin.setDead() 后执行 performServer（CP/过载消耗在 performRailgun 内完成）。
+ */
 public record CoinQtePacket() implements CustomPacketPayload {
 
     public static final CoinQtePacket INSTANCE = new CoinQtePacket();
@@ -37,23 +38,14 @@ public record CoinQtePacket() implements CustomPacketPayload {
             PlayerAbilityData data = player.getData(AcademyAttachments.PLAYER_ABILITY);
             if (!data.isAbilityActive() || !CoinQteState.hasRailgun(data)) return;
             if (data.isOnCooldown("railgun")) return;
+            if (!data.hasLearnedSkill("railgun")) return;
 
             CoinEntity coin = CoinEntity.getPlayerCoin(player);
             if (coin == null || coin.getProgress() <= 0.7) return;
 
-            float exp = data.getProficiency("railgun");
-            float cp = lerpf(200, 450, exp);
-            float overload = lerpf(180, 120, exp);
-            if (!data.isDevMode() && data.getCurrentCp() < cp) return;
-
-            // Consume the coin instead of returning it to the hand (old coin.setDead()).
+            // Old consumeCoinAtServer: coin.setDead(); performServer(player);
             coin.discard();
-            if (!data.isDevMode()) {
-                data.addOverload(overload);
-                data.setCurrentCp(data.getCurrentCp() - cp);
-                data.setCooldown("railgun", (int) lerpf(300, 160, exp));
-            }
-            new RailgunEffect().performRailgun(player, data, exp);
+            new RailgunEffect().performRailgun(player, data);
             data.syncTo(player);
         });
     }

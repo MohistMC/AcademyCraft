@@ -1,15 +1,21 @@
 {
   "display": {
-    "icon": {"id": "academy:logo"},
-    "title": {"translate": "advancements.academy.root"},
-    "description": {"translate": "advancements.academy.root.desc"},
+    "icon": {
+      "id": "academy:logo"
+    },
+    "title": {
+      "translate": "advancements.general.root"
+    },
+    "description": {
+      "translate": "advancements.general.root.desc"
+    },
     "background": "academy:textures/block/reso_ore.png",
-    "frame": "task"
+    "show_toast": false,
+    "announce_to_chat": false
   },
   "criteria": {
-    "tick": {"trigger": "minecraft:tick"}
-  },
-  "rewards": {
-    "loot": ["academy:advancements/welcome_gift"]
+    "impossible": {
+      "trigger": "minecraft:impossible"
+    }
   }
 }

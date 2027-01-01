@@ -1,16 +1,22 @@
 package com.mohistmc.academy.client.effect;
 
 import com.mohistmc.academy.AcademyCraft;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.math.Axis;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderStateShard;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
@@ -22,38 +28,61 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
 /**
- * 电弧特效实体 —— 渲染真实的闪电/电弧视觉效果。
+ * 电弧特效实体 —— 1.12.2 EntityArc / EntitySurroundArc / EntityIntensifyEffect 的统一移植。
+ * 渲染采用旧 ArcFactory 的带纹理电弧带（textures/effects/arc/line_segment.png）。
  */
 public class ElectroArcEntity extends Entity {
 
     private static final ResourceLocation ARC_TEXTURE =
-            ResourceLocation.fromNamespaceAndPath(AcademyCraft.MODID, "textures/effects/glow_line.png");
+            ResourceLocation.fromNamespaceAndPath(AcademyCraft.MODID, "textures/effects/arc/line_segment.png");
 
     public static final int MODE_BEAM = 0;
     public static final int MODE_SURROUND = 1;
 
-    private int mode = MODE_BEAM;
-    private double beamLength = 20.0;
-    private int life = 20;
-    private int arcCount = 3;
-    private float texWiggle = 0.5f;
-    private float showWiggle = 0.1f;
-    private float hideWiggle = 0.4f;
-    private boolean visible = true;
-    private int entityTargetId = -1;
+    private static final int SURROUND_INTENSIFY = 3;
 
-    // Arc templates (pre-generated jagged lines + recursive branches)
-    private List<List<Vec3>> arcTemplates = new ArrayList<>();
-    private List<List<Vec3>> branchTemplates = new ArrayList<>();
-    private int[] templateIndices;
-    private float branchFactor = 0.4f;
-    private int branchPasses = 5;
-    private double lengthShrink = 0.7;
-    private final Random rand = new Random();
+    private static final EntityDataAccessor<Integer> DATA_MODE =
+            SynchedEntityData.defineId(ElectroArcEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> DATA_STYLE =
+            SynchedEntityData.defineId(ElectroArcEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Float> DATA_BEAM_LENGTH =
+            SynchedEntityData.defineId(ElectroArcEntity.class, EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<Boolean> DATA_LENGTH_FIXED =
+            SynchedEntityData.defineId(ElectroArcEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Integer> DATA_LIFE =
+            SynchedEntityData.defineId(ElectroArcEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Float> DATA_TEX_WIGGLE =
+            SynchedEntityData.defineId(ElectroArcEntity.class, EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<Float> DATA_SHOW_WIGGLE =
+            SynchedEntityData.defineId(ElectroArcEntity.class, EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<Float> DATA_HIDE_WIGGLE =
+            SynchedEntityData.defineId(ElectroArcEntity.class, EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<Boolean> DATA_DRAW_ENABLED =
+            SynchedEntityData.defineId(ElectroArcEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Float> DATA_SURROUND_WIDTH =
+            SynchedEntityData.defineId(ElectroArcEntity.class, EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<Float> DATA_SURROUND_HEIGHT =
+            SynchedEntityData.defineId(ElectroArcEntity.class, EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<Integer> DATA_TARGET_ID =
+            SynchedEntityData.defineId(ElectroArcEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Float> DATA_VIEW_YAW =
+            SynchedEntityData.defineId(ElectroArcEntity.class, EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<Float> DATA_VIEW_PITCH =
+            SynchedEntityData.defineId(ElectroArcEntity.class, EntityDataSerializers.FLOAT);
 
-    // Surround mode parameters
-    private double surroundWidth = 1.0;
-    private double surroundHeight = 2.0;
+    // 旧 EntityIntensifyEffect 的定时电弧组 (afterTick -> height)
+    private static final int[] INTENSIFY_TICKS = {0, 1, 3, 4, 6, 7, 8};
+    private static final double[] INTENSIFY_HEIGHTS = {2.0, 1.8, 1.5, 1.0, 0.5, 0.0, -0.1};
+
+    // ==================== Client-only state ====================
+    private final Random clientRand = new Random();
+    private int[] beamIndices;
+    private boolean beamVisible = true;
+    private final List<SubArc> subArcs = new ArrayList<>();
+    private CubePointFactory cubePoints;
+    private int surroundAge;
+    private int initializedMode = -1;
+    private int initializedStyle = -1;
 
     public ElectroArcEntity(EntityType<?> type, Level level) {
         super(type, level);
@@ -63,63 +92,96 @@ public class ElectroArcEntity extends Entity {
 
     // ==================== Builder Methods ====================
 
+    public ElectroArcEntity setBeamPattern(ArcPatterns.Pattern pattern) {
+        this.entityData.set(DATA_MODE, MODE_BEAM);
+        this.entityData.set(DATA_STYLE, pattern.ordinal());
+        return this;
+    }
+
     public ElectroArcEntity setBeam(double length) {
-        this.mode = MODE_BEAM;
-        this.beamLength = length;
+        this.entityData.set(DATA_MODE, MODE_BEAM);
+        this.entityData.set(DATA_BEAM_LENGTH, (float) length);
+        return this;
+    }
+
+    public ElectroArcEntity setLengthFixed(boolean fixed) {
+        this.entityData.set(DATA_LENGTH_FIXED, fixed);
+        return this;
+    }
+
+    public ElectroArcEntity setSurroundType(ArcPatterns.SurroundType type) {
+        this.entityData.set(DATA_MODE, MODE_SURROUND);
+        this.entityData.set(DATA_STYLE, type.ordinal());
+        return this;
+    }
+
+    /** 旧 EntityIntensifyEffect：THIN 模板 + 定时从身体高度生成短命电弧。 */
+    public ElectroArcEntity setIntensify() {
+        this.entityData.set(DATA_MODE, MODE_SURROUND);
+        this.entityData.set(DATA_STYLE, SURROUND_INTENSIFY);
         return this;
     }
 
     public ElectroArcEntity setSurround(double width, double height) {
-        this.mode = MODE_SURROUND;
-        this.surroundWidth = width;
-        this.surroundHeight = height;
+        this.entityData.set(DATA_SURROUND_WIDTH, (float) width);
+        this.entityData.set(DATA_SURROUND_HEIGHT, (float) height);
         return this;
     }
 
     public ElectroArcEntity setLife(int life) {
-        this.life = life;
-        return this;
-    }
-
-    public ElectroArcEntity setArcCount(int count) {
-        this.arcCount = count;
+        this.entityData.set(DATA_LIFE, life);
         return this;
     }
 
     public ElectroArcEntity setWiggle(float texWiggle, float showWiggle, float hideWiggle) {
-        this.texWiggle = texWiggle;
-        this.showWiggle = showWiggle;
-        this.hideWiggle = hideWiggle;
+        this.entityData.set(DATA_TEX_WIGGLE, texWiggle);
+        this.entityData.set(DATA_SHOW_WIGGLE, showWiggle);
+        this.entityData.set(DATA_HIDE_WIGGLE, hideWiggle);
         return this;
     }
 
-    /** Configure L-system style branching (old ArcFactory parameters). */
-    public ElectroArcEntity setBranching(float branchFactor, int passes, double lengthShrink) {
-        this.branchFactor = Mth.clamp(branchFactor, 0f, 0.9f);
-        this.branchPasses = Math.clamp(passes, 0, 8);
-        this.lengthShrink = Mth.clamp((float) lengthShrink, 0.2f, 0.95f);
+    public ElectroArcEntity followEntity(Entity entity) {
+        this.entityData.set(DATA_TARGET_ID, entity.getId());
         return this;
     }
 
-    public ElectroArcEntity followEntity(LivingEntity entity) {
-        this.entityTargetId = entity.getId();
+    /** 设置光束朝向（同时写入同步数据，旧版 setFromTo 的旋转结果）。 */
+    public ElectroArcEntity setBeamRotation(float yaw, float pitch) {
+        this.setYRot(yaw);
+        this.setXRot(pitch);
+        this.entityData.set(DATA_VIEW_YAW, yaw);
+        this.entityData.set(DATA_VIEW_PITCH, pitch);
         return this;
+    }
+
+    /** Toggle rendering without removing the entity (old EntitySurroundArc.draw). */
+    public ElectroArcEntity setDrawEnabled(boolean enabled) {
+        this.entityData.set(DATA_DRAW_ENABLED, enabled);
+        return this;
+    }
+
+    public boolean isDrawEnabled() {
+        return this.entityData.get(DATA_DRAW_ENABLED);
     }
 
     // ==================== Entity Lifecycle ====================
 
     @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
-    }
-
-    @Override
-    public void onAddedToLevel() {
-        super.onAddedToLevel();
-        generateTemplates();
-        templateIndices = new int[arcCount];
-        for (int i = 0; i < arcCount; i++) {
-            templateIndices[i] = rand.nextInt(arcTemplates.size());
-        }
+        builder.define(DATA_MODE, MODE_BEAM);
+        builder.define(DATA_STYLE, 0);
+        builder.define(DATA_BEAM_LENGTH, 20.0f);
+        builder.define(DATA_LENGTH_FIXED, true);
+        builder.define(DATA_LIFE, 20);
+        builder.define(DATA_TEX_WIGGLE, 0.5f);
+        builder.define(DATA_SHOW_WIGGLE, 0.2f);
+        builder.define(DATA_HIDE_WIGGLE, 0.2f);
+        builder.define(DATA_DRAW_ENABLED, true);
+        builder.define(DATA_SURROUND_WIDTH, 1.0f);
+        builder.define(DATA_SURROUND_HEIGHT, 2.0f);
+        builder.define(DATA_TARGET_ID, -1);
+        builder.define(DATA_VIEW_YAW, 0.0f);
+        builder.define(DATA_VIEW_PITCH, 0.0f);
     }
 
     @Override
@@ -127,30 +189,119 @@ public class ElectroArcEntity extends Entity {
         super.tick();
 
         // Follow entity if targeting one
-        if (entityTargetId >= 0) {
-            Entity target = level().getEntity(entityTargetId);
+        int targetId = this.entityData.get(DATA_TARGET_ID);
+        if (targetId >= 0) {
+            Entity target = level().getEntity(targetId);
             if (target != null) {
                 setPos(target.getX(), target.getY(), target.getZ());
-                setYRot(target instanceof LivingEntity living ? living.yHeadRot : target.getYRot());
-                setXRot(target.getXRot());
+                float yaw = target instanceof LivingEntity living ? living.yHeadRot : target.getYRot();
+                this.setYRot(yaw);
+                this.setXRot(target.getXRot());
+                if (getMode() == MODE_SURROUND) {
+                    this.entityData.set(DATA_VIEW_YAW, yaw);
+                    this.entityData.set(DATA_VIEW_PITCH, target.getXRot());
+                }
             }
         }
 
-        // Arc wiggle animation
-        for (int i = 0; i < templateIndices.length; i++) {
-            if (rand.nextDouble() < texWiggle) {
-                templateIndices[i] = rand.nextInt(arcTemplates.size());
-            }
-        }
-        if (visible && rand.nextDouble() < showWiggle) {
-            visible = false;
-        } else if (!visible && rand.nextDouble() < hideWiggle) {
-            visible = true;
+        if (level().isClientSide) {
+            clientTick();
         }
 
-        if (tickCount >= life) {
+        if (tickCount >= getLife()) {
             discard();
         }
+    }
+
+    private void clientTick() {
+        ensureClientState();
+        if (getMode() == MODE_BEAM) {
+            ArcFactory.Arc[] patterns = ArcPatterns.get(getBeamPattern());
+            if (beamIndices != null) {
+                float texWiggle = getTexWiggle();
+                for (int i = 0; i < beamIndices.length; i++) {
+                    if (clientRand.nextDouble() < texWiggle) {
+                        beamIndices[i] = clientRand.nextInt(patterns.length);
+                    }
+                }
+            }
+            if (beamVisible && clientRand.nextDouble() < getShowWiggle()) {
+                beamVisible = false;
+            } else if (!beamVisible && clientRand.nextDouble() < getHideWiggle()) {
+                beamVisible = true;
+            }
+            return;
+        }
+
+        int style = getStyle();
+        if (style == SURROUND_INTENSIFY) {
+            spawnIntensifyGroup(surroundAge);
+            surroundAge++;
+        } else if (subArcs.isEmpty()) {
+            generateSurroundArcs();
+        }
+
+        // old SubArcHandler.tick
+        for (int i = 0; i < subArcs.size(); i++) {
+            SubArc sa = subArcs.get(i);
+            if (sa.isDead()) {
+                subArcs.remove(i);
+                i--;
+            } else {
+                sa.tick();
+            }
+        }
+    }
+
+    private void ensureClientState() {
+        if (initializedMode == getMode() && initializedStyle == getStyle() && (getMode() == MODE_SURROUND || beamIndices != null)) {
+            return;
+        }
+        initializedMode = getMode();
+        initializedStyle = getStyle();
+        beamIndices = null;
+        beamVisible = true;
+        subArcs.clear();
+        surroundAge = 0;
+        cubePoints = null;
+        if (getMode() == MODE_BEAM) {
+            ArcFactory.Arc[] patterns = ArcPatterns.get(getBeamPattern());
+            beamIndices = new int[1];
+            beamIndices[0] = clientRand.nextInt(patterns.length);
+        } else {
+            cubePoints = new CubePointFactory(getSurroundWidth(), getSurroundHeight(), getSurroundWidth(), true);
+        }
+    }
+
+    private void generateSurroundArcs() {
+        ArcPatterns.SurroundType type = getSurroundType();
+        ArcFactory.Arc[] templates = ArcPatterns.templates(type);
+        for (int i = 0; i < type.count; ++i) {
+            addSubArc(cubePoints.next(), templates, 30);
+        }
+    }
+
+    private void spawnIntensifyGroup(int age) {
+        for (int i = 0; i < INTENSIFY_TICKS.length; i++) {
+            if (INTENSIFY_TICKS[i] != age) continue;
+            double ht = INTENSIFY_HEIGHTS[i];
+            ArcFactory.Arc[] templates = ArcPatterns.templates(ArcPatterns.SurroundType.THIN);
+            int gen = 3; // RandUtils.rangei(3, 4)
+            while (gen-- > 0) {
+                double phi = 0.5 + clientRand.nextDouble() * 0.1;
+                double theta = clientRand.nextDouble() * Mth.TWO_PI;
+                Vec3 pos = new Vec3(phi * Math.sin(theta), ht, phi * Math.cos(theta));
+                addSubArc(pos, templates, 3);
+            }
+        }
+    }
+
+    private void addSubArc(Vec3 pos, ArcFactory.Arc[] templates, int life) {
+        SubArc sa = new SubArc(pos, templates.length);
+        sa.frameRate = 0.6;
+        sa.switchRate = 0.7;
+        sa.life = life;
+        subArcs.add(sa);
     }
 
     @Override
@@ -166,121 +317,101 @@ public class ElectroArcEntity extends Entity {
     protected void addAdditionalSaveData(CompoundTag tag) {
     }
 
-    // ==================== Arc Generation ====================
-
-    private void generateTemplates() {
-        arcTemplates.clear();
-        branchTemplates.clear();
-        int templateCount = 20;
-        for (int t = 0; t < templateCount; t++) {
-            List<Vec3> points = new ArrayList<>();
-            points.add(Vec3.ZERO);
-
-            int segments = 2 + rand.nextInt(4); // 2-5 segments
-            double maxOffset = 0.7;
-
-            for (int i = 0; i < segments; i++) {
-                Vec3 prev = points.getLast();
-                float progress = (float) (i + 1) / segments;
-
-                double offsetX = 0.3 + rand.nextDouble() * 0.6;
-                double offsetY = (rand.nextDouble() - 0.5) * maxOffset * 2;
-                double offsetZ = (rand.nextDouble() - 0.5) * maxOffset * 2;
-
-                double shrink = 1.0 - progress * 0.85;
-                points.add(new Vec3(
-                        prev.x + offsetX * shrink,
-                        prev.y + offsetY * shrink,
-                        prev.z + offsetZ * shrink
-                ));
-            }
-            arcTemplates.add(points);
-            branchTemplates.add(generateBranches(points));
-        }
-    }
-
-    /** Generates recursive side branches from the main polyline (old SubArc / ArcFactory). */
-    private List<Vec3> generateBranches(List<Vec3> mainPoints) {
-        List<Vec3> segments = new ArrayList<>();
-        for (int depth = 0; depth < branchPasses; depth++) {
-            List<Vec3> current = depth == 0 ? mainPoints : segments;
-            int step = depth == 0 ? 1 : 2;
-            double chance = branchFactor * Math.pow(0.65, depth);
-            int count = depth == 0 ? mainPoints.size() - 1 : segments.size() / 2;
-            for (int i = 1; i < count; i += step) {
-                if (rand.nextDouble() >= chance) continue;
-                Vec3 origin;
-                Vec3 dir;
-                if (depth == 0) {
-                    origin = mainPoints.get(i);
-                    dir = mainPoints.get(i + 1).subtract(mainPoints.get(i));
-                } else {
-                    origin = segments.get(i * 2);
-                    dir = segments.get(i * 2 + 1).subtract(origin);
-                }
-                if (dir.lengthSqr() < 1e-6) continue;
-                Vec3 rotated = rotateRandom(dir, 50.0);
-                Vec3 end = origin.add(rotated.scale(lengthShrink));
-                segments.add(origin);
-                segments.add(end);
-            }
-        }
-        return segments;
-    }
-
-    private Vec3 rotateRandom(Vec3 v, double maxDegrees) {
-        double yaw = Math.toRadians((rand.nextDouble() * 2 - 1) * maxDegrees);
-        double pitch = Math.toRadians((rand.nextDouble() * 2 - 1) * maxDegrees * 0.6);
-        double cosY = Math.cos(yaw), sinY = Math.sin(yaw);
-        double cosP = Math.cos(pitch), sinP = Math.sin(pitch);
-        double x = v.x * cosY - v.z * sinY;
-        double z = v.x * sinY + v.z * cosY;
-        double y = v.y * cosP - z * sinP;
-        z = v.y * sinP + z * cosP;
-        return new Vec3(x, y, z);
-    }
-
-    public List<List<Vec3>> getArcTemplates() {
-        return arcTemplates;
-    }
-
-    public List<List<Vec3>> getBranchTemplates() {
-        return branchTemplates;
-    }
-
-    public int[] getTemplateIndices() {
-        return templateIndices;
-    }
-
-    public boolean isVisible() {
-        return visible;
-    }
+    // ==================== Getters ====================
 
     public int getMode() {
-        return mode;
+        return this.entityData.get(DATA_MODE);
+    }
+
+    public int getStyle() {
+        return this.entityData.get(DATA_STYLE);
+    }
+
+    public ArcPatterns.Pattern getBeamPattern() {
+        int style = getStyle();
+        ArcPatterns.Pattern[] values = ArcPatterns.Pattern.values();
+        if (style < 0 || style >= values.length) return ArcPatterns.Pattern.WEAK;
+        return values[style];
+    }
+
+    public ArcPatterns.SurroundType getSurroundType() {
+        int style = getStyle();
+        if (style < 0 || style >= SURROUND_INTENSIFY) return ArcPatterns.SurroundType.THIN;
+        return ArcPatterns.SurroundType.values()[style];
+    }
+
+    public boolean isIntensify() {
+        return getStyle() == SURROUND_INTENSIFY;
+    }
+
+    public boolean isLengthFixed() {
+        return this.entityData.get(DATA_LENGTH_FIXED);
     }
 
     public double getBeamLength() {
-        return beamLength;
+        return this.entityData.get(DATA_BEAM_LENGTH);
+    }
+
+    public int getLife() {
+        return this.entityData.get(DATA_LIFE);
+    }
+
+    public float getTexWiggle() {
+        return this.entityData.get(DATA_TEX_WIGGLE);
+    }
+
+    public float getShowWiggle() {
+        return this.entityData.get(DATA_SHOW_WIGGLE);
+    }
+
+    public float getHideWiggle() {
+        return this.entityData.get(DATA_HIDE_WIGGLE);
     }
 
     public double getSurroundWidth() {
-        return surroundWidth;
+        return this.entityData.get(DATA_SURROUND_WIDTH);
     }
 
     public double getSurroundHeight() {
-        return surroundHeight;
+        return this.entityData.get(DATA_SURROUND_HEIGHT);
     }
 
-    public float getLifeProgress() {
-        return Math.min((float) tickCount / life, 1.0f);
+    public float getBeamYaw() {
+        return this.entityData.get(DATA_VIEW_YAW);
+    }
+
+    public float getBeamPitch() {
+        return this.entityData.get(DATA_VIEW_PITCH);
     }
 
     // ==================== Renderer ====================
 
     public static class Renderer extends EntityRenderer<ElectroArcEntity> {
 
-        private static final RenderType ARC_TYPE = RenderType.lightning();
+        private static RenderType arcRenderType(String name, RenderStateShard.WriteMaskStateShard writeMask) {
+            return RenderType.create(
+                    name,
+                    DefaultVertexFormat.POSITION_COLOR_TEX_LIGHTMAP,
+                    VertexFormat.Mode.QUADS,
+                    1024,
+                    false,
+                    true,
+                    RenderType.CompositeState.builder()
+                            .setShaderState(RenderStateShard.POSITION_COLOR_TEX_LIGHTMAP_SHADER)
+                            .setTextureState(new RenderStateShard.TextureStateShard(ARC_TEXTURE, false, false))
+                            .setTransparencyState(RenderStateShard.TRANSLUCENT_TRANSPARENCY)
+                            .setCullState(RenderStateShard.NO_CULL)
+                            .setLightmapState(RenderStateShard.LIGHTMAP)
+                            .setDepthTestState(RenderStateShard.LEQUAL_DEPTH_TEST)
+                            .setWriteMaskState(writeMask)
+                            .createCompositeState(false));
+        }
+
+        // 旧 EntityArc 未关闭深度写入；旧 EntitySurroundArc / SubArcHandler.drawAll 使用 glDepthMask(false)
+        private final RenderType beamRenderType =
+                arcRenderType("academy_electro_arc_beam", RenderStateShard.COLOR_DEPTH_WRITE);
+        private final RenderType surroundRenderType =
+                arcRenderType("academy_electro_arc_surround", RenderStateShard.COLOR_WRITE);
 
         public Renderer(EntityRendererProvider.Context context) {
             super(context);
@@ -289,120 +420,39 @@ public class ElectroArcEntity extends Entity {
         @Override
         public void render(ElectroArcEntity entity, float yaw, float partialTick,
                            PoseStack poseStack, MultiBufferSource buffer, int packedLight) {
-            if (!entity.isVisible()) return;
-
-            float progress = entity.getLifeProgress();
-            float alpha = 1.0f;
-            if (progress < 0.2f) alpha = progress / 0.2f;
-            else if (progress > 0.8f) alpha = (1.0f - progress) / 0.2f;
-            if (alpha <= 0.01f) return;
-
-            poseStack.pushPose();
-
-            var templates = entity.getArcTemplates();
-            if (templates.isEmpty()) {
-                poseStack.popPose();
-                return;
-            }
-
-            VertexConsumer vc = buffer.getBuffer(RenderType.lightning());
-            Matrix4f matrix = poseStack.last().pose();
-
-            int[] idx = entity.getTemplateIndices();
-            float r = 0.95f, g = 0.96f, b = 1.0f;
+            if (!entity.isDrawEnabled()) return;
+            entity.ensureClientState();
 
             if (entity.getMode() == MODE_BEAM) {
-                renderBeamArcs(matrix, vc, entity, templates, idx, r, g, b, alpha);
+                if (!entity.beamVisible) return;
+                int[] idx = entity.beamIndices;
+                if (idx == null || idx.length == 0) return;
+                ArcFactory.Arc[] patterns = ArcPatterns.get(entity.getBeamPattern());
+
+                poseStack.pushPose();
+                // old EntityArc.Renderer: glRotatef(yaw + 90, 0, -1, 0); glRotatef(pitch, 0, 0, -1);
+                poseStack.mulPose(Axis.YN.rotationDegrees(entity.getBeamYaw() + 90.0f));
+                poseStack.mulPose(Axis.ZN.rotationDegrees(entity.getBeamPitch()));
+
+                VertexConsumer vc = buffer.getBuffer(beamRenderType);
+                Matrix4f matrix = poseStack.last().pose();
+                double limit = entity.isLengthFixed() ? 23333333.0 : entity.getBeamLength();
+                for (int i : idx) {
+                    patterns[i].draw(vc, matrix, limit);
+                }
+                poseStack.popPose();
             } else {
-                renderSurroundArcs(matrix, vc, entity, templates, idx, r, g, b, alpha);
-            }
+                poseStack.pushPose();
+                // old EntitySurroundArc.Renderer: glRotatef(-rotationYaw, 0, 1, 0);
+                poseStack.mulPose(Axis.YP.rotationDegrees(-entity.getBeamYaw()));
 
-            poseStack.popPose();
-        }
-
-        private void renderBeamArcs(Matrix4f matrix, VertexConsumer vc, ElectroArcEntity entity,
-                                     List<List<Vec3>> templates, int[] idx,
-                                     float r, float g, float b, float alpha) {
-            double length = entity.getBeamLength();
-            double maxLen = 0;
-            // Find max length of all templates to scale
-            for (List<Vec3> t : templates) {
-                if (!t.isEmpty()) {
-                    Vec3 last = t.getLast();
-                    maxLen = Math.max(maxLen, last.x);
+                VertexConsumer vc = buffer.getBuffer(surroundRenderType);
+                ArcFactory.Arc[] templates = ArcPatterns.templates(
+                        entity.isIntensify() ? ArcPatterns.SurroundType.THIN : entity.getSurroundType());
+                for (SubArc sa : entity.subArcs) {
+                    sa.draw(poseStack, vc, templates);
                 }
-            }
-            if (maxLen <= 0) maxLen = 1;
-            double scale = length / maxLen;
-
-            for (int i = 0; i < idx.length; i++) {
-                List<Vec3> points = templates.get(idx[i]);
-                for (int j = 0; j < points.size() - 1; j++) {
-                    Vec3 p1 = points.get(j).scale(scale);
-                    Vec3 p2 = points.get(j + 1).scale(scale);
-                    float segAlpha = alpha * (1.0f - (float) j / points.size() * 0.5f);
-
-                    vc.addVertex(matrix, (float) p1.x, (float) p1.y, (float) p1.z)
-                            .setColor(r, g, b, segAlpha).setUv2(0xF0, 0xF0);
-                    vc.addVertex(matrix, (float) p2.x, (float) p2.y, (float) p2.z)
-                            .setColor(r, g, b, segAlpha).setUv2(0xF0, 0xF0);
-                }
-            }
-            var branches = entity.getBranchTemplates();
-            for (int i = 0; i < idx.length; i++) {
-                List<Vec3> segs = branches.get(idx[i]);
-                for (int j = 0; j + 1 < segs.size(); j += 2) {
-                    Vec3 p1 = segs.get(j).scale(scale);
-                    Vec3 p2 = segs.get(j + 1).scale(scale);
-                    float segAlpha = alpha * 0.42f;
-                    vc.addVertex(matrix, (float) p1.x, (float) p1.y, (float) p1.z)
-                            .setColor(0.72f, 0.88f, 1.0f, segAlpha).setUv2(0xF0, 0xF0);
-                    vc.addVertex(matrix, (float) p2.x, (float) p2.y, (float) p2.z)
-                            .setColor(0.72f, 0.88f, 1.0f, segAlpha).setUv2(0xF0, 0xF0);
-                }
-            }
-        }
-
-        private void renderSurroundArcs(Matrix4f matrix, VertexConsumer vc, ElectroArcEntity entity,
-                                         List<List<Vec3>> templates, int[] idx,
-                                         float r, float g, float b, float alpha) {
-            double hw = entity.getSurroundWidth() / 2;
-            double hh = entity.getSurroundHeight();
-            double hd = entity.getSurroundWidth() / 2;
-            Random rand = new Random(entity.getId());
-
-            for (int i = 0; i < idx.length; i++) {
-                // Position arc on the surface of the bounding box
-                double yaw = rand.nextDouble() * Mth.TWO_PI;
-                double pitch = rand.nextDouble() * Math.PI;
-
-                double y = Math.sin(pitch) * hh;
-                double r2 = Math.sqrt(1 - y * y / (hh * hh));
-                r2 = r2 > 1 ? 1 : r2;
-                double x = r2 * Math.sin(yaw) * hw;
-                double z = r2 * Math.cos(yaw) * hd;
-
-                List<Vec3> points = templates.get(idx[i]);
-                for (int j = 0; j < points.size() - 1; j++) {
-                    Vec3 p1 = points.get(j).add(x, y, z);
-                    Vec3 p2 = points.get(j + 1).add(x, y, z);
-                    float segAlpha = alpha * (1.0f - (float) j / points.size() * 0.5f);
-
-                    vc.addVertex(matrix, (float) p1.x, (float) p1.y, (float) p1.z)
-                            .setColor(r, g, b, segAlpha).setUv2(0xF0, 0xF0);
-                    vc.addVertex(matrix, (float) p2.x, (float) p2.y, (float) p2.z)
-                            .setColor(r, g, b, segAlpha).setUv2(0xF0, 0xF0);
-                }
-                List<Vec3> segs = entity.getBranchTemplates().get(idx[i]);
-                for (int j = 0; j + 1 < segs.size(); j += 2) {
-                    Vec3 p1 = segs.get(j).add(x, y, z);
-                    Vec3 p2 = segs.get(j + 1).add(x, y, z);
-                    float segAlpha = alpha * 0.42f;
-                    vc.addVertex(matrix, (float) p1.x, (float) p1.y, (float) p1.z)
-                            .setColor(0.72f, 0.88f, 1.0f, segAlpha).setUv2(0xF0, 0xF0);
-                    vc.addVertex(matrix, (float) p2.x, (float) p2.y, (float) p2.z)
-                            .setColor(0.72f, 0.88f, 1.0f, segAlpha).setUv2(0xF0, 0xF0);
-                }
+                poseStack.popPose();
             }
         }
 

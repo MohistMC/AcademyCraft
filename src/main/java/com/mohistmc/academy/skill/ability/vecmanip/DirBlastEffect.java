@@ -1,32 +1,42 @@
 package com.mohistmc.academy.skill.ability.vecmanip;
 
-import com.mohistmc.academy.client.effect.EffectHelper;
+import com.mohistmc.academy.network.VmEffectPacket;
 import com.mohistmc.academy.skill.ChargingSkillEffect;
 import com.mohistmc.academy.skill.PlayerAbilityData;
-import com.mohistmc.academy.world.AcademySounds;
+import com.mohistmc.academy.skill.ability.teleporter.TpTrace;
 import net.minecraft.core.BlockPos;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.level.BlockEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+import java.util.ArrayList;
+import java.util.List;
 
 import static com.mohistmc.academy.utils.MathUtils.lerpf;
 
-/** 定向爆破 —— 蓄力后向目标位置释放爆破冲击，伤害敌人并破坏方块 */
+/**
+ * 1.12.2 DirectedBlastwave 1:1：蓄力 (6,50)/200，联合射线 4 格定点爆破，
+ * 3 格内实体伤害击退 + 半径 3(distSq<=6) 方块破坏，按熟练度分档硬度上限。
+ */
 public class DirBlastEffect implements ChargingSkillEffect {
 
-    private static final int MIN_TICKS = 6;
-    private static final int MAX_TICKS = 50;
-    private static final int MAX_TOLERANT_TICKS = 200;
-    private static final double RANGE = 4.0;
-    private static final double AOE_RANGE = 3.0;
+    public static final int MIN_TICKS = 6;
+    public static final int MAX_ACCEPTED_TICKS = 50;
+    public static final int MAX_TOLERANT_TICKS = 200;
+    public static final double RANGE = 4.0;
+    public static final double AOE_RANGE = 3.0;
 
     @Override
     public String getId() {
@@ -44,6 +54,11 @@ public class DirBlastEffect implements ChargingSkillEffect {
     }
 
     @Override
+    public boolean showChargingHud() {
+        return false;
+    }
+
+    @Override
     public void onChargingStart(ServerPlayer player, PlayerAbilityData data) {
     }
 
@@ -54,95 +69,87 @@ public class DirBlastEffect implements ChargingSkillEffect {
 
     @Override
     public void onChargingRelease(ServerPlayer player, PlayerAbilityData data, int ticks) {
-        if (ticks < MIN_TICKS || ticks > MAX_TICKS) return;
-
+        if (ticks <= MIN_TICKS || ticks >= MAX_ACCEPTED_TICKS) return;
         float exp = data.getProficiency(getId());
-        float cp = lerpf(160, 200, exp);
-        float overload = lerpf(50, 30, exp);
+        if (!data.consume(lerpf(50f, 30f, exp), lerpf(160f, 200f, exp))) return;
 
-        if (!data.isDevMode()) {
-            if (data.getCurrentCp() < cp) return;
-            data.setCurrentCp(data.getCurrentCp() - cp);
-            data.addOverload(overload);
+        Vec3 from = player.getEyePosition();
+        Vec3 to = from.add(player.getLookAngle().scale(RANGE));
+        HitResult trace = TpTrace.traceCombined(player.level(), player, from, to,
+                e -> e instanceof LivingEntity living && living.isAlive());
+
+        Vec3 position;
+        if (trace == null || trace.getType() == HitResult.Type.MISS) {
+            position = player.position().add(player.getLookAngle().scale(RANGE));
+        } else if (trace.getType() == HitResult.Type.BLOCK) {
+            BlockPos bp = ((BlockHitResult) trace).getBlockPos();
+            position = new Vec3(bp.getX(), bp.getY(), bp.getZ());
+        } else if (trace.getType() == HitResult.Type.ENTITY) {
+            Entity target = ((EntityHitResult) trace).getEntity();
+            position = new Vec3(target.getX(), target.getEyeY(), target.getZ());
+        } else {
+            position = trace.getLocation();
         }
+        data.setCooldown(getId(), getCooldownTicks(exp));
+        PacketDistributor.sendToPlayersTrackingEntityAndSelf(player, new VmEffectPacket(
+                VmEffectPacket.KIND_WAVE, position.x, position.y, position.z,
+                player.getYRot(), player.getXRot(), 1.0, 2));
 
-        ServerLevel level = player.serverLevel();
-        float damage = lerpf(10, 25, exp);
         float breakProb = lerpf(0.5f, 0.8f, exp);
+        float breakHardness = exp < 0.25f ? 2.9f : (exp < 0.5f ? 25f : 55f);
+        float damage = lerpf(10f, 25f, exp);
         float dropRate = lerpf(0.4f, 0.9f, exp);
 
-        float breakHardness;
-        if (exp < 0.25f) breakHardness = 2.9f;
-        else if (exp < 0.5f) breakHardness = 25f;
-        else breakHardness = 55f;
-
-        Vec3 lookDir = player.getLookAngle();
-        Vec3 eyePos = player.getEyePosition();
-        Vec3 position = eyePos.add(lookDir.scale(RANGE));
-
-        var entities = level.getEntities(player,
-                player.getBoundingBox().inflate(RANGE),
-                e -> e.isAlive() && e.isPickable());
-        for (Entity e : entities) {
-            var result = e.getBoundingBox().clip(eyePos, eyePos.add(lookDir.scale(RANGE)));
-            if (result.isPresent()) {
-                position = e.getEyePosition();
-                break;
-            }
-        }
-
-        Vec3 finalPos = position;
-        AABB aoeArea = new AABB(
-                finalPos.x - AOE_RANGE, finalPos.y - AOE_RANGE, finalPos.z - AOE_RANGE,
-                finalPos.x + AOE_RANGE, finalPos.y + AOE_RANGE, finalPos.z + AOE_RANGE
-        );
         boolean effective = false;
-
-        for (Entity e : level.getEntities(player, aoeArea, Entity::isAlive)) {
-            if (e instanceof LivingEntity living && e != player) {
-                living.hurt(player.damageSources().playerAttack(player), damage);
-                Vec3 delta = player.getEyePosition().subtract(living.getEyePosition()).normalize();
-                delta = new Vec3(delta.x, delta.y - 0.4, delta.z).normalize();
-                living.setDeltaMovement(delta.x * -1.2, delta.y * -1.2, delta.z * -1.2);
-                living.hurtMarked = true;
-                effective = true;
-            }
+        AABB area = new AABB(position, position).inflate(AOE_RANGE);
+        List<Entity> entities = new ArrayList<>(player.level().getEntities(player, area,
+                e -> e.isAlive() && e != player));
+        for (Entity entity : entities) {
+            entity.hurt(player.damageSources().playerAttack(player), damage);
+            DirShockEffect.knockback(player, entity, exp);
+            Vec3 delta = entity.position().subtract(player.position()).normalize().scale(0.24);
+            entity.setDeltaMovement(delta);
+            entity.hurtMarked = true;
+            effective = true;
         }
 
-        int cx = (int) Math.round(finalPos.x);
-        int cy = (int) Math.round(finalPos.y);
-        int cz = (int) Math.round(finalPos.z);
-
-        for (int dx = -3; dx <= 3; dx++) {
-            for (int dy = -3; dy <= 3; dy++) {
-                for (int dz = -3; dz <= 3; dz++) {
-                    if (dx * dx + dy * dy + dz * dz > 6) continue;
-                    if (dx == 0 && dy == 0 && dz == 0) continue;
-                    if (level.random.nextFloat() >= breakProb) continue;
-
-                    BlockPos pos = new BlockPos(cx + dx, cy + dy, cz + dz);
-                    BlockState state = level.getBlockState(pos);
-                    float hardness = state.getDestroySpeed(level, pos);
-
-                    if (hardness >= 0 && hardness <= breakHardness && !state.isAir()) {
-                        BlockEvent.BreakEvent breakEvent = new BlockEvent.BreakEvent(level, pos, state, player);
-                        NeoForge.EVENT_BUS.post(breakEvent);
-                        if (!breakEvent.isCanceled()) {
-                            if (level.random.nextFloat() < dropRate) {
-                                state.getBlock().playerDestroy(level, player, pos, state, null, ItemStack.EMPTY);
-                            }
-                            level.destroyBlock(pos, false);
-                        }
+        int cx = (int) Math.floor(position.x + 0.5), cy = (int) Math.floor(position.y + 0.5),
+                cz = (int) Math.floor(position.z + 0.5);
+        for (int i = cx - 3; i < cx + 3; i++) {
+            for (int j = cy - 3; j < cy + 3; j++) {
+                for (int k = cz - 3; k < cz + 3; k++) {
+                    int dx = i - cx, dy = j - cy, dz = k - cz;
+                    int distSq = dx * dx + dy * dy + dz * dz;
+                    if (distSq > 6 || (distSq != 0 && player.level().random.nextFloat() >= breakProb)) continue;
+                    BlockPos bpos = new BlockPos(i, j, k);
+                    if (!canBreak(player, bpos)) continue;
+                    BlockState state = player.level().getBlockState(bpos);
+                    if (state.isAir()) continue;
+                    float hardness = state.getDestroySpeed(player.level(), bpos);
+                    if (hardness < 0 || hardness > breakHardness) continue;
+                    Block block = state.getBlock();
+                    if (exp == 1.0f) {
+                        player.level().addFreshEntity(new ItemEntity(
+                                player.level(), i + 0.5, j + 0.5, k + 0.5, new ItemStack(block)));
+                    } else if (player.level().random.nextFloat() < dropRate) {
+                        Block.dropResources(state, player.level(), bpos, null, player, ItemStack.EMPTY);
                     }
+                    player.level().destroyBlock(bpos, false);
                 }
             }
         }
 
-        EffectHelper.glowBurst(level, finalPos.x, finalPos.y, finalPos.z, 20, 0.3f, 0x88FFCC44, 12, AOE_RANGE / 2);
-
+        PacketDistributor.sendToPlayersTrackingEntityAndSelf(player, new VmEffectPacket(
+                VmEffectPacket.KIND_BLOCK_CRACK, position.x, position.y, position.z,
+                0, 0, 0, 30));
         data.addProficiency(getId(), effective ? 0.0025f : 0.0012f);
-        AcademySounds.playSound(level, finalPos.x, finalPos.y, finalPos.z,
-                AcademySounds.VM_DIRECTED_BLAST, SoundSource.PLAYERS, 0.5f, 1.0f);
+        data.syncTo(player);
+    }
+
+    private static boolean canBreak(ServerPlayer player, BlockPos pos) {
+        BlockEvent.BreakEvent event = new BlockEvent.BreakEvent(player.level(), pos,
+                player.level().getBlockState(pos), player);
+        return !NeoForge.EVENT_BUS.post(event).isCanceled();
     }
 
     @Override
@@ -155,6 +162,6 @@ public class DirBlastEffect implements ChargingSkillEffect {
 
     @Override
     public int getCooldownTicks(float proficiency) {
-        return (int) lerpf(35, 18, proficiency);
+        return (int) lerpf(80f, 50f, proficiency);
     }
 }

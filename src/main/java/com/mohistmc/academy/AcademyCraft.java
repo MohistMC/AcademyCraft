@@ -5,11 +5,15 @@ import com.mohistmc.academy.crafting.AcademyRecipeSerializers;
 import com.mohistmc.academy.crafting.AcademyRecipeTypes;
 import com.mohistmc.academy.listener.ServerListener;
 import com.mohistmc.academy.network.CoinQtePacket;
+import com.mohistmc.academy.network.MineDetectPacket;
 import com.mohistmc.academy.network.ConnectToNodePacket;
 import com.mohistmc.academy.network.DisconnectFromNodePacket;
+import com.mohistmc.academy.network.FlashingPerformPacket;
+import com.mohistmc.academy.network.FlashingStatePacket;
 import com.mohistmc.academy.network.FreqTransmitterRequestPacket;
 import com.mohistmc.academy.network.FreqTransmitterResponsePacket;
 import com.mohistmc.academy.network.InitMatrixPacket;
+import com.mohistmc.academy.network.IntensifyBlendPacket;
 import com.mohistmc.academy.network.LearnSkillPacket;
 import com.mohistmc.academy.network.MatrixConfigPacket;
 import com.mohistmc.academy.network.MetalFormerActionMessage;
@@ -22,13 +26,17 @@ import com.mohistmc.academy.network.SetSkillSlotPacket;
 import com.mohistmc.academy.network.SkillKeyDownPacket;
 import com.mohistmc.academy.network.SkillKeyUpPacket;
 import com.mohistmc.academy.network.StartTerminalInstallPacket;
+import com.mohistmc.academy.network.SyncChargingStatePacket;
 import com.mohistmc.academy.network.LocTeleportActionPacket;
 import com.mohistmc.academy.network.InterfererConfigPacket;
 import com.mohistmc.academy.network.DevelopCommandPacket;
 import com.mohistmc.academy.network.DevelopLevelPacket;
+import com.mohistmc.academy.network.PenetrateTeleportPacket;
+import com.mohistmc.academy.network.StormWingStatePacket;
 import com.mohistmc.academy.network.SwitchPresetPacket;
+import com.mohistmc.academy.network.VmEffectPacket;
+import com.mohistmc.academy.network.TpEffectPacket;
 import com.mohistmc.academy.network.SyncAbilityDataPacket;
-import com.mohistmc.academy.network.SyncChargingStatePacket;
 import com.mohistmc.academy.network.ToggleAbilityPacket;
 import com.mohistmc.academy.network.UseSkillPacket;
 import com.mohistmc.academy.skill.AcademyAttachments;
@@ -181,6 +189,16 @@ public class AcademyCraft {
                 SyncChargingStatePacket.STREAM_CODEC,
                 SyncChargingStatePacket::handle
         );
+        registrar.playToClient(
+                MineDetectPacket.TYPE,
+                MineDetectPacket.STREAM_CODEC,
+                MineDetectPacket::handle
+        );
+        registrar.playToClient(
+                IntensifyBlendPacket.TYPE,
+                IntensifyBlendPacket.STREAM_CODEC,
+                IntensifyBlendPacket::handle
+        );
         registrar.playToServer(
                 InitMatrixPacket.TYPE,
                 InitMatrixPacket.STREAM_CODEC,
@@ -256,10 +274,40 @@ public class AcademyCraft {
                 FreqTransmitterRequestPacket.STREAM_CODEC,
                 FreqTransmitterRequestPacket::handle
         );
+        registrar.playToServer(
+                FlashingPerformPacket.TYPE,
+                FlashingPerformPacket.STREAM_CODEC,
+                FlashingPerformPacket::handle
+        );
+        registrar.playToServer(
+                PenetrateTeleportPacket.TYPE,
+                PenetrateTeleportPacket.STREAM_CODEC,
+                PenetrateTeleportPacket::handle
+        );
+        registrar.playToClient(
+                TpEffectPacket.TYPE,
+                TpEffectPacket.STREAM_CODEC,
+                TpEffectPacket::handle
+        );
+        registrar.playToClient(
+                FlashingStatePacket.TYPE,
+                FlashingStatePacket.STREAM_CODEC,
+                FlashingStatePacket::handle
+        );
         registrar.playToClient(
                 FreqTransmitterResponsePacket.TYPE,
                 FreqTransmitterResponsePacket.STREAM_CODEC,
                 FreqTransmitterResponsePacket::handle
+        );
+        registrar.playToServer(
+                StormWingStatePacket.TYPE,
+                StormWingStatePacket.STREAM_CODEC,
+                StormWingStatePacket::handle
+        );
+        registrar.playToClient(
+                VmEffectPacket.TYPE,
+                VmEffectPacket.STREAM_CODEC,
+                VmEffectPacket::handle
         );
     }
 }

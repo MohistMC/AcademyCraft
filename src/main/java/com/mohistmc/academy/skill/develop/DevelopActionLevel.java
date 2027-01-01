@@ -40,8 +40,14 @@ public final class DevelopActionLevel implements IDevelopAction {
                 consumeFactor(player);
             }
             data.setCurrentAbility(chosen);
+            data.recalcMaxValue();
+            data.queueLevelAchievements(1);
         } else {
             data.setPlayerLevel(data.getPlayerLevel() + 1);
+            data.setAddMaxCp(0f);
+            data.setAddMaxOverload(0f);
+            data.recalcMaxValue();
+            data.queueLevelAchievements(data.getPlayerLevel());
         }
         data.syncTo(player);
     }

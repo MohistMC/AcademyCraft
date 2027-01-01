@@ -2,16 +2,23 @@ package com.mohistmc.academy.world;
 
 import com.mohistmc.academy.AcademyCraft;
 import com.mohistmc.academy.client.effect.ElectroArcEntity;
+import com.mohistmc.academy.client.effect.MdBallEntity;
+import com.mohistmc.academy.client.effect.ParabolaEffectEntity;
+import com.mohistmc.academy.client.effect.MdRayBarrageEntity;
+import com.mohistmc.academy.client.effect.MdRayEntity;
+import com.mohistmc.academy.client.effect.MdShieldEntity;
 import com.mohistmc.academy.client.effect.MeltdownBeamEntity;
 import com.mohistmc.academy.client.effect.RippleMarkEntity;
 import com.mohistmc.academy.client.effect.ShieldEffectEntity;
 import com.mohistmc.academy.client.effect.SpriteEffectEntity;
+import com.mohistmc.academy.client.effect.TornadoVisualEntity;
 import com.mohistmc.academy.client.effect.WaveEffectEntity;
 import com.mohistmc.academy.entity.RailgunBeamEntity;
 import com.mohistmc.academy.world.entity.CoinEntity;
 import com.mohistmc.academy.world.entity.MagHookEntity;
 import com.mohistmc.academy.world.entity.MagHookProjectileEntity;
-import com.mohistmc.academy.world.entity.OreHighlightEntity;
+import com.mohistmc.academy.world.entity.MagManipEntityBlock;
+import com.mohistmc.academy.world.entity.SilbarnEntity;
 import com.mohistmc.academy.world.entity.TPMarkEntity;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.entity.EntityType;
@@ -28,13 +35,6 @@ public class AcademyEntities {
                     .clientTrackingRange(64)
                     .updateInterval(1)
                     .build("coin_entity"));
-
-    public static final DeferredHolder<EntityType<?>, EntityType<OreHighlightEntity>> ORE_HIGHLIGHT = ENTITIES.register("ore_highlight",
-            () -> EntityType.Builder.of(OreHighlightEntity::new, MobCategory.MISC)
-                    .sized(1.0f, 1.0f)
-                    .clientTrackingRange(64)
-                    .updateInterval(20)
-                    .build("ore_highlight"));
 
     public static final DeferredHolder<EntityType<?>, EntityType<RailgunBeamEntity>> RAILGUN_BEAM = ENTITIES.register("railgun_beam",
             () -> EntityType.Builder.of(RailgunBeamEntity::new, MobCategory.MISC)
@@ -116,4 +116,83 @@ public class AcademyEntities {
                             .updateInterval(1)
                             .noSummon()
                             .build("mag_hook_projectile"));
+
+    /** 1.12.2 MagManipEntityBlock: magnetically manipulated block. */
+    public static final DeferredHolder<EntityType<?>, EntityType<MagManipEntityBlock>> MAG_MANIP_BLOCK =
+            ENTITIES.register("mag_manip_block",
+                    () -> EntityType.Builder.of(MagManipEntityBlock::new, MobCategory.MISC)
+                            .sized(1.0f, 1.0f)
+                            .clientTrackingRange(64)
+                            .updateInterval(1)
+                            .noSummon()
+                            .build("mag_manip_block"));
+
+    /** 1.12.2 EntityMdBall: floating energy ball following its spawner. */
+    public static final DeferredHolder<EntityType<?>, EntityType<MdBallEntity>> MD_BALL =
+            ENTITIES.register("md_ball",
+                    () -> EntityType.Builder.of(MdBallEntity::new, MobCategory.MISC)
+                            .sized(0.5f, 0.5f)
+                            .clientTrackingRange(64)
+                            .updateInterval(1)
+                            .noSummon()
+                            .build("md_ball"));
+
+    /** 1.12.2 EntityRayBase family: composite colored ray. */
+    public static final DeferredHolder<EntityType<?>, EntityType<MdRayEntity>> MD_RAY =
+            ENTITIES.register("md_ray",
+                    () -> EntityType.Builder.of(MdRayEntity::new, MobCategory.MISC)
+                            .sized(0.5f, 0.5f)
+                            .clientTrackingRange(64)
+                            .updateInterval(1)
+                            .noSummon()
+                            .build("md_ray"));
+
+    /** 1.12.2 EntityMdRayBarrage: scattered ray fan. */
+    public static final DeferredHolder<EntityType<?>, EntityType<MdRayBarrageEntity>> MD_RAY_BARRAGE =
+            ENTITIES.register("md_ray_barrage",
+                    () -> EntityType.Builder.of(MdRayBarrageEntity::new, MobCategory.MISC)
+                            .sized(0.5f, 0.5f)
+                            .clientTrackingRange(64)
+                            .updateInterval(1)
+                            .noSummon()
+                            .build("md_ray_barrage"));
+
+    /** 1.12.2 EntityMdShield / EntityDiamondShield: billboard shield following the player. */
+    public static final DeferredHolder<EntityType<?>, EntityType<MdShieldEntity>> MD_SHIELD =
+            ENTITIES.register("md_shield",
+                    () -> EntityType.Builder.of(MdShieldEntity::new, MobCategory.MISC)
+                            .sized(1.8f, 1.8f)
+                            .clientTrackingRange(64)
+                            .updateInterval(1)
+                            .noSummon()
+                            .build("md_shield"));
+
+    /** 1.12.2 EntitySilbarn: thrown projectile used by RayBarrage marking. */
+    public static final DeferredHolder<EntityType<?>, EntityType<SilbarnEntity>> SILBARN =
+            ENTITIES.register("silbarn",
+                    () -> EntityType.Builder.of(SilbarnEntity::new, MobCategory.MISC)
+                            .sized(0.4f, 0.4f)
+                            .clientTrackingRange(64)
+                            .updateInterval(1)
+                            .build("silbarn"));
+
+    /** 1.12.2 ParabolaEffect: first-person vec_accel trajectory preview. */
+    public static final DeferredHolder<EntityType<?>, EntityType<ParabolaEffectEntity>> PARABOLA_EFFECT =
+            ENTITIES.register("parabola_effect",
+                    () -> EntityType.Builder.of(ParabolaEffectEntity::new, MobCategory.MISC)
+                            .sized(0.1f, 0.1f)
+                            .clientTrackingRange(64)
+                            .updateInterval(1)
+                            .noSummon()
+                            .build("parabola_effect"));
+
+    /** 1.12.2 TornadoEffect: storm wing / plasma cannon vortex. */
+    public static final DeferredHolder<EntityType<?>, EntityType<TornadoVisualEntity>> TORNADO_VISUAL =
+            ENTITIES.register("tornado_visual",
+                    () -> EntityType.Builder.of(TornadoVisualEntity::new, MobCategory.MISC)
+                            .sized(0.1f, 0.1f)
+                            .clientTrackingRange(64)
+                            .updateInterval(1)
+                            .noSummon()
+                            .build("tornado_visual"));
 }

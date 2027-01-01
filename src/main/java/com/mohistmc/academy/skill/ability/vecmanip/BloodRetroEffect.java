@@ -1,27 +1,27 @@
 package com.mohistmc.academy.skill.ability.vecmanip;
 
-import com.mohistmc.academy.client.effect.EffectHelper;
+import com.mohistmc.academy.network.VmEffectPacket;
 import com.mohistmc.academy.skill.ChargingSkillEffect;
 import com.mohistmc.academy.skill.PlayerAbilityData;
-import com.mohistmc.academy.world.AcademySounds;
-import java.util.List;
-import net.minecraft.server.level.ServerLevel;
+import com.mohistmc.academy.skill.ability.teleporter.TpTrace;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundSource;
-import net.minecraft.world.effect.MobEffectInstance;
-import net.minecraft.world.effect.MobEffects;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.network.PacketDistributor;
 
 import static com.mohistmc.academy.utils.MathUtils.lerpf;
 
-/** 血液回流 —— 操纵目标血液，造成高额伤害 */
+/**
+ * 1.12.2 BloodRetrograde 1:1：按住蓄力（30 tick 自动释放），纯活体射线 2 格；
+ * 命中消耗 ol lerp(55,40)/cp lerp(280,350)、dmg lerp(30,60)、cd lerp(90,40)、exp .002，
+ * 客户端生成 6~10 血花 + 9 角度血液飞溅 + vecmanip.blood_retro 音效。
+ * 旧本地 walkSpeed lerp(.1,.007,t/20) 属客户端能力修改，1.21 服务端移动校验下未做。
+ */
 public class BloodRetroEffect implements ChargingSkillEffect {
 
-    private static final int AUTO_RELEASE_TICKS = 30;
-    private static final double RANGE = 2.0;
+    public static final int AUTO_RELEASE_TICKS = 30;
+    public static final double RANGE = 2.0;
 
     @Override
     public String getId() {
@@ -39,10 +39,12 @@ public class BloodRetroEffect implements ChargingSkillEffect {
     }
 
     @Override
+    public boolean showChargingHud() {
+        return false;
+    }
+
+    @Override
     public void onChargingStart(ServerPlayer player, PlayerAbilityData data) {
-        // 减慢移速（模拟旧代码的 walkSpeed 降低）
-        player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, AUTO_RELEASE_TICKS + 10, 2,
-                false, false, true));
     }
 
     @Override
@@ -53,34 +55,27 @@ public class BloodRetroEffect implements ChargingSkillEffect {
     @Override
     public void onChargingRelease(ServerPlayer player, PlayerAbilityData data, int ticks) {
         float exp = data.getProficiency(getId());
-        float damage = lerpf(30, 60, exp);
-        float cp = lerpf(280, 350, exp);
-        float overload = lerpf(55, 40, exp);
+        Vec3 from = player.getEyePosition();
+        Vec3 to = from.add(player.getLookAngle().scale(RANGE));
+        EntityHitResult hit = TpTrace.traceEntitiesOnly(player.level(), player, from, to,
+                e -> e instanceof LivingEntity living && living.isAlive());
+        if (hit == null) return;
 
-        if (!data.isDevMode()) {
-            if (data.getCurrentCp() < cp) return;
-            data.setCurrentCp(data.getCurrentCp() - cp);
-            data.addOverload(overload);
-        }
+        if (!data.consume(lerpf(55f, 40f, exp), lerpf(280f, 350f, exp))) return;
+        LivingEntity target = (LivingEntity) hit.getEntity();
+        target.hurt(player.damageSources().playerAttack(player), lerpf(30f, 60f, exp));
+        target.hurtMarked = true;
 
-        ServerLevel level = player.serverLevel();
-        EntityHitResult hit = rayTraceEntity(player, RANGE);
+        data.addProficiency(getId(), 0.002f);
+        data.setCooldown(getId(), getCooldownTicks(exp));
 
-        if (hit != null && hit.getEntity() instanceof LivingEntity target) {
-            target.hurt(player.damageSources().playerAttack(player), damage);
-
-            for (int i = 0; i < 8; i++) {
-                double ox = (level.random.nextDouble() - 0.5) * target.getBbWidth();
-                double oy = level.random.nextDouble() * target.getBbHeight();
-                double oz = (level.random.nextDouble() - 0.5) * target.getBbWidth();
-                EffectHelper.bloodSplash(level, target.getX() + ox, target.getY() + oy, target.getZ() + oz, 5, 0.3f);
-            }
-
-            data.addProficiency(getId(), 0.002f);
-
-            AcademySounds.playSound(level, target.getX(), target.getY(), target.getZ(),
-                    AcademySounds.VM_BLOOD_RETRO, SoundSource.PLAYERS, 1.0f, 0.8f);
-        }
+        PacketDistributor.sendToPlayersTrackingEntityAndSelf(player, new VmEffectPacket(
+                VmEffectPacket.KIND_BLOOD_SPLASH, target.getX(), target.getY(), target.getZ(),
+                0, 0, target.getBbHeight(), 6 + player.level().random.nextInt(4)));
+        PacketDistributor.sendToPlayersTrackingEntityAndSelf(player, new VmEffectPacket(
+                VmEffectPacket.KIND_SOUND, target.getX(), target.getY(), target.getZ(),
+                0, 0, 0, VmEffectPacket.SND_BLOOD_RETRO));
+        data.syncTo(player);
     }
 
     @Override
@@ -91,33 +86,8 @@ public class BloodRetroEffect implements ChargingSkillEffect {
     public void execute(ServerPlayer player, PlayerAbilityData data) {
     }
 
-    private EntityHitResult rayTraceEntity(ServerPlayer player, double range) {
-        Vec3 start = player.getEyePosition();
-        Vec3 end = start.add(player.getLookAngle().scale(range));
-        List<Entity> entities = player.level().getEntities(player,
-                player.getBoundingBox().inflate(range),
-                e -> e.isAlive() && e.isPickable());
-
-        Entity closest = null;
-        double closestDist = Double.MAX_VALUE;
-        Vec3 closestHit = null;
-
-        for (Entity e : entities) {
-            var result = e.getBoundingBox().inflate(0.3).clip(start, end);
-            if (result.isPresent()) {
-                double dist = start.distanceTo(result.get());
-                if (dist < closestDist) {
-                    closestDist = dist;
-                    closest = e;
-                    closestHit = result.get();
-                }
-            }
-        }
-        return closest != null ? new EntityHitResult(closest, closestHit) : null;
-    }
-
     @Override
     public int getCooldownTicks(float proficiency) {
-        return (int) lerpf(40, 20, proficiency);
+        return (int) lerpf(90f, 40f, proficiency);
     }
 }

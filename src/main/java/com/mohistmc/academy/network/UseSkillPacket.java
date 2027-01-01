@@ -68,6 +68,11 @@ public record UseSkillPacket(int slotIndex) implements CustomPacketPayload {
 
             data.useSkill(skill);
             effect.execute(player, data);
+            // 旧版各技能自行 setCooldown；未显式设置时回退到 effect 默认冷却
+            if (!data.isDevMode() && !data.isOnCooldown(skill.getId())) {
+                int cd = effect.getCooldownTicks(data.getProficiency(skill.getId()));
+                if (cd > 0) data.setCooldown(skill.getId(), cd);
+            }
 
             data.syncTo(player);
         });

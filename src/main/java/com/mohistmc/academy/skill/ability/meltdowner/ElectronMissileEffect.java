@@ -1,24 +1,47 @@
 package com.mohistmc.academy.skill.ability.meltdowner;
 
-import com.mohistmc.academy.skill.ability.PassiveSkillHandler;
-import com.mohistmc.academy.client.effect.EffectHelper;
+import com.mohistmc.academy.client.effect.MdBallEntity;
+import com.mohistmc.academy.client.effect.MdRayEntity;
+import com.mohistmc.academy.skill.ChargingSkillEffect;
 import com.mohistmc.academy.skill.PlayerAbilityData;
-import com.mohistmc.academy.skill.SkillEffect;
-import com.mohistmc.academy.world.AcademySounds;
+import com.mohistmc.academy.skill.ability.PassiveSkillHandler;
+import com.mohistmc.academy.world.AcademyEntities;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
 import static com.mohistmc.academy.utils.MathUtils.lerpf;
 
 /**
- * 电子导弹 —— 发射追踪导弹，命中后爆炸
+ * 1.12.2 ElectronMissile 1:1。
+ * 开始消耗 overload=200（每 tick keepOverload）；每 tick consume(0, lerp(12,5))；
+ * 时间上限 lerp(80,200)；%10==0 且球<5 生成 MdBall；%8==0：5~13 格内最近活体，
+ * 消耗 overload=lerp(9,4)/cp=lerp(60,25) 后随机一球飞向其眼部（MdRaySmall 特效）、
+ * invulnerableTime=-1、攻击 lerp(10,18)、经验 0.001。
+ * 结束冷却 700（旧 clampi(700,400,exp) 反参 quirk，恒为 700），剩余球销毁。
  */
-public class ElectronMissileEffect implements SkillEffect {
+public class ElectronMissileEffect implements ChargingSkillEffect {
+
+    public static final int OVERLOAD_KEEP = 200;
+    public static final int MAX_HOLD = 5;
+    public static final int BALL_PERIOD = 10;
+    public static final int ATTACK_PERIOD = 8;
+
+    private static final Map<UUID, EMState> STATES = new HashMap<>();
+
+    private static class EMState {
+        float exp;
+        float overloadKeep;
+        final List<MdBallEntity> active = new ArrayList<>();
+    }
 
     @Override
     public String getId() {
@@ -26,45 +49,122 @@ public class ElectronMissileEffect implements SkillEffect {
     }
 
     @Override
-    public void execute(ServerPlayer player, PlayerAbilityData data) {
-        float exp = data.getProficiency(getId());
-        float damage = lerpf(25.0f, 40.0f, exp);
-        float radius = lerpf(3.0f, 5.0f, exp);
+    public int getMinChargeTicks() {
+        return 0;
+    }
 
-        ServerLevel level = player.serverLevel();
-        Vec3 eyePos = player.getEyePosition();
-        Vec3 lookVec = player.getLookAngle();
+    @Override
+    public int getMaxChargeTicks() {
+        return 72000;
+    }
 
-        Vec3 missilePos = eyePos.add(lookVec.scale(5));
-        for (int step = 0; step < 20; step++) {
-            missilePos = missilePos.add(lookVec.scale(0.5));
-            EffectHelper.glowBurst(level, missilePos.x, missilePos.y, missilePos.z, 1, 0.2f, 0xAAFFCC88, 10, 0.05);
-        }
-
-        EffectHelper.glowBurst(level, missilePos.x, missilePos.y, missilePos.z, (int) (radius * 3), 0.3f, 0x88FFCC44, 12, radius / 2);
-
-        level.playSound(null, missilePos.x, missilePos.y, missilePos.z,
-                AcademySounds.MD_BALLSHOOT, SoundSource.PLAYERS, 1.0f, 0.5f);
-
-        AABB area = new AABB(
-                missilePos.x - radius, missilePos.y - radius, missilePos.z - radius,
-                missilePos.x + radius, missilePos.y + radius, missilePos.z + radius
-        );
-        for (Entity e : level.getEntities(player, area, Entity::isAlive)) {
-            if (e instanceof LivingEntity living) {
-                float distancedDamage = damage * (float) (1.0 - Math.min(e.distanceToSqr(missilePos.x, missilePos.y, missilePos.z) / (radius * radius), 1.0));
-                living.hurt(player.damageSources().playerAttack(player), Math.max(distancedDamage, 1));
-                PassiveSkillHandler.markRadIntensify(player, living);
-            }
-        }
-
-        if (!data.isDevMode()) {
-            data.addProficiency(getId(), 0.005f);
-        }
+    @Override
+    public boolean showChargingHud() {
+        return false;
     }
 
     @Override
     public int getCooldownTicks(float proficiency) {
-        return (int) lerpf(25, 10, proficiency);
+        return 700;
+    }
+
+    @Override
+    public void onChargingStart(ServerPlayer player, PlayerAbilityData data) {
+        EMState state = new EMState();
+        state.exp = data.getProficiency(getId());
+        STATES.put(player.getUUID(), state);
+
+        data.consume(OVERLOAD_KEEP, 0);
+        state.overloadKeep = data.getCurrentOverload();
+        data.syncTo(player);
+    }
+
+    @Override
+    public boolean onChargingTick(ServerPlayer player, PlayerAbilityData data, int ticks) {
+        EMState state = STATES.get(player.getUUID());
+        if (state == null) return false;
+
+        data.keepOverload(state.overloadKeep);
+        if (!data.consume(0, lerpf(12f, 5f, state.exp))) {
+            return false;
+        }
+
+        int timeLimit = (int) lerpf(80f, 200f, state.exp);
+        if (ticks > timeLimit) {
+            return false;
+        }
+
+        ServerLevel level = player.serverLevel();
+        if (ticks % BALL_PERIOD == 0 && state.active.size() < MAX_HOLD) {
+            MdBallEntity ball = new MdBallEntity(AcademyEntities.MD_BALL.get(), level)
+                    .setup(player, 2333333);
+            level.addFreshEntity(ball);
+            state.active.add(ball);
+        }
+        if (ticks != 0 && ticks % ATTACK_PERIOD == 0) {
+            float range = lerpf(5f, 13f, state.exp);
+            List<LivingEntity> list = new ArrayList<>();
+            for (Entity e : level.getEntities(player, player.getBoundingBox().inflate(range),
+                    e -> e != player && e.isAlive() && e instanceof LivingEntity)) {
+                list.add((LivingEntity) e);
+            }
+            if (!state.active.isEmpty() && !list.isEmpty()
+                    && data.consume(lerpf(9f, 4f, state.exp), lerpf(60f, 25f, state.exp))) {
+                LivingEntity result = null;
+                double min = Double.MAX_VALUE;
+                for (LivingEntity e : list) {
+                    double dist = e.distanceToSqr(player);
+                    if (dist < min) {
+                        min = dist;
+                        result = e;
+                    }
+                }
+                // 旧：随机取一球销毁（index = 1 + nextInt(size) 迭代 → 等效随机）
+                MdBallEntity ball = state.active.remove(level.random.nextInt(state.active.size()));
+                Vec3 from = ball.position();
+                Vec3 to = result.position().add(0, result.getEyeHeight(), 0);
+                Vec3 delta = to.subtract(from);
+                MdRayEntity ray = new MdRayEntity(AcademyEntities.MD_RAY.get(), level);
+                ray.setPos(from.x, from.y, from.z);
+                ray.configure(from, delta.normalize(), delta.length(), MdRayEntity.Style.SMALL, 14);
+                level.addFreshEntity(ray);
+
+                result.invulnerableTime = -1;
+                result.hurt(player.damageSources().playerAttack(player), lerpf(10f, 18f, state.exp));
+                PassiveSkillHandler.markRadIntensify(player, result);
+                data.addProficiency(getId(), 0.001f);
+                ball.discard();
+            }
+        }
+        return true;
+    }
+
+    @Override
+    public void onChargingRelease(ServerPlayer player, PlayerAbilityData data, int ticks) {
+        finish(player, data);
+    }
+
+    @Override
+    public void onChargingAbort(ServerPlayer player, PlayerAbilityData data) {
+        finish(player, data);
+    }
+
+    /** 旧 s_onEnd：销毁剩余球 + 冷却 700。 */
+    private void finish(ServerPlayer player, PlayerAbilityData data) {
+        EMState state = STATES.remove(player.getUUID());
+        if (state == null) return;
+        for (MdBallEntity ball : state.active) {
+            ball.discard();
+        }
+        state.active.clear();
+        if (!data.isDevMode()) {
+            data.setCooldown(getId(), 700);
+        }
+        data.syncTo(player);
+    }
+
+    @Override
+    public void execute(ServerPlayer player, PlayerAbilityData data) {
+        // 持续按住型技能
     }
 }

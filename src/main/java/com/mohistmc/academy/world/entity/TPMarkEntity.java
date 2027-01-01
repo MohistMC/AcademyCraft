@@ -56,6 +56,14 @@ public class TPMarkEntity extends Entity {
         return mark;
     }
 
+    /** 客户端闪烁落点标记（仅本地预览，不写入存档/不同步）。 */
+    public static TPMarkEntity createClientMark(Level level, EntityType<TPMarkEntity> type, Vec3 pos) {
+        TPMarkEntity mark = new TPMarkEntity(type, level);
+        mark.owner = new UUID(0L, 0L);
+        mark.setPos(pos.x, pos.y, pos.z);
+        return mark;
+    }
+
     public UUID getOwner() {
         return owner;
     }

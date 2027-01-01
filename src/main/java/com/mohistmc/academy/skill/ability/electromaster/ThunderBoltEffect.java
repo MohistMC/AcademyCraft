@@ -1,12 +1,14 @@
 package com.mohistmc.academy.skill.ability.electromaster;
 
-import com.mohistmc.academy.client.effect.EffectHelper;
+import com.mohistmc.academy.client.effect.ArcPatterns;
 import com.mohistmc.academy.client.effect.ElectroArcEntity;
 import com.mohistmc.academy.skill.PlayerAbilityData;
 import com.mohistmc.academy.skill.SkillEffect;
 import com.mohistmc.academy.world.AcademyEntities;
 import com.mohistmc.academy.world.AcademySounds;
+import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
@@ -14,14 +16,20 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
 
 import static com.mohistmc.academy.utils.MathUtils.lerpf;
 
-/** 雷击之枪 —— 对视线方向发射闪电，命中目标+AOE伤害 */
+/**
+ * 1.12.2 ThunderBolt：单次按键。
+ * cp = lerp(280,420), overload = lerp(50,27)；射程 20，AOE 半径 8；
+ * 主目标伤害 lerp(10,25)，AOE 伤害 lerp(6,15)；exp>0.2 时 80% 施加缓慢（目标 40t，AOE 20t，等级 3）；
+ * 命中时经验 0.005，否则 0.003；冷却 (int)lerp(120,50)。
+ */
 public class ThunderBoltEffect implements SkillEffect {
 
     private static final double RANGE = 20.0;
@@ -34,127 +42,120 @@ public class ThunderBoltEffect implements SkillEffect {
 
     @Override
     public void execute(ServerPlayer player, PlayerAbilityData data) {
+        float exp = data.getProficiency(getId());
+        if (!data.consume(lerpf(50, 27, exp), lerpf(280, 420, exp))) return;
+
         ServerLevel level = player.serverLevel();
-        float proficiency = data.getProficiency(getId());
+        float damage = lerpf(10, 25, exp);
+        float aoeDamage = lerpf(6, 15, exp);
 
-        float damage = lerpf(10, 25, proficiency);
-        float aoeDamage = lerpf(6, 15, proficiency);
+        Vec3 eye = player.getEyePosition();
+        Vec3 look = player.getLookAngle();
+        Vec3 end = eye.add(look.scale(RANGE));
 
-        Vec3 eyePos = player.getEyePosition();
-        Vec3 lookVec = player.getLookAngle();
-        Vec3 endPos = eyePos.add(lookVec.scale(RANGE));
+        Entity target = null;
+        Vec3 point = end;
+        EntityHitResult entityHit = traceEntity(level, player, eye, end);
+        double entityDist = entityHit == null ? Double.MAX_VALUE : eye.distanceTo(entityHit.getLocation());
+        BlockTrace blockHit = traceBlock(level, eye, end, RANGE);
+        double blockDist = blockHit == null ? Double.MAX_VALUE : eye.distanceTo(blockHit.hitPos);
 
-        EntityHitResult entityHit = rayTraceEntities(player, eyePos, endPos);
-        BlockHitResult blockHit = (BlockHitResult) player.pick(RANGE, 0, false);
-
-        Vec3 impactPoint;
-        final Entity targetEntity;
-        boolean hitEntity = false;
-
-        if (entityHit != null) {
-            double entityDist = eyePos.distanceTo(entityHit.getLocation());
-            double blockDist = eyePos.distanceTo(blockHit.getLocation());
-            if (entityDist < blockDist) {
-                targetEntity = entityHit.getEntity();
-                impactPoint = targetEntity.getEyePosition();
-                hitEntity = true;
-            } else {
-                targetEntity = null;
-                impactPoint = blockHit.getLocation();
-            }
-        } else {
-            targetEntity = null;
-            impactPoint = blockHit.getLocation();
+        if (entityHit != null && entityDist <= blockDist) {
+            target = entityHit.getEntity();
+            point = entityHit.getLocation().add(0, target.getEyeHeight(), 0);
+        } else if (blockHit != null) {
+            point = blockHit.hitPos;
         }
 
-        if (hitEntity && targetEntity != null && targetEntity.isAlive()) {
-            targetEntity.hurt(player.damageSources().lightningBolt(), damage);
-
-            if (proficiency > 0.2 && Math.random() < 0.8 && targetEntity instanceof LivingEntity living) {
+        if (target != null) {
+            ElectromasterHelper.attack(player, target, damage);
+            if (exp > 0.2f && level.random.nextFloat() < 0.8f && target instanceof LivingEntity living) {
                 living.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 40, 3));
             }
-
-            EffectHelper.arcSpark(level, targetEntity.getX(), targetEntity.getY() + targetEntity.getBbHeight() / 2, targetEntity.getZ(), 20, 0.5);
         }
 
-        List<Entity> aoes = level.getEntities(player,
-                new AABB(impactPoint.x - AOE_RANGE, impactPoint.y - AOE_RANGE, impactPoint.z - AOE_RANGE,
-                        impactPoint.x + AOE_RANGE, impactPoint.y + AOE_RANGE, impactPoint.z + AOE_RANGE),
-                e -> e.isAlive() && e != player && (targetEntity == null || e != targetEntity));
-
-        for (Entity e : aoes) {
-            if (e instanceof LivingEntity living) {
-                double dist = impactPoint.distanceTo(e.position());
-                if (dist <= AOE_RANGE) {
-                    living.hurt(player.damageSources().lightningBolt(), aoeDamage);
-
-                    if (proficiency > 0.2 && Math.random() < 0.8) {
-                        living.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 20, 3));
-                    }
-
-                    EffectHelper.arcSpark(level, e.getX(), e.getY() + e.getBbHeight() / 2, e.getZ(), 10, 0.3);
-                }
+        final Entity hitTarget = target;
+        List<Entity> aoes = new ArrayList<>();
+        for (Entity e : level.getEntities(player, new AABB(point.x - AOE_RANGE, point.y - AOE_RANGE, point.z - AOE_RANGE,
+                point.x + AOE_RANGE, point.y + AOE_RANGE, point.z + AOE_RANGE),
+                e -> e instanceof LivingEntity && e.isAlive() && e != player && e != hitTarget)) {
+            aoes.add(e);
+            ElectromasterHelper.attack(player, e, aoeDamage);
+            if (exp > 0.2f && level.random.nextFloat() < 0.8f && e instanceof LivingEntity living) {
+                living.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 20, 3));
             }
         }
 
-        AcademySounds.playSound(level, impactPoint.x, impactPoint.y, impactPoint.z,
-                AcademySounds.EM_ARC_STRONG, SoundSource.PLAYERS, 0.6f, 1.0f);
+        boolean effective = target != null || !aoes.isEmpty();
+        if (!data.isDevMode()) {
+            data.addProficiency(getId(), effective ? 0.005f : 0.003f);
+            data.setCooldown(getId(), (int) lerpf(120, 50, exp));
+        }
 
-        // 生成客户端电弧特效（对应旧代码 EntityArc with strongArc pattern）
-        for (int i = 0; i < 2; i++) {
+        // 客户端视觉：3 条 strongArc（length=RANGE, lengthFixed=true）+ 每个 AOE 目标一条 aoeArc，点为目标落点
+        for (int i = 0; i < 3; i++) {
             ElectroArcEntity mainArc = new ElectroArcEntity(AcademyEntities.ELECTRO_ARC.get(), level);
             mainArc.setPos(player.getX(), player.getY() + player.getEyeHeight(), player.getZ());
-            mainArc.setYRot(player.getYRot());
-            mainArc.setXRot(player.getXRot());
-            mainArc.setBeam(RANGE).setLife(20).setArcCount(3).setBranching(0.55f, 6, 0.75);
+            mainArc.setBeamRotation(player.getYRot(), player.getXRot());
+            mainArc.setBeamPattern(ArcPatterns.Pattern.STRONG).setLengthFixed(true).setBeam(RANGE).setLife(20);
             level.addFreshEntity(mainArc);
         }
-
-        // AOE电弧（对应旧代码 aoeArc）
         for (Entity e : aoes) {
             ElectroArcEntity aoeArc = new ElectroArcEntity(AcademyEntities.ELECTRO_ARC.get(), level);
-            aoeArc.setPos(player.getX(), player.getY() + player.getEyeHeight(), player.getZ());
-            aoeArc.setYRot(player.getYRot());
-            aoeArc.setXRot(player.getXRot());
-            aoeArc.setBeam(player.getEyePosition().distanceTo(e.getEyePosition()))
-                    .setLife(20).setArcCount(2).setBranching(0.5f, 5, 0.7);
+            aoeArc.setPos(point.x, point.y, point.z);
+            Vec3 eyePos = e.getEyePosition();
+            double dx = eyePos.x - point.x;
+            double dy = eyePos.y - point.y;
+            double dz = eyePos.z - point.z;
+            float yaw = (float) (-Math.atan2(dx, dz) * 180.0 / Math.PI);
+            float pitch = (float) -(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz)) * 180.0 / Math.PI);
+            aoeArc.setBeamRotation(yaw, pitch);
+            aoeArc.setBeamPattern(ArcPatterns.Pattern.AOE).setLengthFixed(false)
+                    .setBeam(Math.sqrt(dx * dx + dy * dy + dz * dz))
+                    .setLife(15 + level.random.nextInt(10));
             level.addFreshEntity(aoeArc);
         }
-
-        boolean effective = hitEntity || !aoes.isEmpty();
-        data.addProficiency(getId(), effective ? 0.005f : 0.003f);
+        AcademySounds.playSound(level, player.getX(), player.getY(), player.getZ(),
+                AcademySounds.EM_ARC_STRONG, SoundSource.AMBIENT, 0.6f, 1.0f);
     }
 
-    private EntityHitResult rayTraceEntities(ServerPlayer player, Vec3 start, Vec3 end) {
-        AABB searchArea = player.getBoundingBox().inflate(RANGE);
-        List<Entity> entities = player.level().getEntities(player, searchArea,
-                e -> e != player && e.isAlive() && e.isPickable());
-
+    private EntityHitResult traceEntity(ServerLevel level, Player player, Vec3 start, Vec3 end) {
         Entity closest = null;
         double closestDist = Double.MAX_VALUE;
-        Vec3 closestHit = null;
-
-        for (Entity entity : entities) {
-            AABB box = entity.getBoundingBox().inflate(0.3);
-            var result = box.clip(start, end);
-            if (result.isPresent()) {
-                double dist = start.distanceTo(result.get());
-                if (dist < closestDist) {
-                    closestDist = dist;
+        Vec3 hitPos = null;
+        for (Entity entity : level.getEntities(player, player.getBoundingBox().inflate(RANGE + 2),
+                e -> e != player && e.isAlive() && e.isPickable())) {
+            var clip = entity.getBoundingBox().inflate(0.3).clip(start, end);
+            if (clip.isPresent()) {
+                double d = start.distanceTo(clip.get());
+                if (d < closestDist) {
+                    closestDist = d;
                     closest = entity;
-                    closestHit = result.get();
+                    hitPos = clip.get();
                 }
             }
         }
+        return closest == null ? null : new EntityHitResult(closest, hitPos);
+    }
 
-        if (closest != null) {
-            return new EntityHitResult(closest, closestHit);
+    private BlockTrace traceBlock(ServerLevel level, Vec3 start, Vec3 end, double range) {
+        Vec3 dir = end.subtract(start).normalize();
+        for (double d = 0.0; d <= range; d += 0.1) {
+            Vec3 p = start.add(dir.scale(d));
+            BlockPos bp = BlockPos.containing(p);
+            BlockState state = level.getBlockState(bp);
+            if (!state.isAir() && !state.getCollisionShape(level, bp).isEmpty()
+                    && !state.canBeReplaced()) {
+                return new BlockTrace(p, bp);
+            }
         }
         return null;
     }
 
+    private record BlockTrace(Vec3 hitPos, BlockPos pos) {}
+
     @Override
     public int getCooldownTicks(float proficiency) {
-        return (int) lerpf(30, 15, proficiency);
+        return (int) lerpf(120, 50, proficiency);
     }
 }

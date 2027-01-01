@@ -1,0 +1,19 @@
+{
+  "display": {
+    "icon": {
+      "id": "academy:factor_electromaster"
+    },
+    "title": {
+      "translate": "advancements.general.getting_factor"
+    },
+    "description": {
+      "translate": "advancements.general.getting_factor.desc"
+    }
+  },
+  "parent": "academy:root",
+  "criteria": {
+    "getting_factor": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

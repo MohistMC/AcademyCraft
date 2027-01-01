@@ -31,6 +31,8 @@ public class ChargingHudOverlay extends AuxGui {
     public void draw(GuiGraphics graphics, int w, int h, float partialTick) {
         HudLayoutConfig.Element layout = HudLayoutConfig.get("charging");
         if (!charging || !layout.enabled) return;
+        // 1.12.2 BodyIntensify 使用全屏 CurrentChargingHUD（IntensifyHudOverlay），无进度条
+        if ("body_intensify".equals(currentSkillId) || "vec_accel".equals(currentSkillId)) return;
 
         // 超时保护：超过 5 秒没收到更新，自动清除（防止包丢失导致残留）
         if (System.currentTimeMillis() - lastUpdateTime > 5000) {

@@ -1,6 +1,8 @@
 package com.mohistmc.academy.client;
 
 import com.mohistmc.academy.AcademyCraft;
+import com.mohistmc.academy.client.effect.RailgunHandEffect;
+import com.mohistmc.academy.client.effect.TeleporterView;
 import com.mohistmc.academy.client.gui.DataTerminalGui;
 import com.mohistmc.academy.client.gui.FreqTransmitterGui;
 import com.mohistmc.academy.client.gui.LocationTeleportGui;
@@ -17,6 +19,8 @@ import com.mohistmc.academy.skill.ChargingSkillEffect;
 import com.mohistmc.academy.skill.CoinQteState;
 import com.mohistmc.academy.skill.PlayerAbilityData;
 import com.mohistmc.academy.skill.Skill;
+import com.mohistmc.academy.skill.TickingSkillEffect;
+import com.mohistmc.academy.skill.ability.electromaster.RailgunEffect;
 import com.mohistmc.academy.world.AcademySounds;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
@@ -109,6 +113,9 @@ public class KeyInputHandler {
     // 记录上一帧的 isDown() 状态，用于边缘检测（按下/抬起）
     private static final boolean[] WAS_DOWN = new boolean[SKILL_KEYS.length];
 
+    // 旧 Flashing WASD 方向键边缘检测（1=A 2=D 3=W 4=S）
+    private static final boolean[] MOVE_WAS_DOWN = new boolean[4];
+
     public static KeyMapping[] getSkillKeys() {
         return SKILL_KEYS;
     }
@@ -144,6 +151,7 @@ public class KeyInputHandler {
         if (mc.player == null) return;
         PlayerAbilityData data = mc.player.getData(AcademyAttachments.PLAYER_ABILITY);
         CoinQteState.tick(mc.player);
+        tickFlashingMovement(mc);
 
         if (OPEN_TERMINAL.consumeClick()) {
             if (mc.screen == null && !FreqTransmitterGui.isActive()) {
@@ -205,12 +213,18 @@ public class KeyInputHandler {
                     if ("location_teleport".equals(skillId)) {
                         mc.setScreen(new LocationTeleportGui());
                     } else if (data.canUseSkill(skill)) {
-                        if (skill.getEffect() instanceof ChargingSkillEffect) {
-                            if (!CHARGING_SLOTS[i]) {
-                                CHARGING_SLOTS[i] = true;
-                                PacketDistributor.sendToServer(new SkillKeyDownPacket(i));
+                    if (skill.getEffect() instanceof ChargingSkillEffect
+                            || skill.getEffect() instanceof TickingSkillEffect) {
+                        if (!CHARGING_SLOTS[i]) {
+                            CHARGING_SLOTS[i] = true;
+                            PacketDistributor.sendToServer(new SkillKeyDownPacket(i));
+                            // 1.12.2 Railgun.Delegate.onKeyDown: 持铁锭/铁块按下时本地播放手部特效
+                            if ("railgun".equals(skillId)
+                                    && RailgunEffect.isAccepted(mc.player.getMainHandItem())) {
+                                RailgunHandEffect.start();
                             }
-                        } else {
+                        }
+                    } else {
                             PacketDistributor.sendToServer(new UseSkillPacket(i));
                         }
                     } else {
@@ -239,6 +253,22 @@ public class KeyInputHandler {
             PacketDistributor.sendToServer(new SwitchPresetPacket(next));
             mc.player.displayClientMessage(Component.translatable("chat.academy.preset.switched", next + 1), true);
             ClientSoundUtils.playClient(AcademySounds.ABILITY_PRESET_SWITCH, SoundSource.MASTER, 0.5f, 1.0f);
+        }
+    }
+
+    /** 旧 Flashing.localMakeAlive：捕获 WASD 按下/松开，驱动落点标记与 MSG_PERFORM。 */
+    private static void tickFlashingMovement(Minecraft mc) {
+        KeyMapping[] moves = {
+                mc.options.keyLeft, mc.options.keyRight, mc.options.keyUp, mc.options.keyDown
+        };
+        for (int i = 0; i < moves.length; i++) {
+            boolean down = moves[i].isDown();
+            if (down && !MOVE_WAS_DOWN[i]) {
+                TeleporterView.onMovementKeyDown(i + 1);
+            } else if (!down && MOVE_WAS_DOWN[i]) {
+                TeleporterView.onMovementKeyUp(i + 1);
+            }
+            MOVE_WAS_DOWN[i] = down;
         }
     }
 

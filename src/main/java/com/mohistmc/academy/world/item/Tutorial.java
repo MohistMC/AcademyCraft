@@ -1,5 +1,6 @@
 package com.mohistmc.academy.world.item;
 
+import com.mohistmc.academy.advancement.AcademyAchievements;
 import com.mohistmc.academy.network.OpenTutorialGuiPacket;
 import com.mohistmc.academy.skill.AcademyAttachments;
 import com.mohistmc.academy.skill.PlayerAbilityData;
@@ -31,6 +32,7 @@ public class Tutorial extends Item {
                 data.installApp(AppRegistry.TUTORIAL.getAppId());
             }
             data.syncTo(player);
+            AcademyAchievements.trigger((ServerPlayer) player, "open_misaka_cloud");
             PacketDistributor.sendToPlayer((ServerPlayer) player, new OpenTutorialGuiPacket());
         }
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());

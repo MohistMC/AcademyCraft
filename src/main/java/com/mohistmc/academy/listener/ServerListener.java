@@ -1,11 +1,14 @@
 package com.mohistmc.academy.listener;
 
+import com.mohistmc.academy.advancement.AcademyAchievements;
+import com.mohistmc.academy.command.AimCommandHandler;
 import com.mohistmc.academy.network.SyncChargingStatePacket;
 import com.mohistmc.academy.skill.AcademyAttachments;
 import com.mohistmc.academy.skill.PlayerAbilityData;
 import com.mohistmc.academy.skill.SkillChargingManager;
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.logging.LogUtils;
@@ -45,12 +48,32 @@ public class ServerListener {
     @SubscribeEvent
     public void onItemPickup(ItemEntityPickupEvent.Post event) {
         ItemStack stack = event.getItemEntity().getItem();
-        if (!stack.isEmpty()) markObtained(event.getPlayer(), stack.getItem());
+        if (!stack.isEmpty()) {
+            markObtained(event.getPlayer(), stack.getItem());
+            if (event.getPlayer() instanceof ServerPlayer sp) {
+                String itemId = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+                if (itemId.startsWith("academy:factor_")) {
+                    AcademyAchievements.trigger(sp, "getting_factor");
+                } else if (itemId.equals("academy:matter_unit_phase_liquid")) {
+                    AcademyAchievements.trigger(sp, "getting_phase");
+                }
+            }
+        }
     }
 
     @SubscribeEvent
     public void onItemCraft(PlayerEvent.ItemCraftedEvent event) {
         markObtained(event.getEntity(), event.getCrafting().getItem());
+        if (event.getEntity() instanceof ServerPlayer sp) {
+            String itemId = BuiltInRegistries.ITEM.getKey(event.getCrafting().getItem()).toString();
+            switch (itemId) {
+                case "academy:phase_gen" -> AcademyAchievements.trigger(sp, "phase_generator");
+                case "academy:node_basic" -> AcademyAchievements.trigger(sp, "ac_node");
+                case "academy:matrix" -> AcademyAchievements.trigger(sp, "ac_matrix");
+                case "academy:developer_portable" -> AcademyAchievements.trigger(sp, "ac_developer");
+                default -> {}
+            }
+        }
     }
 
     @SubscribeEvent
@@ -69,70 +92,40 @@ public class ServerListener {
 
     @SubscribeEvent
     public void onRegisterCommands(RegisterCommandsEvent event) {
-        CommandDispatcher<CommandSourceStack> dispatcher = event.getDispatcher();
+        registerCommands(event.getDispatcher());
+    }
+
+    /** 命令树注册与事件解耦，便于离线语法回归。 */
+    public static void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(
                 Commands.literal("aim")
                         .requires(source -> source.hasPermission(2))
-                        .then(Commands.literal("help")
-                                .executes(context -> {
-                                    context.getSource().sendSuccess(() -> Component.translatable("chat.academy.cmd.header"), false);
-                                    context.getSource().sendSuccess(() -> Component.translatable("chat.academy.cmd.help"), false);
-                                    context.getSource().sendSuccess(() -> Component.translatable("chat.academy.cmd.info"), false);
-                                    context.getSource().sendSuccess(() -> Component.translatable("chat.academy.cmd.devmode"), false);
-                                    context.getSource().sendSuccess(() -> Component.translatable("chat.academy.cmd.reset"), false);
-                                    return Command.SINGLE_SUCCESS;
-                                })
-                        )
-                        .then(Commands.literal("info")
-                                .executes(context -> {
-                                    CommandSourceStack source = context.getSource();
-                                    if (source.getEntity() instanceof ServerPlayer player) {
-                                        PlayerAbilityData data = player.getData(AcademyAttachments.PLAYER_ABILITY);
-                                        source.sendSuccess(() -> Component.translatable("chat.academy.cmd.info_header"), false);
-                                        if (data.hasAbility()) {
-                                            source.sendSuccess(() -> Component.translatable("gui.academy.cmd.ability_prefix")
-                                                    .append(Component.translatable(data.getCurrentAbility().getTranslationKey())), false);
-                                        } else {
-                                            source.sendSuccess(() -> Component.translatable("chat.academy.cmd.ability_none"), false);
-                                        }
-                                        source.sendSuccess(() -> Component.translatable("chat.academy.cmd.level", data.getPlayerLevel()), false);
-                                        source.sendSuccess(() -> Component.translatable("chat.academy.cmd.cp", (int) data.getCurrentCp(), (int) data.getMaxCp()), false);
-                                        source.sendSuccess(() -> Component.translatable("chat.academy.cmd.overload", (int) data.getCurrentOverload(), (int) data.getMaxOverload()), false);
-                                        source.sendSuccess(() -> Component.translatable("chat.academy.cmd.devmode_status", data.isDevMode() ? Component.translatable("chat.academy.cmd.on") : Component.translatable("chat.academy.cmd.off")), false);
-                                        source.sendSuccess(() -> Component.translatable("chat.academy.cmd.learned_count", data.getLearnedSkills().size()), false);
-                                    }
-                                    return Command.SINGLE_SUCCESS;
-                                })
-                        )
-                        .then(Commands.literal("devmode")
-                                .executes(context -> {
-                                    CommandSourceStack source = context.getSource();
-                                    if (source.getEntity() instanceof ServerPlayer player) {
-                                        PlayerAbilityData data = player.getData(AcademyAttachments.PLAYER_ABILITY);
-                                        boolean newMode = !data.isDevMode();
-                                        data.setDevMode(newMode);
-                                        data.syncTo(player);
-                                        if (newMode) {
-                                            source.sendSuccess(() -> Component.translatable("chat.academy.cmd.devmode_on"), false);
-                                        } else {
-                                            source.sendSuccess(() -> Component.translatable("chat.academy.cmd.devmode_off"), false);
-                                        }
-                    } else {
-                        source.sendFailure(Component.translatable("chat.academy.cmd.player_only"));
-                    }
-                    return Command.SINGLE_SUCCESS;
-                })
-                        )
+                        .executes(ctx -> AimCommandHandler.executeAim(ctx.getSource(), new String[0]))
                         .then(Commands.literal("reset")
                                 .executes(ctx -> resetAbility(ctx, false))
                                 .then(Commands.argument("player", EntityArgument.player())
                                         .executes(ctx -> resetAbility(ctx, true))))
+                        .then(Commands.argument("args", StringArgumentType.greedyString())
+                                .suggests(AimCommandHandler.suggestions(false))
+                                .executes(ctx -> AimCommandHandler.executeAim(ctx.getSource(),
+                                        AimCommandHandler.splitArgs(StringArgumentType.getString(ctx, "args")))))
+        );
+
+        dispatcher.register(
+                Commands.literal("aimp")
+                        .requires(source -> source.hasPermission(2))
+                        .executes(ctx -> AimCommandHandler.executeAimp(ctx.getSource(), new String[0]))
+                        .then(Commands.argument("args", StringArgumentType.greedyString())
+                                .suggests(AimCommandHandler.suggestions(true))
+                                .executes(ctx -> AimCommandHandler.executeAimp(ctx.getSource(),
+                                        AimCommandHandler.splitArgs(StringArgumentType.getString(ctx, "args")))))
         );
 
         dispatcher.register(
                 Commands.literal("acach")
                         .requires(source -> source.hasPermission(2))
                         .then(Commands.argument("achievement", ResourceLocationArgument.id())
+                                .suggests(AimCommandHandler.achievementSuggestions())
                                 .executes(ctx -> grantAdvancement(ctx, false))
                                 .then(Commands.argument("player", EntityArgument.player())
                                         .executes(ctx -> grantAdvancement(ctx, true))))
@@ -145,6 +138,11 @@ public class ServerListener {
         CommandSourceStack source = ctx.getSource();
         ServerPlayer target = explicitPlayer ? EntityArgument.getPlayer(ctx, "player")
                 : (source.getEntity() instanceof ServerPlayer sp ? sp : null);
+        return resetAbility(source, target);
+    }
+
+    /** 供 /aim、/aimp 的 reset 子命令共用，保持服务端权威重置与客户端同步。 */
+    public static int resetAbility(CommandSourceStack source, ServerPlayer target) {
         if (target == null) {
             source.sendFailure(Component.translatable("chat.academy.cmd.player_only"));
             return 0;

@@ -1,28 +1,23 @@
 package com.mohistmc.academy.skill.ability.electromaster;
 
+import com.mohistmc.academy.network.MineDetectPacket;
 import com.mohistmc.academy.skill.PlayerAbilityData;
 import com.mohistmc.academy.skill.SkillEffect;
-import com.mohistmc.academy.world.AcademyEntities;
-import com.mohistmc.academy.world.AcademySounds;
-import com.mohistmc.academy.world.entity.OreHighlightEntity;
-import java.util.ArrayList;
-import java.util.List;
-import net.minecraft.core.BlockPos;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundSource;
-import net.minecraft.tags.BlockTags;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
-import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.neoforge.network.PacketDistributor;
 
 import static com.mohistmc.academy.utils.MathUtils.lerpf;
 
-/** 矿物探测 —— 致盲玩家，高亮显示周围矿物位置 */
+/**
+ * 1.12.2 MineDetect：cp = lerp(1500,1000), overload = lerp(200,180)，致盲 100 tick；
+ * range = lerp(15,30)（显示距离上限 28），exp>0.5 且等级>=4 时显示挖掘等级颜色；
+ * 扫描与高亮渲染由执行者客户端本地完成（上限 8400 格）；经验 0.008；冷却 (int)lerp(900,400)。
+ */
 public class MineDetectEffect implements SkillEffect {
 
     private static final int BLIND_TIME = 100;
-    private static final int MAX_ORES = 100; // 限制最大矿石实体数量
 
     @Override
     public String getId() {
@@ -31,57 +26,27 @@ public class MineDetectEffect implements SkillEffect {
 
     @Override
     public void execute(ServerPlayer player, PlayerAbilityData data) {
-        float proficiency = data.getProficiency(getId());
-        int range = (int) lerpf(15, 30, proficiency);
-        boolean advanced = proficiency > 0.5f && data.getPlayerLevel() >= 4;
+        float exp = data.getProficiency(getId());
+        float cp = lerpf(1500, 1000, exp);
+        float overload = lerpf(200, 180, exp);
+        if (!data.consume(overload, cp)) return;
 
-        player.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, BLIND_TIME, 0));
+        float rangeF = lerpf(15, 30, exp);
+        boolean advanced = exp > 0.5f && data.getPlayerLevel() >= 4;
 
-        ServerLevel level = player.serverLevel();
-        AcademySounds.playSound(level, player.getX(), player.getY(), player.getZ(),
-                AcademySounds.EM_MINEDETECT, SoundSource.PLAYERS, 0.5f, 1.0f);
+        player.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, BLIND_TIME));
 
-        BlockPos playerPos = player.blockPosition();
-        List<OreHighlightEntity> spawnedOres = new ArrayList<>();
-
-        for (int dx = -range; dx <= range && spawnedOres.size() < MAX_ORES; dx++) {
-            for (int dy = -range; dy <= range && spawnedOres.size() < MAX_ORES; dy++) {
-                for (int dz = -range; dz <= range && spawnedOres.size() < MAX_ORES; dz++) {
-                    BlockPos pos = playerPos.offset(dx, dy, dz);
-                    BlockState state = level.getBlockState(pos);
-                    if (isOre(state)) {
-                        int harvestLevel = advanced ? getHarvestLevel(state) : 0;
-                        OreHighlightEntity entity = new OreHighlightEntity(
-                                AcademyEntities.ORE_HIGHLIGHT.get(), level);
-                        entity.setPos(pos.getX(), pos.getY(), pos.getZ());
-                        entity.setData(harvestLevel, range);
-                        level.addFreshEntity(entity);
-                        spawnedOres.add(entity);
-                    }
-                }
-            }
+        if (!data.isDevMode()) {
+            data.addProficiency(getId(), 0.008f);
+            data.setCooldown(getId(), (int) lerpf(900, 400, exp));
         }
+
+        // 1.12.2 MSG_EFFECT：仅执行者的客户端本地扫描渲染（HandlerEntity 行为）
+        PacketDistributor.sendToPlayer(player, new MineDetectPacket(Math.min(rangeF, 28), advanced));
     }
 
-    private boolean isOre(BlockState state) {
-        return state.is(BlockTags.COAL_ORES)
-                || state.is(BlockTags.IRON_ORES)
-                || state.is(BlockTags.COPPER_ORES)
-                || state.is(BlockTags.GOLD_ORES)
-                || state.is(BlockTags.REDSTONE_ORES)
-                || state.is(BlockTags.LAPIS_ORES)
-                || state.is(BlockTags.DIAMOND_ORES)
-                || state.is(BlockTags.EMERALD_ORES);
-    }
-
-    /**
-     * 获取矿石的挖掘等级索引（用于颜色区分）
-     */
-    private int getHarvestLevel(BlockState state) {
-        if (state.is(BlockTags.INCORRECT_FOR_DIAMOND_TOOL)) return 4;
-        if (state.is(BlockTags.INCORRECT_FOR_IRON_TOOL)) return 3;
-        if (state.is(BlockTags.INCORRECT_FOR_STONE_TOOL)) return 2;
-        if (state.is(BlockTags.INCORRECT_FOR_WOODEN_TOOL)) return 1;
-        return 0;
+    @Override
+    public int getCooldownTicks(float proficiency) {
+        return (int) lerpf(900, 400, proficiency);
     }
 }

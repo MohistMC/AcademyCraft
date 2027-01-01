@@ -1,28 +1,15 @@
 package com.mohistmc.academy.skill.ability.meltdowner;
 
-import com.mohistmc.academy.client.effect.EffectHelper;
-import com.mohistmc.academy.skill.PlayerAbilityData;
-import com.mohistmc.academy.skill.SkillEffect;
+import com.mohistmc.academy.client.effect.MdRayEntity;
 import com.mohistmc.academy.world.AcademySounds;
-import net.minecraft.core.BlockPos;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundSource;
-import net.minecraft.tags.BlockTags;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
-import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.Vec3;
-
-import static com.mohistmc.academy.utils.MathUtils.lerpf;
-import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.core.Holder;
+import net.minecraft.sounds.SoundEvent;
 
 /**
- * 矿物射线(幸运) —— 矿物射线幸运版，有概率获得额外掉落
+ * 1.12.2 MineRayLuck 1:1 —— range 20、harvest 5、speed 0.5→1、cp 50→35、
+ * overload 350→300、cd 60→30、exp 0.0003、时运 3 掉落、luck 粒子贴图。
  */
-public class MineRayLuckEffect implements SkillEffect {
-
-    private static final double RANGE = 20.0;
+public class MineRayLuckEffect extends MineRaysBaseEffect {
 
     @Override
     public String getId() {
@@ -30,55 +17,77 @@ public class MineRayLuckEffect implements SkillEffect {
     }
 
     @Override
-    public void execute(ServerPlayer player, PlayerAbilityData data) {
-        float exp = data.getProficiency(getId());
-        double range = lerpf(15.0f, 20.0f, exp);
-        float extraDropChance = lerpf(0.2f, 0.5f, exp);
-
-        ServerLevel level = player.serverLevel();
-        Vec3 eyePos = player.getEyePosition();
-        Vec3 lookVec = player.getLookAngle();
-
-        for (double d = 1.0; d <= range; d += 0.5) {
-            Vec3 checkPos = eyePos.add(lookVec.scale(d));
-            BlockPos bp = BlockPos.containing(checkPos.x, checkPos.y, checkPos.z);
-            BlockState state = level.getBlockState(bp);
-
-            if (isOre(state)) {
-                EffectHelper.meltdownBurst(level, checkPos.x, checkPos.y, checkPos.z, 2, 0.2);
-                level.destroyBlock(bp, true, player);
-
-                if (level.random.nextFloat() < extraDropChance) {
-                    ItemEntity drop = new ItemEntity(
-                            level, bp.getX() + 0.5, bp.getY() + 0.5, bp.getZ() + 0.5,
-                            new ItemStack(Items.DIAMOND));
-                    level.addFreshEntity(drop);
-                }
-                break;
-            }
-        }
-
-        level.playSound(null, player.getX(), player.getY(), player.getZ(),
-                AcademySounds.MD_RAY_SMALL, SoundSource.PLAYERS, 0.5f, 1.5f);
-
-        if (!data.isDevMode()) {
-            data.addProficiency(getId(), 0.005f);
-        }
-    }
-
-    private boolean isOre(BlockState state) {
-        return state.is(BlockTags.COAL_ORES)
-                || state.is(BlockTags.IRON_ORES)
-                || state.is(BlockTags.COPPER_ORES)
-                || state.is(BlockTags.GOLD_ORES)
-                || state.is(BlockTags.REDSTONE_ORES)
-                || state.is(BlockTags.LAPIS_ORES)
-                || state.is(BlockTags.DIAMOND_ORES)
-                || state.is(BlockTags.EMERALD_ORES);
+    protected float range(float exp) {
+        return 20f;
     }
 
     @Override
-    public int getCooldownTicks(float proficiency) {
-        return (int) lerpf(18, 6, proficiency);
+    protected int harvestLevel() {
+        return 5;
+    }
+
+    @Override
+    protected float speedL() {
+        return 0.5f;
+    }
+
+    @Override
+    protected float speedR() {
+        return 1f;
+    }
+
+    @Override
+    protected float cpL() {
+        return 50f;
+    }
+
+    @Override
+    protected float cpR() {
+        return 35f;
+    }
+
+    @Override
+    protected float overloadL() {
+        return 350f;
+    }
+
+    @Override
+    protected float overloadR() {
+        return 300f;
+    }
+
+    @Override
+    protected float cooldownL() {
+        return 60f;
+    }
+
+    @Override
+    protected float cooldownR() {
+        return 30f;
+    }
+
+    @Override
+    protected float expIncr() {
+        return 0.0003f;
+    }
+
+    @Override
+    protected MdRayEntity.Style rayStyle() {
+        return MdRayEntity.Style.LUCK;
+    }
+
+    @Override
+    protected int fortuneLevel() {
+        return 3;
+    }
+
+    @Override
+    protected String particleTexture() {
+        return "md_particle_luck.png";
+    }
+
+    @Override
+    protected Holder<SoundEvent> startupSound() {
+        return AcademySounds.MD_MINE_LUCK_STARTUP;
     }
 }

@@ -1,24 +1,45 @@
 package com.mohistmc.academy.skill.ability.vecmanip;
 
-import com.mohistmc.academy.client.effect.EffectHelper;
-import com.mohistmc.academy.skill.ChargingSkillEffect;
+import com.mohistmc.academy.network.VmEffectPacket;
+import com.mohistmc.academy.skill.ActiveSkillManager;
 import com.mohistmc.academy.skill.PlayerAbilityData;
-import com.mohistmc.academy.world.AcademySounds;
+import com.mohistmc.academy.skill.TickingSkillEffect;
 import net.minecraft.core.BlockPos;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.level.BlockEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
 import static com.mohistmc.academy.utils.MathUtils.lerpf;
 
-/** 风暴之翼 —— 获得临时飞行能力，推开周围弱方块和实体 */
-public class StormWingEffect implements ChargingSkillEffect {
+/**
+ * 1.12.2 StormWing 1:1（开关型持续上下文，chargeTime lerp(70,30) 后进入 ACTIVE）：
+ * ACTIVE 期间允许飞行、WASD 按 ACCEL 0.16 加速至 speed=(exp<.45?.7:1.2)*lerp(2,3,exp)，
+ * 无方向键悬停（motionY+=0.078 / 近地 0.1）、fallDistance=0；
+ * 每 tick consume(ol lerp(10,7), cp lerp(40,25))、exp .00005；exp<.15 随机破坏 40 块弱方块；
+ * exp==1 进入 ACTIVE 时震开 6 格内实体；终止恢复 allowFlying、cd lerp(30,10)。
+ */
+public class StormWingEffect implements TickingSkillEffect {
+
+    public static final double ACCEL = 0.16;
+    public static final int STATE_CHARGE = 0;
+    public static final int STATE_ACTIVE = 1;
+
+    private static final Map<UUID, Vec3> DIRECTIONS = new HashMap<>();
+    private static final Map<UUID, Boolean> PREV_FLYING = new HashMap<>();
+    private static final Map<UUID, Integer> STATES = new HashMap<>();
+    private static final Map<UUID, Integer> STATE_TICKS = new HashMap<>();
 
     @Override
     public String getId() {
@@ -26,118 +47,136 @@ public class StormWingEffect implements ChargingSkillEffect {
     }
 
     @Override
-    public int getMinChargeTicks() {
-        return (int) lerpf(70, 30, 0f);
-    }
-
-    @Override
-    public int getMaxChargeTicks() {
-        return (int) lerpf(70, 30, 0f);
-    }
-
-    @Override
-    public void onChargingStart(ServerPlayer player, PlayerAbilityData data) {
-        float exp = data.getProficiency(getId());
+    public boolean onSkillStart(ServerPlayer player, PlayerAbilityData data) {
+        PREV_FLYING.put(player.getUUID(), player.getAbilities().mayfly);
         player.getAbilities().mayfly = true;
         player.onUpdateAbilities();
+        STATES.put(player.getUUID(), STATE_CHARGE);
+        STATE_TICKS.put(player.getUUID(), 0);
+        PacketDistributor.sendToPlayersTrackingEntityAndSelf(player, new VmEffectPacket(
+                VmEffectPacket.KIND_STORM_WING, player.getX(), player.getY(), player.getZ(),
+                0, 0, 0, 1));
+        return true;
     }
 
-    @Override
-    public boolean onChargingTick(ServerPlayer player, PlayerAbilityData data, int ticks) {
-        float exp = data.getProficiency(getId());
-        int chargeTime = (int) lerpf(70, 30, exp);
-
-        if (ticks >= chargeTime) {
-            performFlightTick(player, data);
+    /** 旧 StormWing.MSG_UPDSTATE：客户端 WASD 方向变化同步。 */
+    public static void setDirection(UUID uuid, boolean applying,
+                                    double dx, double dy, double dz, PlayerAbilityData data) {
+        if (applying) {
+            DIRECTIONS.put(uuid, new Vec3(dx, dy, dz));
+        } else {
+            DIRECTIONS.remove(uuid);
         }
-        return true; // 持续能力，用户手动取消
     }
 
     @Override
-    public void onChargingRelease(ServerPlayer player, PlayerAbilityData data, int ticks) {
-        // StormWing是toggle能力，release时进入飞行模式或取消
-        float exp = data.getProficiency(getId());
-        int chargeTime = (int) lerpf(70, 30, exp);
+    public boolean onSkillTick(ServerPlayer player, PlayerAbilityData data, int ticks) {
+        UUID uuid = player.getUUID();
+        float exp = (float) data.getProficiency(getId());
+        int chargeTime = (int) lerpf(70f, 30f, exp);
+        int state = STATES.getOrDefault(uuid, STATE_CHARGE);
+        int stateTick = STATE_TICKS.getOrDefault(uuid, 0) + 1;
+        STATE_TICKS.put(uuid, stateTick);
 
-        if (ticks < chargeTime) return;
+        if (state == STATE_CHARGE && stateTick > chargeTime) {
+            state = STATE_ACTIVE;
+            STATES.put(uuid, state);
+            STATE_TICKS.put(uuid, 0);
+            if (exp == 1.0f) {
+                AABB area = new AABB(player.position(), player.position()).inflate(6);
+                List<Entity> entities = player.level().getEntities(player, area, e -> true);
+                for (Entity ent : entities) {
+                    double modifier = 0.9 + player.level().random.nextDouble() * 0.3;
+                    Vec3 delta = ent.getEyePosition().subtract(player.position()).scale(modifier);
+                    Vec3 move = delta.normalize().scale(0.5 + player.level().random.nextDouble() * 0.5);
+                    ent.setDeltaMovement(move);
+                    ent.hurtMarked = true;
+                }
+            }
+        }
 
-        performActivate(player, data);
+        player.fallDistance = 0;
+
+        if (state == STATE_ACTIVE) {
+            if (!data.consume(lerpf(10f, 7f, exp), lerpf(40f, 25f, exp))) return false;
+            data.addProficiency(getId(), 0.00005f);
+
+            Vec3 dir = DIRECTIONS.get(uuid);
+            if (dir != null) {
+                double speed = (exp < 0.45f ? 0.7 : 1.2) * lerpf(2f, 3f, exp);
+                Vec3 expected = dir.normalize().scale(speed);
+                Vec3 cur = player.getDeltaMovement();
+                if (player.getVehicle() != null) player.stopRiding();
+                player.setDeltaMovement(move(cur.x, expected.x, ACCEL),
+                        move(cur.y, expected.y, ACCEL), move(cur.z, expected.z, ACCEL));
+                player.hurtMarked = true;
+            } else {
+                Vec3 from = player.position().add(0, 0.5, 0);
+                Vec3 to = player.position().add(0, -0.3, 0);
+                HitResult hit = player.level().clip(new ClipContext(from, to,
+                        ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
+                double vy = player.getDeltaMovement().y;
+                player.setDeltaMovement(player.getDeltaMovement().x,
+                        hit.getType() == HitResult.Type.MISS ? vy + 0.078 : 0.1,
+                        player.getDeltaMovement().z);
+                player.hurtMarked = true;
+            }
+
+            if (exp < 0.15f) {
+                for (int i = 0; i < 40; i++) {
+                    BlockPos bp = new BlockPos(
+                            (int) (player.getX() + (player.level().random.nextDouble() * 20 - 10)),
+                            (int) (player.getY() + (player.level().random.nextDouble() * 20 - 10)),
+                            (int) (player.getZ() + (player.level().random.nextDouble() * 20 - 10)));
+                    BlockState bs = player.level().getBlockState(bp);
+                    if (bs.isAir()) continue;
+                    if (bs.getDestroySpeed(player.level(), bp) < 0
+                            || bs.getDestroySpeed(player.level(), bp) > 0.3f) continue;
+                    if (!NeoForge.EVENT_BUS.post(new BlockEvent.BreakEvent(
+                            player.level(), bp, bs, player)).isCanceled()) {
+                        player.level().destroyBlock(bp, false);
+                    }
+                }
+            }
+        }
+        data.syncTo(player);
+        return true;
+    }
+
+    private static double move(double from, double to, double limit) {
+        double delta = to - from;
+        return from + Math.min(Math.abs(delta), limit) * Math.signum(delta);
     }
 
     @Override
-    public void onChargingAbort(ServerPlayer player, PlayerAbilityData data) {
-        player.getAbilities().mayfly = false;
-        player.getAbilities().flying = false;
-        player.onUpdateAbilities();
+    public void onSkillTerminate(ServerPlayer player, PlayerAbilityData data) {
+        UUID uuid = player.getUUID();
+        DIRECTIONS.remove(uuid);
+        STATES.remove(uuid);
+        STATE_TICKS.remove(uuid);
+        Boolean prev = PREV_FLYING.remove(uuid);
+        if (prev != null) {
+            player.getAbilities().mayfly = prev;
+            if (!prev && !player.getAbilities().flying) player.onUpdateAbilities();
+        }
+        data.setCooldown(getId(), getCooldownTicks(data.getProficiency(getId())));
+        PacketDistributor.sendToPlayersTrackingEntityAndSelf(player, new VmEffectPacket(
+                VmEffectPacket.KIND_STORM_WING, player.getX(), player.getY(), player.getZ(),
+                0, 0, 0, 0));
+        data.syncTo(player);
+    }
+
+    public static boolean isActive(ServerPlayer player) {
+        ActiveSkillManager.ActiveState state = ActiveSkillManager.getState(player.getUUID());
+        return state != null && "storm_wing".equals(state.skillId);
     }
 
     @Override
     public void execute(ServerPlayer player, PlayerAbilityData data) {
     }
 
-    private void performActivate(ServerPlayer player, PlayerAbilityData data) {
-        float exp = data.getProficiency(getId());
-        ServerLevel level = player.serverLevel();
-
-        player.getAbilities().mayfly = true;
-        player.getAbilities().flying = true;
-        player.onUpdateAbilities();
-
-        // 熟练度=1 时推开周围实体
-        if (exp >= 1.0f) {
-            for (Entity e : level.getEntities(player,
-                    new AABB(player.getX() - 6, player.getY() - 6, player.getZ() - 6,
-                            player.getX() + 6, player.getY() + 6, player.getZ() + 6),
-                    ent -> ent != player && ent.isAlive())) {
-                Vec3 delta = e.position().subtract(player.position()).normalize()
-                        .scale(0.5 + level.random.nextFloat() * 0.5);
-                e.setDeltaMovement(delta.x, delta.y, delta.z);
-                e.hurtMarked = true;
-            }
-        }
-
-        EffectHelper.windBurst(level, player.getX(), player.getY(), player.getZ(), 50, 3);
-        AcademySounds.playSound(level, player.getX(), player.getY(), player.getZ(),
-                AcademySounds.VM_STORM_WING, SoundSource.PLAYERS, 1.0f, 0.5f);
-    }
-
-    private void performFlightTick(ServerPlayer player, PlayerAbilityData data) {
-        float exp = data.getProficiency(getId());
-        float cp = lerpf(40, 25, exp);
-        float overload = lerpf(10, 7, exp);
-
-        if (!data.isDevMode()) {
-            if (data.getCurrentCp() < cp) return;
-            data.setCurrentCp(data.getCurrentCp() - cp);
-            data.addOverload(overload);
-        }
-
-        data.addProficiency(getId(), 0.00005f);
-        player.fallDistance = 0;
-
-        // 熟练度<0.15 时破坏周围弱方块
-        if (exp < 0.15f) {
-            ServerLevel level = player.serverLevel();
-            for (int i = 0; i < 40; i++) {
-                int dx = level.random.nextIntBetweenInclusive(-10, 10);
-                int dy = level.random.nextIntBetweenInclusive(-10, 10);
-                int dz = level.random.nextIntBetweenInclusive(-10, 10);
-                BlockPos pos = player.blockPosition().offset(dx, dy, dz);
-                BlockState state = level.getBlockState(pos);
-                float hardness = state.getDestroySpeed(level, pos);
-                if (hardness >= 0 && hardness <= 0.3f && !state.isAir()) {
-                    BlockEvent.BreakEvent breakEvent = new BlockEvent.BreakEvent(level, pos, state, player);
-                    NeoForge.EVENT_BUS.post(breakEvent);
-                    if (!breakEvent.isCanceled()) {
-                        level.destroyBlock(pos, false);
-                    }
-                }
-            }
-        }
-    }
-
     @Override
     public int getCooldownTicks(float proficiency) {
-        return (int) lerpf(40, 20, proficiency);
+        return (int) lerpf(30f, 10f, proficiency);
     }
 }

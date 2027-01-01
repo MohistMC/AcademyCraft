@@ -1,27 +1,29 @@
 package com.mohistmc.academy.skill.ability.vecmanip;
 
+import com.mohistmc.academy.network.VmEffectPacket;
 import com.mohistmc.academy.skill.ChargingSkillEffect;
 import com.mohistmc.academy.skill.PlayerAbilityData;
-import com.mohistmc.academy.world.AcademySounds;
-import java.util.List;
-import net.minecraft.server.level.ServerLevel;
+import com.mohistmc.academy.skill.ability.teleporter.TpTrace;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.network.PacketDistributor;
 
 import static com.mohistmc.academy.utils.MathUtils.lerpf;
 
-/** 定向冲击 —— 蓄力后向前猛击，击退目标并造成伤害 */
+/**
+ * 1.12.2 DirectedShock 1:1：蓄力窗口 (6,50)，200 tick 容忍上限；
+ * 纯活体射线 3 格，命中攻击 ol lerp(18,12)/cp lerp(50,100)、dmg lerp(7,15)，
+ * 击退（exp>=.25，保留旧 motionZ=delta.y*-0.7 quirk），cd lerp(60,20)、exp .0035/.0010。
+ */
 public class DirShockEffect implements ChargingSkillEffect {
 
-    private static final int MIN_TICKS = 6;
-    private static final int MAX_TICKS = 50;
-    private static final int MAX_TOLERANT_TICKS = 200;
-    private static final double RANGE = 3.0;
+    public static final int MIN_TICKS = 6;
+    public static final int MAX_ACCEPTED_TICKS = 50;
+    public static final int MAX_TOLERANT_TICKS = 200;
+    public static final double RANGE = 3.0;
 
     @Override
     public String getId() {
@@ -39,8 +41,12 @@ public class DirShockEffect implements ChargingSkillEffect {
     }
 
     @Override
+    public boolean showChargingHud() {
+        return false;
+    }
+
+    @Override
     public void onChargingStart(ServerPlayer player, PlayerAbilityData data) {
-        // 不预先消耗，释放时才消耗
     }
 
     @Override
@@ -50,36 +56,46 @@ public class DirShockEffect implements ChargingSkillEffect {
 
     @Override
     public void onChargingRelease(ServerPlayer player, PlayerAbilityData data, int ticks) {
-        if (ticks < MIN_TICKS || ticks > MAX_TICKS) {
-            return;
-        }
+        if (ticks <= MIN_TICKS || ticks >= MAX_ACCEPTED_TICKS) return;
 
         float exp = data.getProficiency(getId());
-        float damage = lerpf(7, 15, exp);
-        float cp = lerpf(50, 100, exp);
-        float overload = lerpf(18, 12, exp);
+        if (!data.consume(lerpf(18f, 12f, exp), lerpf(50f, 100f, exp))) return;
 
-        if (!data.isDevMode()) {
-            if (data.getCurrentCp() < cp) return;
-            data.setCurrentCp(data.getCurrentCp() - cp);
-            data.addOverload(overload);
-        }
+        PacketDistributor.sendToPlayersTrackingEntityAndSelf(player, new VmEffectPacket(
+                VmEffectPacket.KIND_SOUND, player.getX(), player.getY(), player.getZ(),
+                0, 0, 0, VmEffectPacket.SND_DIRECTED_SHOCK));
 
-        ServerLevel level = player.serverLevel();
-        EntityHitResult hit = rayTraceEntities(player, RANGE);
+        Vec3 from = player.getEyePosition();
+        Vec3 to = from.add(player.getLookAngle().scale(RANGE));
+        EntityHitResult hit = TpTrace.traceEntitiesOnly(player.level(), player, from, to,
+                e -> e instanceof LivingEntity living && living.isAlive());
 
-        if (hit != null && hit.getEntity() instanceof LivingEntity target) {
-            target.hurt(player.damageSources().playerAttack(player), damage);
+        if (hit != null) {
+            Entity target = hit.getEntity();
+            target.hurt(player.damageSources().playerAttack(player), lerpf(7f, 15f, exp));
             knockback(player, target, exp);
+            Vec3 delta = target.position().subtract(player.position()).normalize().scale(0.24);
+            target.setDeltaMovement(target.getDeltaMovement().add(delta));
+            target.hurtMarked = true;
+            data.setCooldown(getId(), getCooldownTicks(exp));
             data.addProficiency(getId(), 0.0035f);
-
-            AcademySounds.playSound(level, target.getX(), target.getY(), target.getZ(),
-                    AcademySounds.VM_DIRECTED_SHOCK, SoundSource.PLAYERS, 0.5f, 1.0f);
+            PacketDistributor.sendToPlayersTrackingEntityAndSelf(player, new VmEffectPacket(
+                    VmEffectPacket.KIND_WAVE, target.getX(), target.getEyeY(), target.getZ(),
+                    player.getYRot(), player.getXRot(), 1.0, 1));
         } else {
             data.addProficiency(getId(), 0.0010f);
-            AcademySounds.playSound(level, player.getX(), player.getY(), player.getZ(),
-                    AcademySounds.VM_DIRECTED_SHOCK, SoundSource.PLAYERS, 0.5f, 1.0f);
         }
+        data.syncTo(player);
+    }
+
+    /** 旧 knockback：保留 motionZ = delta.y * -0.7 的 quirk。 */
+    public static void knockback(Entity player, Entity target, float exp) {
+        if (exp < 0.25f) return;
+        Vec3 delta = player.getEyePosition().subtract(target.getEyePosition()).normalize();
+        delta = new Vec3(delta.x, delta.y - 0.6, delta.z).normalize();
+        target.setPos(target.getX(), target.getY() + 0.1, target.getZ());
+        target.setDeltaMovement(delta.x * -0.7, delta.y * -0.7, delta.y * -0.7);
+        target.hurtMarked = true;
     }
 
     @Override
@@ -90,45 +106,8 @@ public class DirShockEffect implements ChargingSkillEffect {
     public void execute(ServerPlayer player, PlayerAbilityData data) {
     }
 
-    private void knockback(ServerPlayer player, Entity target, float exp) {
-        if (exp < 0.25f) return;
-
-        Vec3 delta = target.getEyePosition().subtract(player.getEyePosition()).normalize();
-        delta = new Vec3(delta.x, delta.y - 0.6, delta.z).normalize();
-
-        target.setPos(target.getX(), target.getY() + 0.1, target.getZ());
-        target.setDeltaMovement(delta.x * -0.7, delta.y * -0.7, delta.z * -0.7);
-        target.hurtMarked = true;
-    }
-
-    private EntityHitResult rayTraceEntities(ServerPlayer player, double range) {
-        Vec3 start = player.getEyePosition();
-        Vec3 end = start.add(player.getLookAngle().scale(range));
-        AABB area = player.getBoundingBox().inflate(range);
-        List<Entity> entities = player.level().getEntities(player, area,
-                e -> e.isAlive() && e.isPickable());
-
-        Entity closest = null;
-        double closestDist = Double.MAX_VALUE;
-        Vec3 closestHit = null;
-
-        for (Entity e : entities) {
-            var result = e.getBoundingBox().inflate(0.3).clip(start, end);
-            if (result.isPresent()) {
-                double dist = start.distanceTo(result.get());
-                if (dist < closestDist) {
-                    closestDist = dist;
-                    closest = e;
-                    closestHit = result.get();
-                }
-            }
-        }
-
-        return closest != null ? new EntityHitResult(closest, closestHit) : null;
-    }
-
     @Override
     public int getCooldownTicks(float proficiency) {
-        return (int) lerpf(30, 15, proficiency);
+        return (int) lerpf(60f, 20f, proficiency);
     }
 }

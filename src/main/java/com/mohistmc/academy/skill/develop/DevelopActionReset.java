@@ -1,5 +1,6 @@
 package com.mohistmc.academy.skill.develop;
 
+import com.mohistmc.academy.advancement.AcademyAchievements;
 import com.mohistmc.academy.event.TransformCategoryEvent;
 import com.mohistmc.academy.skill.AbilityCategory;
 import com.mohistmc.academy.skill.PlayerAbilityData;
@@ -68,10 +69,12 @@ public final class DevelopActionReset implements IDevelopAction {
             data.reset();
             data.setCurrentAbility(newCategory);
             data.setPlayerLevel(prevLevel);
+            data.recalcMaxValue();
 
             player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
             clearStack(player, factor);
             data.syncTo(player);
+            AcademyAchievements.trigger(player, "convert_category");
         }
     }
 

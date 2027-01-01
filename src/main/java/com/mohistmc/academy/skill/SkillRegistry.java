@@ -192,17 +192,17 @@ public class SkillRegistry {
 
         // ===== 电磁使 ELECTROMASTER =====
         c = AbilityCategory.ELECTROMASTER;
-        defs.add(new SkillDef("arc_gen", c, 1, SkillType.ACTIVE, List.of(), 0, 10, 5));
-        defs.add(new SkillDef("charging", c, 1, SkillType.ACTIVE, List.of(new Req("arc_gen", 0.3f)), 0, 5, 10));
-        defs.add(new SkillDef("mag_movement", c, 2, SkillType.ACTIVE, List.of(new Req("arc_gen", 1.0f)), 0, 8, 15));
-        defs.add(new SkillDef("mag_manip", c, 2, SkillType.ACTIVE, List.of(new Req("mag_movement", 0.5f)), 0, 15, 20));
-        defs.add(new SkillDef("body_intensify", c, 3, SkillType.ACTIVE, List.of(new Req("arc_gen", 1.0f), new Req("charging", 1.0f)), 0, 30, 40));
-        defs.add(new SkillDef("mine_detect", c, 3, SkillType.ACTIVE, List.of(new Req("mag_manip", 1.0f)), 0, 20, 10));
+        defs.add(new SkillDef("arc_gen", c, 1, SkillType.ACTIVE, List.of(), 0, 0, 0));
+        defs.add(new SkillDef("charging", c, 1, SkillType.ACTIVE, List.of(new Req("arc_gen", 0.3f)), 0, 0, 0));
+        defs.add(new SkillDef("mag_movement", c, 2, SkillType.ACTIVE, List.of(new Req("arc_gen", 1.0f)), 0, 0, 0));
+        defs.add(new SkillDef("mag_manip", c, 2, SkillType.ACTIVE, List.of(new Req("mag_movement", 0.5f)), 0, 0, 0));
+        defs.add(new SkillDef("body_intensify", c, 3, SkillType.ACTIVE, List.of(new Req("arc_gen", 1.0f), new Req("charging", 1.0f)), 0, 0, 0));
+        defs.add(new SkillDef("mine_detect", c, 3, SkillType.ACTIVE, List.of(new Req("mag_manip", 1.0f)), 0, 0, 0));
         defs.add(new SkillDef("brain_course", c, 3, SkillType.PASSIVE, List.of(), 3, 0, 0));
-        defs.add(new SkillDef("thunder_bolt", c, 4, SkillType.ACTIVE, List.of(new Req("charging", 0.7f)), 0, 40, 30));
-        defs.add(new SkillDef("railgun", c, 4, SkillType.ACTIVE, List.of(new Req("thunder_bolt", 0.3f), new Req("mag_manip", 1.0f)), 0, 80, 60));
+        defs.add(new SkillDef("thunder_bolt", c, 4, SkillType.ACTIVE, List.of(new Req("charging", 0.7f)), 0, 0, 0));
+        defs.add(new SkillDef("railgun", c, 4, SkillType.ACTIVE, List.of(new Req("thunder_bolt", 0.3f), new Req("mag_manip", 1.0f)), 0, 0, 0));
         defs.add(new SkillDef("brain_course_advanced", c, 4, SkillType.PASSIVE, List.of(), 4, 0, 0));
-        defs.add(new SkillDef("thunder_clap", c, 5, SkillType.ACTIVE, List.of(new Req("thunder_bolt", 1.0f)), 0, 100, 80));
+        defs.add(new SkillDef("thunder_clap", c, 5, SkillType.ACTIVE, List.of(new Req("thunder_bolt", 1.0f)), 0, 0, 0));
         defs.add(new SkillDef("mind_course", c, 5, SkillType.PASSIVE, List.of(), 5, 0, 0));
 
         // ===== 融解者 MELTDOWNER =====
@@ -242,7 +242,7 @@ public class SkillRegistry {
         defs.add(new SkillDef("dir_shock", c, 1, SkillType.ACTIVE, List.of(), 0, 8, 5));
         defs.add(new SkillDef("ground_shock", c, 1, SkillType.ACTIVE, List.of(), 0, 12, 10));
         defs.add(new SkillDef("vec_accel", c, 2, SkillType.ACTIVE, List.of(new Req("ground_shock", 0.5f)), 0, 15, 10));
-        defs.add(new SkillDef("vec_deviation", c, 2, SkillType.PASSIVE, List.of(new Req("dir_shock", 0.5f)), 0, 0, 0));
+        defs.add(new SkillDef("vec_deviation", c, 2, SkillType.ACTIVE, List.of(new Req("dir_shock", 0.5f)), 0, 0, 0));
         defs.add(new SkillDef("dir_blast", c, 3, SkillType.ACTIVE, List.of(new Req("dir_shock", 1.0f), new Req("vec_accel", 0.5f)), 0, 30, 25));
         defs.add(new SkillDef("storm_wing", c, 3, SkillType.ACTIVE, List.of(new Req("vec_accel", 0.8f)), 0, 25, 20));
         defs.add(new SkillDef("brain_course", c, 3, SkillType.PASSIVE, List.of(), 3, 0, 0));

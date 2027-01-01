@@ -9,6 +9,8 @@ import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
@@ -24,8 +26,10 @@ public class RippleMarkEntity extends Entity {
     private static final ResourceLocation TEXTURE =
             ResourceLocation.fromNamespaceAndPath(AcademyCraft.MODID, "textures/effects/glow_circle.png");
 
-    private int life = 60;
-    private int color = 0xCCCCCCCC; // ARGB
+    private static final EntityDataAccessor<Integer> DATA_LIFE =
+            SynchedEntityData.defineId(RippleMarkEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> DATA_COLOR =
+            SynchedEntityData.defineId(RippleMarkEntity.class, EntityDataSerializers.INT);
 
     public RippleMarkEntity(EntityType<?> type, Level level) {
         super(type, level);
@@ -34,21 +38,31 @@ public class RippleMarkEntity extends Entity {
     }
 
     public void setLife(int life) {
-        this.life = life;
+        this.entityData.set(DATA_LIFE, life);
+    }
+
+    public int getLife() {
+        return this.entityData.get(DATA_LIFE);
     }
 
     public void setColor(int color) {
-        this.color = color;
+        this.entityData.set(DATA_COLOR, color);
+    }
+
+    public int getColor() {
+        return this.entityData.get(DATA_COLOR);
     }
 
     @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        builder.define(DATA_LIFE, 60);
+        builder.define(DATA_COLOR, 0xCCCCCCCC);
     }
 
     @Override
     public void tick() {
         super.tick();
-        if (tickCount >= life) {
+        if (tickCount >= getLife()) {
             discard();
         }
     }
@@ -77,17 +91,19 @@ public class RippleMarkEntity extends Entity {
         @Override
         public void render(RippleMarkEntity entity, float yaw, float partialTick,
                            PoseStack poseStack, MultiBufferSource buffer, int packedLight) {
-            float progress = (entity.tickCount + partialTick) / (float) entity.life;
+            int life = Math.max(1, entity.getLife());
+            float progress = (entity.tickCount + partialTick) / (float) life;
             if (progress >= 1.0f) return;
 
             float alpha = 1.0f;
             if (progress < 0.1f) alpha = progress / 0.1f;
             else if (progress > 0.7f) alpha = (1.0f - progress) / 0.3f;
 
-            int a = (entity.color >> 24) & 0xFF;
-            int r = (entity.color >> 16) & 0xFF;
-            int g = (entity.color >> 8) & 0xFF;
-            int b = entity.color & 0xFF;
+            int color = entity.getColor();
+            int a = (color >> 24) & 0xFF;
+            int r = (color >> 16) & 0xFF;
+            int g = (color >> 8) & 0xFF;
+            int b = color & 0xFF;
 
             float finalAlpha = alpha * (a / 255f);
 
@@ -101,7 +117,6 @@ public class RippleMarkEntity extends Entity {
 
             // Render expanding ring
             float ringOuter = progress * 3.0f;
-            float ringThickness = 0.15f;
             float ringAlpha = finalAlpha * (1.0f - progress);
 
             // Simple billboarded ring quad

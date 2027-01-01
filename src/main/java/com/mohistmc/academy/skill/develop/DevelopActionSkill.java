@@ -46,19 +46,17 @@ public final class DevelopActionSkill implements IDevelopAction {
         Skill skill = SkillRegistry.getSkill(data.getCurrentAbility(), skillId);
         if (skill == null) return;
         data.learnSkill(skill.getId());
-        switch (skill.getId()) {
-            case "brain_course" -> data.addMaxCp(1000);
-            case "brain_course_advanced" -> {
-                data.addMaxCp(1000);
-                data.addMaxOverload(100);
-            }
-            case "mind_course" -> data.addCpRegenRate(0.1f);
-            default -> {}
+        if (skill.getId().equals("mind_course")) {
+            data.addCpRegenRate(0.2f);
         }
         int newLevel = data.computeEffectiveLevel();
         if (newLevel > data.getPlayerLevel()) {
             data.setPlayerLevel(newLevel);
+            data.setAddMaxCp(0f);
+            data.setAddMaxOverload(0f);
+            data.queueLevelAchievements(newLevel);
         }
+        data.recalcMaxValue();
         data.syncTo(player);
     }
 }
